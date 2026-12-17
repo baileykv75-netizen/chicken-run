@@ -2,6 +2,7 @@
 // CHROMIUM_PATH=... node tests/phase8-profile.cjs [file-or-URL]
 // Optional CPU_RATE=4, PERF_FRAMES=240, PERF_SEED=FARM-BENCH-31, PERF_VIEWS=desktop,mobile,retina.
 // FULL_ROSTER=1 adds eight trained escorts with 32 equipped pieces to the rush fixture.
+// PERF_AUTO=1 feeds measured frame intervals to the adaptive raster observer.
 'use strict';
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
@@ -13,6 +14,7 @@ const seed=process.env.PERF_SEED||'FARM-BENCH-31';
 const n=Number(process.env.PERF_FRAMES||180);
 const slow=Number(process.env.CPU_RATE||1);
 const full=process.env.FULL_ROSTER==='1';
+const adapt=process.env.PERF_AUTO==='1';
 const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
@@ -31,7 +33,7 @@ const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
       window.requestAnimationFrame=fn=>fn.name==='gameLoop'?0:frame(fn);
     });
     await page.goto(source);
-    const result=await page.evaluate(async ({n,seed,full})=>{
+    const result=await page.evaluate(async ({n,seed,full,adapt})=>{
       const before=Math.random;
       Math.random=ChickRoutes.rng(seed+':session');
       const read=v=>Math.round(v*100)/100;
@@ -112,6 +114,8 @@ const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
           const r=oldHud(...args);hud+=performance.now()-a;return r;
         };
         let last=0;
+        const raster=[];
+        if(adapt&&typeof stage4e1ResetFrameWindows==='function')stage4e1ResetFrameWindows();
         for(let i=0;i<n+20;i++){
           const now=await new Promise(r=>requestAnimationFrame(r));
           if(state==='upgrading')document.querySelector('#upgradeChoices button,#upgradeChoices [role=button]')?.click();
@@ -119,6 +123,8 @@ const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
           joystick.x=Math.cos(i/36);joystick.y=Math.sin(i/36);
           hud=0;
           const start=performance.now();
+          if(adapt&&typeof stage4e1ObserveFrame==='function')stage4e1ObserveFrame(now-last,i>0);
+          if(raster.at(-1)?.scale!==deviceScale)raster.push({frame:i,scale:deviceScale});
           update(1/60);
           const mid=performance.now();
           draw();
@@ -134,7 +140,7 @@ const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
         updateHud=oldHud;
         const total=sum(Object.values(mutations));
         const hot=Object.entries(mutations).sort((a,b)=>b[1]-a[1]).slice(0,8);
-        return {frames:frames.length,peakFox:foes,peakParticles:fx,
+        return {frames:frames.length,peakFox:foes,peakParticles:fx,raster,
           updateMs:dist(updateMs),drawMs:dist(drawMs),hudMs:dist(hudMs),tickJsMs:dist(ticks),
           frameIntervalMs:dist(frames),lateFrames:frames.filter(v=>v>=25).length,
           domWrites:total,hotDom:hot,
@@ -145,7 +151,7 @@ const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
       Math.random=before;
       return {resetMs:dist(init.slice(2)),escapeMs:dist(escape.slice(2)),
         lineOfSight100Ms:dist(lines.slice(2)),visible,calm,rush};
-    },{n,seed,full});
+    },{n,seed,full,adapt});
     assert.deepEqual(errors,[]);
     assert(result.calm.frames>0&&result.rush.frames>0);
     console.log(JSON.stringify({seed,view,slow,full,...result}));

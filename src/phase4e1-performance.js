@@ -3,6 +3,9 @@ const stage4e1TouchDevice = isTouchDevice();
 const stage4e1VisualKey = 'chicken-run-light-rendering';
 const stage4e1VisualToggle = document.getElementById('lightEffects');
 let stage4e1LightRendering = false;
+let stage4e1AutoScale = false;
+let stage4e1FrameTime = 0, stage4e1SlowFrames = 0, stage4e1Samples = 0;
+let stage4e1SlowWindows = 0, stage4e1SmoothWindows = 0;
 try { stage4e1LightRendering = localStorage.getItem(stage4e1VisualKey) === '1'; } catch (_) {
   // Sandboxed and private offline sessions can still use the toggle.
 }
@@ -10,24 +13,66 @@ if (stage4e1VisualToggle) {
   stage4e1VisualToggle.checked = stage4e1LightRendering;
   stage4e1VisualToggle.addEventListener('change', () => {
     stage4e1LightRendering = stage4e1VisualToggle.checked;
+    stage4e1AutoScale = false;
+    stage4e1ResetFrameWindows();
     try { localStorage.setItem(stage4e1VisualKey, stage4e1LightRendering ? '1' : '0'); } catch (_) {}
     resizeCanvas();
     lastPaintState = null;
   });
 }
 
+function stage4e1ResetFrameWindows() {
+  stage4e1FrameTime = stage4e1SlowFrames = stage4e1Samples = 0;
+  stage4e1SlowWindows = stage4e1SmoothWindows = 0;
+}
+
+function stage4e1ApplyRasterScale() {
+  const maximumScale = stage4e1LightRendering || stage4e1AutoScale ? 1 : stage4e1TouchDevice ? 1.5 : 2;
+  const nextScale = Math.min(window.devicePixelRatio || 1, maximumScale);
+  const pixelsWide = Math.round(width * nextScale);
+  const pixelsHigh = Math.round(height * nextScale);
+  if (canvas.width !== pixelsWide) canvas.width = pixelsWide;
+  if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh;
+  deviceScale = nextScale;
+  context.setTransform(deviceScale, 0, 0, deviceScale, 0, 0);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = stage4e1LightRendering || stage4e1AutoScale || stage4e1TouchDevice ? 'medium' : 'high';
+}
+
+// Missed display frames, not simulation dt (which is capped). Use two
+// sustained windows to lower pixel density and six smooth windows to recover.
+// Never change world size, camera bounds, combat ticks, or the saved preference.
+function stage4e1ObserveFrame(ms, active) {
+  if (!active || document.hidden || stage4e1LightRendering ||
+      !(ms > 0 && ms < 250) || (window.devicePixelRatio || 1) <= 1) {
+    if (stage4e1Samples || stage4e1SlowWindows || stage4e1SmoothWindows) stage4e1ResetFrameWindows();
+    return;
+  }
+  stage4e1FrameTime += ms;
+  stage4e1Samples++;
+  if (ms >= 38) stage4e1SlowFrames++;
+  if (stage4e1FrameTime < 940 || stage4e1Samples < 12) return;
+  const slow = stage4e1SlowFrames / stage4e1Samples;
+  // Screen rates near 30 Hz aren't a stall; don't degrade at steady 33 ms and
+  // don't bounce back to quality while a slow device is still at its limit.
+  const average = stage4e1FrameTime / stage4e1Samples;
+  stage4e1SlowWindows = slow >= .55 ? stage4e1SlowWindows + 1 : 0;
+  stage4e1SmoothWindows = slow <= .08 && average < 23 ? stage4e1SmoothWindows + 1 : 0;
+  stage4e1FrameTime = stage4e1SlowFrames = stage4e1Samples = 0;
+  if (!stage4e1AutoScale && stage4e1SlowWindows >= 2 ||
+      stage4e1AutoScale && stage4e1SmoothWindows >= 6) {
+    stage4e1AutoScale = !stage4e1AutoScale;
+    stage4e1ResetFrameWindows();
+    stage4e1ApplyRasterScale();
+  }
+}
+
 resizeCanvas = function resizeStage4e1Canvas() {
   width = window.innerWidth;
   height = window.innerHeight;
-  const maximumScale = stage4e1LightRendering ? 1 : stage4e1TouchDevice ? 1.5 : 2;
-  deviceScale = Math.min(window.devicePixelRatio || 1, maximumScale);
-  canvas.width = Math.round(width * deviceScale);
-  canvas.height = Math.round(height * deviceScale);
+  stage4e1ApplyRasterScale();
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
-  context.setTransform(deviceScale, 0, 0, deviceScale, 0, 0);
-  context.imageSmoothingEnabled = true;
-  context.imageSmoothingQuality = stage4e1LightRendering || stage4e1TouchDevice ? 'medium' : 'high';
   updateWorldSize();
   clampCamera();
 };

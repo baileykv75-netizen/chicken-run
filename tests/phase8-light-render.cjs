@@ -33,6 +33,33 @@ const {pathToFileURL}=require('node:url');
   await page.locator('#pauseButton').tap();
   await toggle.uncheck();
   assert.equal((await data()).pixels,Math.round(normal.cssWidth*1.5));
+  const adaptive=await page.evaluate(()=>{
+    const menuPref=()=>localStorage.getItem(stage4e1VisualKey);
+    const sim=()=>JSON.stringify({width,height,world, camera,elapsed,
+      player:[player.x,player.y,player.health],chicks:chicks.map(c=>[c.id,c.health]),
+      eggs:phase5.eggs.map(e=>[e.id,e.x,e.y]),foes:foxes.length});
+    const before=sim(), pref=menuPref();
+    const feed=(count,ms,active=true)=>{for(let i=0;i<count;i++)stage4e1ObserveFrame(ms,active)};
+    feed(100,33);
+    const steady=deviceScale;
+    feed(18,55);
+    const first=deviceScale;
+    feed(100,55,false);
+    const paused=deviceScale;
+    feed(17,55);
+    feed(1,2000);
+    feed(18,55);
+    const resumed=deviceScale;
+    feed(18,55);
+    const down=deviceScale;
+    feed(295,16);
+    const remains=deviceScale;
+    feed(65,16);
+    const recovers=deviceScale;
+    const fixed=before===sim()&&pref===menuPref();
+    return {steady,first,paused,resumed,down,remains,recovers,fixed};
+  });
+  assert.deepEqual(adaptive,{steady:1.5,first:1.5,paused:1.5,resumed:1.5,down:1,remains:1,recovers:1.5,fixed:true});
   const fx=await page.evaluate(()=>{
     const original=Math.random;
     let gameplayRolls=0;

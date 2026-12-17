@@ -1559,8 +1559,12 @@ function draw() {
 let lastPaintState = null;
 let lastPaintTime = -Infinity;
 function gameLoop(currentTime) {
-  const deltaTime = Math.max(0, Math.min(0.033, (currentTime - previousTime) / 1000 || 0));
+  const frameMs = currentTime - previousTime;
+  const deltaTime = Math.max(0, Math.min(0.033, frameMs / 1000 || 0));
   previousTime = currentTime;
+  if (typeof stage4e1ObserveFrame === 'function') {
+    stage4e1ObserveFrame(frameMs, state === 'playing' && lastPaintState === 'playing');
+  }
   if (state === 'playing') update(deltaTime);
   if (state === 'playing' || state !== lastPaintState || currentTime - lastPaintTime >= 250) {
     draw();
