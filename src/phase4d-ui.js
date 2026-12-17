@@ -28,29 +28,48 @@ const STAGE4D_COMBOS = {
 };
 
 const stage4dRetired = new Set(['chick-awaken','rogue-cultivation','chicken-hill','rally','chicken-prodigy','return-trained']);
+const stage4dSessionSeen = Object.create(null);
+let stage4dPendingSeen = Object.create(null);
+let stage4dSaveScheduled = false;
+function stage4dReadSeenDisk() {
+  const raw = window.localStorage.getItem(STAGE4D_SEEN_KEY);
+  try { return JSON.parse(raw || '{}') || {}; }
+  catch { return {}; }
+}
+function stage4dCanonicalSeen(seen) {
+  // Older saves may contain cards no longer offered. Keep valid discoveries.
+  return Object.fromEntries(Object.entries(seen).filter(([id, card]) =>
+    !stage4dRetired.has(id) && card?.id === id &&
+    typeof card.name === 'string' && typeof card.rarity === 'string').map(([id,card]) =>
+      [id,id==='break-cauldron'?{...card,description:STAGE4C_CAULDRON_DESC}:card]));
+}
 function stage4dReadSeen() {
-  try {
-    const seen = JSON.parse(window.localStorage.getItem(STAGE4D_SEEN_KEY) || '{}');
-    if (seen?.['break-cauldron']?.id === 'break-cauldron') {
-      seen['break-cauldron'].description = STAGE4C_CAULDRON_DESC;
-    }
-    // Older saves can contain permanent protection, scouting and other cards
-    // no longer offered in the homecoming game. Leave valid discoveries intact.
-    return Object.fromEntries(Object.entries(seen).filter(([id, card]) =>
-      !stage4dRetired.has(id) && card?.id === id &&
-      typeof card.name === 'string' && typeof card.rarity === 'string'));
-  } catch {
-    return {};
-  }
+  let stored;
+  try { stored = stage4dReadSeenDisk(); } catch { stored = {}; }
+  return stage4dCanonicalSeen({...stage4dSessionSeen,...stored,...stage4dPendingSeen});
 }
-
-function stage4dWriteSeen(records) {
+function stage4dFlushSeen() {
+  stage4dSaveScheduled = false;
+  if (!Object.keys(stage4dPendingSeen).length) return;
   try {
+    // Read the latest store here, not on the frame that opens the draft.
+    const records = stage4dCanonicalSeen({...stage4dReadSeenDisk(),...stage4dPendingSeen});
     window.localStorage.setItem(STAGE4D_SEEN_KEY, JSON.stringify(records));
+    stage4dPendingSeen = Object.create(null);
   } catch {
-    // The codex still works for the current page without storage.
+    // Keep discoveries visible for this page and retry on a later draft/exit.
   }
 }
+function stage4dQueueSeen() {
+  if (stage4dSaveScheduled || !Object.keys(stage4dPendingSeen).length) return;
+  stage4dSaveScheduled = true;
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(stage4dFlushSeen,{timeout:1200});
+  } else {
+    window.setTimeout(stage4dFlushSeen,240);
+  }
+}
+window.addEventListener('pagehide',stage4dFlushSeen);
 
 function stage4dDescription(upgrade) {
   try {
@@ -66,15 +85,19 @@ function stage4dRarity(upgrade) {
   return '基础';
 }
 
-function stage4dRememberSeen(upgrade, records) {
+function stage4dRememberSeen(upgrade) {
   if (!upgrade?.id) return;
-  records[upgrade.id] = {
+  const record = {
     id: upgrade.id,
     icon: upgrade.icon || '✦',
     name: upgrade.name || upgrade.id,
     rarity: stage4dRarity(upgrade),
     description: stage4dDescription(upgrade),
   };
+  const prior = stage4dSessionSeen[upgrade.id];
+  if (prior && record.icon===prior.icon && record.name===prior.name &&
+      record.rarity===prior.rarity && record.description===prior.description) return;
+  stage4dSessionSeen[upgrade.id] = stage4dPendingSeen[upgrade.id] = record;
 }
 
 function stage4dRecordAcquired(upgrade) {
@@ -295,11 +318,10 @@ resetGame = function resetStage4dBuildState() {
 
 const stage4dRenderUpgradeBase = renderUpgradeChoices;
 renderUpgradeChoices = function renderStage4dUpgradeChoices(choices) {
-  const records = stage4dReadSeen();
   const wrapped = choices.map((upgrade) => {
     // Resolve dynamic text before applying; afterwards it describes NEXT rank.
     const snapshot = { ...upgrade, description: stage4dDescription(upgrade) };
-    stage4dRememberSeen(snapshot, records);
+    stage4dRememberSeen(snapshot);
     const originalApply = upgrade.apply;
     return {
       ...upgrade,
@@ -307,12 +329,11 @@ renderUpgradeChoices = function renderStage4dUpgradeChoices(choices) {
         originalApply();
         stage4dRecordAcquired(snapshot);
         stage4dDetectCombos();
-        stage4dRenderPauseSummary();
         playStage4dSound('upgrade');
       },
     };
   });
-  stage4dWriteSeen(records);
+  stage4dQueueSeen();
   stage4dRenderUpgradeBase(wrapped);
 };
 

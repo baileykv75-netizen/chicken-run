@@ -470,6 +470,23 @@ function renderUpgradeChoices(choices) {
   }
 }
 
+let stage4bDraftFocusTicket = 0;
+function stage4bFocusOpenDraft() {
+  const ticket = ++stage4bDraftFocusTicket;
+  const originalFocus = document.activeElement;
+  // Let the new cards paint before touching scroll/focus. With the panel
+  // freshly revealed, setting scrollTop inside the combat tick forces a
+  // full synchronous layout. The input trap already sees 'upgrading'.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (ticket !== stage4bDraftFocusTicket || state !== 'upgrading' ||
+        ui.upgradePanel.classList.contains('hidden')) return;
+    const active = document.activeElement;
+    if (active !== originalFocus && active !== document.body && active !== ui.upgradePanel) return;
+    ui.upgradePanel.scrollTop = 0;
+    ui.upgradePanel.focus({preventScroll:true});
+  }));
+}
+
 showUpgradeChoices = function showStage4bUpgradeChoices() {
   if (state !== 'playing') return;
   state = 'upgrading';
@@ -481,8 +498,7 @@ showUpgradeChoices = function showStage4bUpgradeChoices() {
   renderUpgradeChoices(buildUpgradeChoices());
   keys.clear();
   ui.upgradePanel.classList.remove('hidden');
-  ui.upgradePanel.scrollTop = 0;
-  ui.upgradePanel.focus({preventScroll:true});
+  stage4bFocusOpenDraft();
   playTone(940, 0.12, 0.045);
 };
 
