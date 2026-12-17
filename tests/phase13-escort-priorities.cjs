@@ -41,11 +41,35 @@ const {resolve}=require('node:path');
     const inRange=!phase6Legend.textContent.includes('等它跟上再留守');
     c.health=0;c.x=home.x+820;phase6UIFrame();
     const fallen=phase6Legend.textContent.includes('1号倒地')&&phase6DirectionCopy.textContent.includes('1号倒地方向');
-    return {nearby,tactic,incoming,far,egg,lag,outside,inRange,fallen};
+    const pinned={id:'explicit-choice',route:'cover',label:'林隙',bonus:24,x:home.x-780,y:home.y};
+    phase5.eggs=[pinned];
+    phase7DrawMap();
+    document.querySelector('#phase7MapChoices [data-route="cover"]').click();
+    phase6UIFrame();
+    const explicitFar=phase7SelectedEgg()===pinned&&
+      phase6Legend.textContent.includes('林隙')&&phase6DirectionCopy.textContent.includes('林隙')&&
+      !phase6Directions.classList.contains('is-dropped');
+    c.x=home.x+295;phase6UIFrame();
+    const stillNearby=phase6Legend.textContent.includes('1号倒地')&&
+      (phase6Directions.hidden||phase6DirectionCopy.textContent.includes('1号倒地方向'));
+    c.x=home.x+820;
+    const keeper={x:home.x+840,y:home.y,dead:false};
+    c.carriedBy=keeper;phase6UIFrame();
+    const stillUrgent=phase6Legend.textContent.includes('救1号')&&phase6DirectionCopy.textContent.includes('救援 1号');
+    c.carriedBy=null;phase6.directionUntil=elapsed+2;phase6UIFrame();
+    const stillWarning=phase6DirectionCopy.textContent.includes('来袭方向');
+    phase6.directionUntil=0;
+    for(let n=0;n<9;n++)chicks.push({atCoop:true});
+    phase6UIFrame();
+    const finalChoice=phase6Legend.textContent.includes('林隙')&&phase6DirectionCopy.textContent.includes('林隙');
+    document.querySelector('#phase7MapChoices [data-route="cover"]').click();phase6UIFrame();
+    const unpinned=!phase7SelectedEgg()&&phase6Legend.textContent.includes('还差一只')&&
+      phase6DirectionCopy.textContent.includes('1号倒地方向');
+    return {nearby,tactic,incoming,far,egg,lag,outside,inRange,fallen,explicitFar,stillNearby,stillUrgent,stillWarning,finalChoice,unpinned};
    });
    assert.deepEqual(checks,Object.fromEntries(Object.keys(checks).map(k=>[k,true])));
    assert.deepEqual(faults,[]);await p.close();
   }
-  console.log('Escort priorities: rescue choice while carrying without losing return arrow, telegraph/egg priority and authentic 260-step recall threshold (desktop and mobile).');
+  console.log('Escort priorities: rescue choice while carrying without losing return arrow, telegraph/egg priority, explicit route pin over only distant falls, and actual recall threshold (desktop and mobile).');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -103,6 +103,8 @@ function phase6UIFrame(){
   let rescue=null,rescueChick=null,fallen=null,patient=null,lagging=null,min=Infinity,downGap=Infinity,lagGap=Infinity,least=1;
   const freeTravel=playing&&!phase5.carried&&!phase5.dropped&&player;
   const withEgg=playing&&phase5.carried&&!phase5.dropped&&player;
+  const nearbyAid=320**2;
+  const mark=freeTravel&&typeof phase7SelectedEgg==='function'?phase7SelectedEgg():null;
   if(freeTravel||withEgg){
     const atHome=freeTravel&&phase5NearCoop();
     for(const chick of chicks){
@@ -111,7 +113,7 @@ function phase6UIFrame(){
         const d=distanceSquared(chick.carriedBy,player);
         // Keep the return arrow for the egg. Only interrupt its text for a
         // nearby capture the player still has a chance to contest.
-        if(d<min&&(freeTravel||d<320**2)){min=d;rescue=chick.carriedBy;rescueChick=chick;}
+        if(d<min&&(freeTravel||d<nearbyAid)){min=d;rescue=chick.carriedBy;rescueChick=chick;}
       }else if(chick.health<=0){
         const d=distanceSquared(chick,player);
         if(freeTravel&&d<downGap){downGap=d;fallen=chick;}
@@ -126,6 +128,11 @@ function phase6UIFrame(){
       }
     }
   }
+  // A distant grounded teammate stays on the roster and becomes the
+  // suggested target again on unpin. Don't override a route the player
+  // just chose unless there's a reachable fall or a time-critical capture.
+  const deferFallen=!!(mark&&fallen&&downGap>=nearbyAid&&!rescue);
+  if(deferFallen)fallen=null;
   const rescueName=rescue?phase5EscortName(rescueChick,true):'';
   const fallenName=fallen?phase5EscortName(fallen,true):'';
   const captureChoice=rescue&&withEgg&&(rescueName+(!phase4jVisible(rescue,12)?
@@ -133,16 +140,15 @@ function phase6UIFrame(){
   const help=rescue?(captureChoice||'救'+rescueName+' · 追上叼鸡狐，重击或打倒'):fallen
     ? fallenName+'倒地 · 赶开狐狸，靠近 1.5 秒扶起' : patient?'装备鸡负伤 · 可在鸡棚付费治伤':'';
   const tactic=withEgg&&elapsed<phase6.tacticUntil&&phase6.tacticMessage;
-  const finalHint=freeTravel&&phase5SafeCount()===9?phase6FinalEscortHint():'';
+  const finalHint=freeTravel&&!deferFallen&&phase5SafeCount()===9?phase6FinalEscortHint():'';
   const lagHint=lagging?'装备鸡还在'+phase4iCompass(lagging.x,lagging.y)+' · 等它跟上再留守':'';
-  const label=tactic||finalHint||help||lagHint||phase6RouteLegend(rescue);
+  const label=tactic||finalHint||(deferFallen&&phase7RouteCaption())||help||lagHint||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   const incoming=playing&&elapsed<phase6.directionUntil;
-  const mark=playing&&!incoming&&typeof phase7SelectedEgg==='function'?phase7SelectedEgg():null;
   const dropped=playing&&!incoming&&phase5.dropped;
   const home=playing&&!incoming&&phase5.carried?phase5Coop():null;
-  const target=dropped||home||(!incoming&&(rescue||fallen))||mark||lagging;
+  const target=dropped||home||(!incoming&&(rescue||fallen||mark))||lagging;
   const route=target&&player&&!phase4jVisible(target,9)?target:null;
   const hideDirection=!incoming&&!route;
   if(phase6Directions.hidden!==hideDirection)phase6Directions.hidden=hideDirection;
