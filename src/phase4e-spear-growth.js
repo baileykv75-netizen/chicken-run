@@ -164,6 +164,9 @@ updateSpearShots = function updateStage4eSpearShots(deltaTime) {
           ) > hitRadius * hitRadius
         ) continue;
 
+        // Damage already respects solid cover. Apply that rule here too,
+        // before a blocked contact spends piercing capacity or shows a hit.
+        if (!phase4jLineClear(player.x, player.y, fox.x, fox.y, 5)) continue;
         hitSet.add(fox);
         const falloff = Math.pow(falloffBase, shot[pierceKey]);
         shot[pierceKey] += 1;
