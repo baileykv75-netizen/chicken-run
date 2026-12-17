@@ -1,6 +1,37 @@
 // Phase 4D: stronger, clearer synthesized sound with a shared compressor.
 let stage4dMasterGain = null;
 let stage4dCompressor = null;
+const stage4dSoundLevel=document.querySelector('#soundLevel');
+const stage4dSoundValue=document.querySelector('#soundLevelValue');
+const stage4dSoundKey='chickenRunSoundLevel';
+function stage4dReadSoundLevel(){
+  try{
+    const raw=localStorage.getItem(stage4dSoundKey);
+    if(raw!==null&&/^\d{1,3}$/.test(raw))return clamp(Math.round(Number(raw)/5)*5,10,100);
+  }catch{}
+  return 100;
+}
+let stage4dSoundPercent=stage4dReadSoundLevel();
+const stage4dVolumeFactor=()=>soundEnabled ? .92*(stage4dSoundPercent/100) : 0;
+function stage4dSyncSoundLevel(){
+  stage4dSoundLevel.value=String(stage4dSoundPercent);
+  stage4dSoundLevel.setAttribute('aria-valuetext',stage4dSoundPercent+'%'+(soundEnabled?'':'，已静音'));
+  stage4dSoundValue.textContent=stage4dSoundPercent+'%';
+  stage4dSoundValue.classList.toggle('is-muted',!soundEnabled);
+  if(stage4dMasterGain)stage4dMasterGain.gain.value=stage4dVolumeFactor();
+}
+stage4dSoundLevel.addEventListener('input',()=>{
+  stage4dSoundPercent=Number(stage4dSoundLevel.value);
+  stage4dSyncSoundLevel();
+});
+stage4dSoundLevel.addEventListener('change',()=>{
+  try{localStorage.setItem(stage4dSoundKey,String(stage4dSoundPercent));}catch{}
+});
+const stage4dUpdateMute=updateSoundButton;
+updateSoundButton=function syncMuteAndLevel(){
+  stage4dUpdateMute();stage4dSyncSoundLevel();
+};
+stage4dSyncSoundLevel();
 
 function stage4dEnsureAudioGraph() {
   audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
@@ -14,7 +45,7 @@ function stage4dEnsureAudioGraph() {
     stage4dCompressor.release.value = 0.16;
 
     stage4dMasterGain = audioContext.createGain();
-    stage4dMasterGain.gain.value = 0.92;
+    stage4dMasterGain.gain.value = stage4dVolumeFactor();
     stage4dCompressor.connect(stage4dMasterGain);
     stage4dMasterGain.connect(audioContext.destination);
   }

@@ -55,7 +55,7 @@ function phase8CombatLoadout(chick){
   const byType=Object.create(null);
   for(const piece of pieces)(byType[piece.id]||=[]).push(piece);
   const controlCount=ordered.findIndex(i=>PHASE5_GEAR_BY_ID[i.id].category!=='控制');
-  const layout={slots:slots.slice(),ordered,byType,controlCount:controlCount<0?ordered.length:controlCount};
+  const layout={slots:slots.slice(),count:pieces.length,ordered,byType,controlCount:controlCount<0?ordered.length:controlCount};
   phase8GearMemo.set(chick,layout);return layout;
 }
 function phase8CombatItems(chick,id){

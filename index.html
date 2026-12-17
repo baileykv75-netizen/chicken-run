@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="./styles/phase4g.css" />
   <link rel="stylesheet" href="./styles/phase4h.css?v=116" />
   <link rel="stylesheet" href="./styles/phase5-shop.css?v=143" />
-  <link rel="stylesheet" href="./styles/phase6-release.css?v=139" />
+  <link rel="stylesheet" href="./styles/phase6-release.css?v=140" />
 </head>
 <body>
   <main id="app">
@@ -94,6 +94,10 @@
       <button id="pauseCodexButton" class="secondary-button" type="button">查看完整构筑与图鉴</button>
       <label class="p6-light-effects"><input id="lightEffects" type="checkbox" />
         <span><b>流畅模式</b><small>减少飞散特效和画布分辨率，狐狸预警与操作不变</small></span>
+      </label>
+      <label class="p6-sound-level" for="soundLevel">
+        <b>音效音量</b><input id="soundLevel" type="range" min="10" max="100" step="5" value="100" />
+        <span id="soundLevelValue" aria-hidden="true">100%</span>
       </label>
       <button id="resumeButton" class="primary-button" type="button">继续游戏</button>
       <button id="restartFromPauseButton" class="secondary-button" type="button">重新开始</button>
@@ -173,7 +177,7 @@
     <button id="soundButton" class="sound-button" type="button" aria-label="切换声音" aria-pressed="true">🔊</button>
   </main>
 
-  <script src="./src/game.js?v=151"></script>
+  <script src="./src/game.js?v=152"></script>
   <script src="./src/phase4a-core.js?v=113"></script>
   <script src="./src/phase4a-combat.js?v=139"></script>
   <script src="./src/phase4a-loop.js?v=134"></script>
@@ -183,7 +187,7 @@
   <script src="./src/phase4c-balance.js?v=116"></script>
   <script src="./src/phase4c-performance.js?v=155"></script>
   <script src="./src/phase4c-progression.js?v=148"></script>
-  <script src="./src/phase4d-audio.js?v=137"></script>
+  <script src="./src/phase4d-audio.js?v=138"></script>
   <script src="./src/phase4d-ui.js?v=118"></script>
   <script src="./src/phase4d2-art.js?v=151"></script>
   <script src="./src/phase4e-scene.js?v=120"></script>

@@ -141,7 +141,15 @@ function phase5TryAttackChick(fox, chick) {
   playTone(170,.1,.04,'sawtooth');
 }
 function phase5Coop() { return phase4iCoop(); }
-function phase5SafeCount() { return chicks.filter(c => c.atCoop && !c.lost).length; }
+function phase5SafeCount() {
+  // Called by the HUD, director and delivery check; count without an array.
+  let safe=0;
+  for(let i=0;i<chicks.length;i++){
+    const c=chicks[i];
+    if(c.atCoop&&!c.lost)safe++;
+  }
+  return safe;
+}
 function phase5NearCoop() {
   const coop = phase5Coop();
   return Math.hypot(player.x-coop.x, player.y-coop.y) <= PHASE4I.deliveryRadius;

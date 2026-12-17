@@ -21,7 +21,10 @@ updateChicks = function updateFollowerOnlyChicks(deltaTime) {
     const playerDistance = Math.hypot(dx, dy);
     const followDirection = normalized(dx, dy);
 
-    const equippedCount = typeof phase5ChickItems === 'function' ? phase5ChickItems(chick).length : 0;
+    // The combat loadout holds resolved slots; don't rebuild a bag array
+    // for each chick on every movement update (and don't count stale uids).
+    const equippedCount = chick.equipment?.length && typeof phase8CombatLoadout === 'function'
+      ? phase8CombatLoadout(chick).count : 0;
     const deployedWithGear = equippedCount>0;
     const followRadius = deployedWithGear ? 58 : player.chickAura;
     if (playerDistance > followRadius) {
