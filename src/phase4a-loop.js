@@ -113,7 +113,7 @@ function phase8BruteThreat(fox,dt){
   const d=normalized(player.x-fox.x,player.y-fox.y);
   const dx=d.x||d.y?d.x:1,dy=d.y||0;
   fox.phase8BruteTell={x:fox.x,y:fox.y,dx,dy,left:profile.warning,profile};
-  if(head)phase6Tactic('头狐蓄力 · 横移躲开扇面',profile.warning+.1);
+  if(head)phase6Tactic('头狐蓄力 · 横移躲开扇面',profile.warning+.1,true);
   playTone(135,.12,.032,'triangle');
   return true;
 }

@@ -35,6 +35,7 @@ function phase6Reset(){
   phase6.brokenPacks=new Map();
   phase6.tacticUntil=0;
   phase6.tacticMessage='';
+  phase6.tacticImmediate=false;
   world.width=4200;world.height=3300;
 }
 function phase6SaveBest(storage,key,seconds){
@@ -161,7 +162,9 @@ function phase6UIFrame(){
   const finalHint=lastChick&&!deferFallen&&!finalRoute?phase6FinalEscortHint():'';
   const lagHint=lagging?'装备鸡还在'+phase4iCompass(lagging.x,lagging.y)+' · 等它跟上再留守':'';
   const herbArrival=freeTravel&&phase13HerbArrival?'往院里走 · 等 '+phase5EscortName(phase13HerbArrival.escort,true)+' 跟上领草药':'';
-  const label=tactic||finalHint||((deferFallen||finalRoute)&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
+  // A nearby live capture has a short rescue window. Keep the home arrow
+  // while letting the player see the choice even during ordinary route advice.
+  const label=(phase6.tacticImmediate&&tactic)||captureChoice||tactic||finalHint||((deferFallen||finalRoute)&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   const incoming=playing&&elapsed<phase6.directionUntil;
@@ -225,8 +228,9 @@ function phase6RouteLegend(rescue){
   const caption=typeof phase7RouteCaption==='function'&&phase7RouteCaption();
   return caption||'点蛋标记 · ①近径 ②林隙 ③险滩';
 }
-function phase6Tactic(message,seconds){
+function phase6Tactic(message,seconds,immediate=false){
   phase6.tacticMessage=message;
+  phase6.tacticImmediate=immediate;
   phase6.tacticUntil=elapsed+seconds;
 }
 function phase6PackKey(fox){

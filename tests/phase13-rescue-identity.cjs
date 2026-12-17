@@ -34,6 +34,23 @@ async function main(){
         const knocked=phase4i.notice;
         phase6UIFrame();
         const rescueText=phase6Legend.textContent;
+        const outOfFrame=phase5Coop().x+width/camera.zoom+100-player.x;
+        const shifted=[player,camera,rescued,fallen,thief,guard];
+        shifted.forEach(actor=>actor.x+=outOfFrame);
+        phase5.carried={route:'risk'};
+        phase6Tactic('险滩 · 狐狸在截路，换侧突围',1.55);
+        phase6UIFrame();
+        const carryingCapture=phase6Legend.textContent;
+        const carryArrow=phase6Directions.hidden?'':phase6DirectionCopy.textContent;
+        phase6.directionUntil=elapsed+1;
+        phase6UIFrame();
+        const stillWarns=!phase6Directions.hidden&&phase6DirectionCopy.textContent==='来袭方向';
+        phase6.directionUntil=0;
+        thief.x+=400;
+        phase6UIFrame();
+        const outOfReach=phase6Legend.textContent;
+        thief.x-=400;phase5.carried=null;
+        shifted.forEach(actor=>actor.x-=outOfFrame);
         function labels(){
           const found=[];
           const fill=context.fillText;
@@ -60,7 +77,8 @@ async function main(){
         const helping=labels();
         for(let i=0;i<92;i++)updateChicks(1/60);
         const revived=phase4i.notice;
-        return {grabbed,knocked,rescueText,returned,waiting,capture,guarded,helping,
+        return {grabbed,knocked,rescueText,carryingCapture,carryArrow,stillWarns,outOfReach,
+          returned,waiting,capture,guarded,helping,
           revived,stalled,rescuedHP,fallenHP:fallen.health,
           ids:[phase5RosterNumber(rescued),phase5RosterNumber(fallen)],
           rescues:phase5RunStats.rescued,revives:phase5RunStats.revives};
@@ -68,6 +86,10 @@ async function main(){
       assert.match(observed.grabbed,/^2号小鸡被叼走/);
       assert.match(observed.knocked,/^3号小鸡倒地/);
       assert.match(observed.rescueText,/^救2号/);
+      assert.match(observed.carryingCapture,/^2号.*打倒狐狸救援，或先送蛋/);
+      assert.match(observed.carryArrow,/^回鸡棚/);
+      assert.equal(observed.stillWarns,true);
+      assert.match(observed.outOfReach,/^险滩.*换侧突围/);
       assert.match(observed.returned,/^2号小鸡已抢回/);
       assert.match(observed.waiting,/^3号倒地/);
       assert.ok(observed.capture.includes('2号 · 截住它'),JSON.stringify(observed));
