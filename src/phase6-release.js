@@ -83,9 +83,10 @@ function phase6UIFrame(){
   if(!playing)phase5ShopButton.style.display='none';
   const label=playing&&phase5SafeCount()===9&&!phase5.carried&&!phase5.dropped
     ? phase6FinalEscortHint()||phase6RouteLegend() : phase6RouteLegend();
-  phase6Legend.hidden=!playing;
+  if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
-  phase6Directions.hidden=!playing||elapsed>=phase6.directionUntil;
+  const hideDirection=!playing||elapsed>=phase6.directionUntil;
+  if(phase6Directions.hidden!==hideDirection)phase6Directions.hidden=hideDirection;
   if(!phase6Directions.hidden)phase6Directions.style.setProperty('--direction',phase6.direction+'rad');
 }
 
@@ -110,7 +111,7 @@ function phase6RouteLegend(){
     return phase5.carried.hint||'背蛋回鸡棚';
   }
   const nearby=phase5.eggs.find(e=>Math.hypot(player.x-e.x,player.y-e.y)<285);
-  return nearby ? nearby.label+' +'+nearby.bonus+' 金 · '+nearby.hint :
+  return nearby ? (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+nearby.hint :
     '① 近径 · ② 林隙 · ③ 险滩';
 }
 function phase6Tactic(message,seconds){

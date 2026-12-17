@@ -18,7 +18,7 @@ commonUpgrades = function endlessCommonUpgrades() {
       name: '熟练手法',
       description: '攻击间隔缩短 10%',
       apply: () => {
-        player.attackInterval = Math.max(0.32, player.attackInterval * 0.9);
+        player.attackInterval = Math.min(player.attackInterval, Math.max(0.32, player.attackInterval * 0.9));
       },
     },
     {

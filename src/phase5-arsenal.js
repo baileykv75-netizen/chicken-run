@@ -131,9 +131,43 @@ function phase5HealChick(chick){
 function phase5ShopCard(text,action,disabled=false,style=''){
   return '<button type="button" class="p5-action '+style+'" data-action="'+action+'" '+(disabled?'disabled':'')+'>'+text+'</button>';
 }
+// Painted in the same warm ink and brass as the guardian. Native paths are
+// packaged with the game; no dependency on platform-specific emoji fonts.
+const phase5Sketches = {
+  rotary:'<path fill="#c8814c" d="M6 24l11-8 5 6-6 5-2 10-7-2 3-7z"/><path fill="#8b9d95" d="M11 13l17-8 6 13-17 8z"/><path fill="#f7bf55" d="M25 6l5-2 6 13-5 2zM11 13l4-2 6 13-4 2z"/><path d="M18 15l8-4m-6 8 8-4"/>',
+  'storm-spear':'<path fill="#ad7547" d="M5 32L26 9l5 5L9 36z"/><path fill="#a5cbc7" d="M18 16l5-9 14-4-5 14-9 5 1-6z"/><path fill="#ffe279" d="M14 6h6l-6 7h5L6 25l4-10H6z"/>',
+  sniper:'<path fill="#b77c45" d="M7 31L29 8l4 4-22 23z"/><path d="M9 9l-1 23 24-1"/><path fill="#d7a05d" d="M9 9Q27 8 32 31L21 19z"/><path fill="#e3ebd9" d="M25 7l11-4-5 11z"/>',
+  grenade:'<path d="M21 12Q18 2 29 7"/><circle fill="#78957f" cx="18" cy="24" r="12"/><path fill="#d3af69" d="M11 12l3-5 11 1 1 5z"/><path d="M8 22l21-3M10 30l18-3M15 14l3 20m3-20 3 18"/><path fill="#ffd26b" d="M30 2l2 4 5 1-4 3 1 4-5-3-4 1 3-5z"/>',
+  hammer:'<path fill="#c78c53" d="M6 32l20-24 5 4-20 24z"/><path fill="#a5b0a6" d="M11 13l8-10 17 14-8 10z"/><path fill="#dbab59" d="M15 16l8-10 4 3-8 10zM24 23l8-10 4 4-8 10z"/>',
+  armor:'<path fill="#859e9c" d="M5 11l9-5q6 8 12 0l9 5-4 8v13l-11 4-11-4V19z"/><path fill="#c0d2c3" d="M3 11l9-5 3 9-10 4zM37 11l-9-5-3 9 10 4z"/><path fill="#ffd370" d="M13 21l7-4 7 4-7 10z"/>',
+  orbit:'<circle cx="20" cy="20" r="13" fill="#b4cdbc"/><circle cx="20" cy="20" r="7" fill="#fff4cf"/><path fill="#e7b85a" d="M17 10L9 4l19-1-5 7zM27 24l10-4-9 15-3-6zM11 22l-2 10-6-15 7 1z"/>',
+  thorns:'<path fill="#8b9d95" d="M11 10L19 6l10 4 5 18-15 8-13-8z"/><path fill="#f3cc7d" d="M6 20l-3-9 11 6zM34 20l3-9-11 6zM16 21l4-9 4 9-4 6zM6 28l-3-5 9 2zM34 28l3-5-9 2z"/>',
+  frost:'<path fill="#79c3cd" d="M20 3l5 10 10-2-5 9 5 9-10-2-5 10-5-10-10 2 5-9-5-9 10 2z"/><path stroke="#fff8db" d="M20 11v18M12 16l16 8m0-8-16 8"/><circle fill="#f5ffff" cx="20" cy="20" r="4"/>',
+  pulse:'<circle fill="#8daab0" cx="20" cy="20" r="14"/><path fill="#ffe06e" d="M21 3h11L21 16l10 1-19 20 5-14-9-1z"/>',
+  gravity:'<circle cx="20" cy="20" r="9" fill="#a28ab0"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(-28 20 20)"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(44 20 20)"/><circle cx="32" cy="12" r="4" fill="#ffd15e"/>',
+  trap:'<path fill="#928d76" d="M4 11l9 7-1-8 9 8 9-8-2 9 8-8-3 17-14 6-12-6z"/><path fill="#b1be92" d="M6 29l4-8 4 7 5-7 5 7 6-7 3 8-14 5z"/>',
+  leech:'<path fill="#d56858" d="M20 3C15 12 7 17 7 24a13 12 0 0 0 26 0c0-7-8-12-13-21z"/><path stroke="#ffeab5" d="M13 24q0 6 6 6"/><path d="M20 15v11m-5-6h10"/>',
+  heal:'<path fill="#c96555" d="M20 35Q-4 18 7 9q6-6 13 2 8-8 14-2 9 10-14 26z"/><path fill="#fff5d0" d="M17 13h6v5h5v5h-5v5h-6v-5h-5v-5h5z"/>',
+  shield:'<path fill="#84b7aa" d="M20 4l15 6q0 20-15 26Q5 30 5 10z"/><path fill="#f7d784" d="M20 10l9 4q-2 12-9 16-7-4-9-16z"/><path d="M20 10v20"/>',
+  drone:'<path d="M3 8h12m10 0h12M9 9v9l5 3m17-12v9l-5 3M14 27l-4 6m16-6 4 6"/><rect x="8" y="14" width="24" height="16" rx="5" fill="#8fbbb0"/><path stroke="#fff7dd" stroke-width="3.5" d="M20 18v8m-4-4h8"/>',
+  banner:'<path fill="#b97e50" d="M9 4h4v32H9z"/><path fill="#d6714a" d="M13 7q6-4 13 0l10 1-6 7 5 8-10-1q-5-4-12 0z"/><path fill="#ffdd71" d="M21 9l4 5-4 4-4-4z"/><circle cx="11" cy="5" r="3" fill="#f4bd62"/>',
+  lure:'<path fill="#8ba39a" d="M7 27h26l3 7H4z"/><path fill="#ffd578" d="M14 22Q8 6 20 5q9 0 9 7l5 3-6 3-1 4z"/><path d="M23 11h1M8 15l-4-1m4 6-4 2"/>',
+  radar:'<circle cx="20" cy="20" r="16" fill="#75a18d"/><circle cx="20" cy="20" r="10" stroke="#d2dfb1"/><path d="M4 20h32M20 4v32"/><path fill="#d6e7aa" d="M20 20V4q8 0 12 6z"/><circle cx="13" cy="26" r="3.4" fill="#ffbc5b"/>',
+  salvager:'<path fill="#cf7657" d="M5 6h9v15q6 9 12 0V6h9v17q-15 24-30 0z"/><path fill="#abd0c9" d="M5 6h9v7H5zM26 6h9v7h-9z"/><circle cx="20" cy="13" r="5" fill="#ffd269"/>',
+  echo:'<path fill="#a0b4ab" d="M4 26V12a9 9 0 0 1 18 0v14l-5-4-4 4-4-4z"/><path fill="#b49ac8" d="M16 34V18a10 10 0 0 1 20 0v16l-5-4-5 4-5-4z"/><path d="M22 18v3m8-3v3M10 11v3"/>',
+  timeslow:'<path fill="#b1d2c3" d="M8 7h24l-9 13 9 13H8l9-13z"/><path fill="#e7ae51" d="M6 4h28v4H6zM6 32h28v4H6zM12 31l8-7 8 7zM14 14h12l-6 6z"/>',
+  phoenix:'<path fill="#d77148" d="M19 36l-3-9Q3 24 3 6l10 11 5 1q-3-10 5-13l6 5-6 1 1 7L37 6q0 19-14 22z"/><path fill="#ffda70" d="M20 30l-7-11 7 4 7-4z"/>',
+  overdrive:'<path fill="#917868" d="M12 4h16l5 8-3 21H10L7 12z"/><path fill="#ffc058" d="M7 9h26v5H7zM7 29h26v5H7z"/><path fill="#f89d45" d="M15 28q-4-7 3-9l1-5 7 8-1 6z"/>',
+};
+function phase5Sketch(id){
+  return '<svg class="p5-gear-symbol" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="#503d2f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+phase5Sketches[id]+'</svg>';
+}
+function phase5Coins(amount){
+  return '<span class="p5-coins"><i aria-hidden="true"></i>'+amount+'</span>';
+}
 function phase5GearImage(item){
   const gear=PHASE5_GEAR_BY_ID[item.id];
-  return '<span class="p5-gear-image p5-quality-'+item.level+'" aria-label="'+gear.name+' '+item.level+'级"><span class="p5-gear-symbol">'+gear.icon+'</span><span class="p5-gear-level">Lv.'+item.level+'</span></span>';
+  return '<span class="p5-gear-image p5-quality-'+item.level+'" aria-label="'+gear.name+' '+item.level+'级">'+phase5Sketch(item.id)+'<span class="p5-gear-level">Lv.'+item.level+'</span></span>';
 }
 function phase5RoleName(item){
   return ({rotary:'追击',armor:'护卫',pulse:'破冲',frost:'冻控'})[item.id]||
@@ -312,8 +346,79 @@ function phase5GearDetails(item){
     '<div class="p5-detail-stats"><span>移动速度 +12 / 件，最高与守卫持平</span><span>最多同时装备4件</span><span>装备满级 Lv.3</span>'+
     (gear.cooldown>0?'<span>当前冷却 '+Number((gear.cooldown*(item.level>=2?.88:1)).toFixed(2))+'秒</span>':'<span>被动效果</span>')+'</div>'+
     phase5GearCompare(item,owner)+
-    '<div class="p5-detail-actions">'+phase5ShopCard(item.level<3?'强化 · 🪙'+cost:'已满级','upgrade:'+item.uid,item.level>=3||phase5.gold<cost||owner&&owner.trainingLevel<=item.level,'p5-primary')+
-    phase5ShopCard('出售 · 🪙'+Math.floor(phase5GearValue(item)*.65),'sell:'+item.uid,owner&&!owner.atCoop)+'</div></section>';
+    '<div class="p5-detail-actions">'+phase5ShopCard(item.level<3?'强化 '+phase5Coins(cost):'已满级','upgrade:'+item.uid,item.level>=3||phase5.gold<cost||owner&&owner.trainingLevel<=item.level,'p5-primary')+
+    phase5ShopCard('出售 '+phase5Coins(Math.floor(phase5GearValue(item)*.65)),'sell:'+item.uid,owner&&!owner.atCoop)+'</div></section>';
+}
+const phase5ChickPortrait='<img class="p5-portrait" src="./assets/sprites/chick.svg" alt="" draggable="false">';
+function phase5RosterEntry(chick,selected,home){
+  const canRecall=!home&&phase5WithinRecallRange(chick);
+  const info=phase5ChickPortrait+'<span><b>#'+chick.id+' · Lv.'+(chick.trainingLevel||1)+'</b>'+
+    '<small>生命 '+Math.ceil(chick.health||0)+' · 装备 '+(chick.equipment||[]).length+'/4</small>'+phase5RoleLine(chick)+'</span>';
+  if(!home)return '<div class="p5-chick-card"><span class="p5-name">'+info+'</span>'+
+    phase5ShopCard(canRecall?'留守':'未到棚','recall:'+chick.id,!canRecall)+'</div>';
+  return '<div class="p5-chick-card'+(selected===chick?' p5-selected':'')+'" draggable="true" data-drag-chick="'+chick.id+'">'+
+    '<button type="button" class="p5-name" aria-pressed="'+(selected===chick)+'" data-action="select:'+chick.id+'">'+info+'</button>'+
+    phase5ShopCard('出战','deploy:'+chick.id,false,'p5-primary')+'</div>';
+}
+function phase5ShopRoster(selected,survivors){
+  const deployed=chicks.filter(c=>!c.atCoop&&!c.lost&&!c.carriedBy);
+  let html='<section class="p5-roster"><div class="p5-roster-grid"><div class="p5-roster-col">'+
+    '<div class="p5-section-head"><b>留守 · '+survivors.length+'</b><small>点小鸡整备</small></div><div class="p5-chicks p5-drag-source">';
+  for(const chick of survivors){
+    phase5EnsureChick(chick);
+    html+=phase5RosterEntry(chick,selected,true);
+  }
+  if(!survivors.length)html+='<div class="p5-roster-empty">暂时没有留守小鸡</div>';
+  html+='</div></div><div class="p5-roster-col p5-drop-zone" data-drop-roster="deployed">'+
+    '<div class="p5-section-head"><b>出战 · '+deployed.length+'</b><small>到棚可召回</small></div><div class="p5-chicks">';
+  for(const chick of deployed)html+=phase5RosterEntry(chick,selected,false);
+  if(!deployed.length)html+='<div class="p5-roster-empty">点「出战」<span class="p5-drag-hint">或拖到这里</span></div>';
+  html+='</div></div></div><p class="p5-squad-hint">带装备的小鸡回棚后会继续出战。点「留守」就能换装，不会卸掉武器。</p></section>';
+  return html;
+}
+function phase5ShopWorkbench(selected,held,available){
+  if(!selected)return '<div class="p5-empty p5-no-chick">'+phase5ChickPortrait+'<b>先让一只小鸡留守</b>在出战队伍里选「留守」，就能为它更换装备。</div>';
+  phase5RefreshChickHp(selected);
+  const cost=selected.trainingLevel===1?35:selected.trainingLevel===2?75:0;
+  const hp=Math.max(0,Math.ceil(selected.health)),max=selected.maxHealth;
+  const healCost=Math.max(2,Math.ceil((max-hp)/5));
+  let html='<div class="p5-chick-status">'+phase5ChickPortrait+'<div class="p5-vitals">'+
+    '<div class="p5-status-title"><b>小鸡 #'+selected.id+' · Lv.'+selected.trainingLevel+'</b>'+
+    '<small>移速 '+Math.round(phase5ChickMoveSpeed(selected))+' / 守卫 '+Math.round(player.speed)+'</small></div>'+
+    '<div class="p5-hp-row"><span>生命 '+hp+'/'+max+'</span><div class="p5-hp-track"><i style="width:'+Math.max(0,Math.min(100,Math.round(hp/max*100)))+'%"></i></div></div>'+
+    '</div><div class="p5-actions">'+
+    phase5ShopCard(cost?'升级小鸡 '+phase5Coins(cost):'小鸡满级','level',!cost||phase5.gold<cost,'p5-primary')+
+    phase5ShopCard(hp>=max?'生命已满':'治疗 '+phase5Coins(healCost),'heal',hp>=max||phase5.gold<healCost)+'</div></div>';
+  const advice=typeof phase8LoadoutAdvice==='function'&&phase8LoadoutAdvice(selected);
+  if(advice)html+='<p class="p5-advice">'+String(advice).replaceAll('&','&amp;').replaceAll('<','&lt;')+'</p>';
+  if(!phase6.starter&&!held.length){
+    html+='<section class="p5-start-kit"><div class="p5-section-head"><b>首件装备</b><small>任选一件，买完直接装上</small></div><div class="p5-kit-options">';
+    for(const [id,role] of [['rotary','追击破绽'],['frost','冻结打断'],['armor','击退护卫']]){
+      html+=phase5ShopCard(phase5Sketch(id)+'<span><b>'+PHASE5_GEAR_BY_ID[id].name+'</b><small>'+role+'</small></span>'+phase5Coins(25),'starter:'+id,phase5.gold<25);
+    }
+    html+='</div></section>';
+  }
+  html+='<div class="p5-section-head"><b>已装备 · '+held.length+'/4</b><small>四件同时生效 · 品级不能超过小鸡等级</small></div><div class="p5-slots">';
+  for(let i=0;i<4;i++){
+    const item=held[i];
+    if(!item){
+      html+='<div class="p5-slot p5-vacant"><span class="p5-slot-index">'+(i+1)+'</span><span class="p5-placeholder">空位</span></div>';
+      continue;
+    }
+    const price=item.level===1?25:55;
+    const label=item.level>=3?'满级':selected.trainingLevel<=item.level?'需 Lv.'+(item.level+1):'强化 '+phase5Coins(price);
+    html+='<div class="p5-slot"><button type="button" class="p5-gear-preview p5-slot-name" data-action="detail:'+item.uid+'">'+phase5ShopItemInfo(item)+'</button>'+
+      '<div class="p5-slot-buttons">'+phase5ShopCard(label,'upgrade:'+item.uid,item.level>=3||phase5.gold<price||selected.trainingLevel<=item.level)+
+      phase5ShopCard('卸下','equip:'+item.uid)+'</div></div>';
+  }
+  html+='</div><div class="p5-section-head"><b>背包 · '+available.length+' 件</b><small>点图标查看技能或换装</small></div><div class="p5-inventory">';
+  if(!available.length)html+='<div class="p5-empty">背包还是空的。去「购买武器」挑一件，或出门找宝箱。</div>';
+  for(const item of available){
+    const locked=item.level>selected.trainingLevel;
+    html+='<div class="p5-inventory-row"><button type="button" class="p5-gear-preview" data-action="detail:'+item.uid+'">'+phase5ShopItemInfo(item)+'</button>'+
+      phase5ShopCard(locked?'需 Lv.'+item.level:held.length>=4?'换装':'装上',(held.length>=4?'detail:':'equip:')+item.uid,locked,'p5-primary')+'</div>';
+  }
+  return html+'</div>';
 }
 function phase5ShopRender(){
   if(!phase5Arsenal.shopOpen)return;
@@ -325,115 +430,58 @@ function phase5ShopRender(){
     .sort((a,b)=>b.level-a.level||a.id.localeCompare(b.id)||a.uid-b.uid);
   const tab=phase5Arsenal.tab;
   const rationCost=Math.max(2,Math.ceil((player.maxHealth-player.health)/5));
-  let html='<div class="p5-top"><div><h2>鸡棚整备</h2><p>给小鸡配武器，整备好了再出发</p></div>'+phase5ShopCard('✕ 关闭','close',false,'p5-close')+'</div>';
-  html+='<div class="p5-summary"><strong>🪙 '+phase5.gold+' <span>金币</span></strong><span>🏠 归巢 '+phase5SafeCount()+'/10</span><span>🎒 装备 '+phase5Arsenal.items.length+'件</span>'+phase5ShopCard('守卫补给 · 🪙'+rationCost,'ration',player.health>=player.maxHealth||phase5.gold<rationCost)+'</div>';
-  html+='<nav class="p5-tabs" aria-label="鸡棚功能">';
-  for(const [key,label] of [['equip','① 装备小鸡'],['buy','② 购买武器'],['sell','③ 出售装备']])
+  let html='<div class="p5-top"><h2><img src="./assets/scenery/coop.svg" alt="">鸡棚整备</h2>'+
+    '<div class="p5-summary"><strong>'+phase5Coins(phase5.gold)+'</strong><span>归巢 '+phase5SafeCount()+'/10</span><span>装备 '+phase5Arsenal.items.length+' 件</span>'+
+    phase5ShopCard(player.health>=player.maxHealth?'守卫满血':'守卫补给 '+phase5Coins(rationCost),'ration',player.health>=player.maxHealth||phase5.gold<rationCost)+'</div>'+
+    phase5ShopCard('返回牧场','close',false,'p5-close')+'</div><nav class="p5-tabs" aria-label="鸡棚功能">';
+  for(const [key,label] of [['equip','装备小鸡'],['buy','购买武器'],['sell','出售装备']])
     html+=phase5ShopCard(label,'tab:'+key,false,tab===key?'p5-active':'');
-  html+='</nav>';
-  if(tab==='equip'&&selected&&!phase6.starter&&!held.length){
-    html+='<section class="p5-start-kit"><strong>第一套护送装备 · 任选一件，购买后直接装上</strong><div>'+
-      phase5ShopCard('⚙ 追击破绽 · 25','starter:rotary',phase5.gold<25)+
-      phase5ShopCard('❄ 冻结打断 · 25','starter:frost',phase5.gold<25)+
-      phase5ShopCard('🛡 击退护卫 · 25','starter:armor',phase5.gold<25)+'</div></section>';
-  }
+  html+='</nav><div class="p5-body" data-page="'+tab+'">';
   if(tab==='equip'){
-    const deployed=chicks.filter(c=>!c.atCoop&&!c.lost&&!c.carriedBy);
-    html+='<section class="p5-roster"><div class="p5-section-head"><b>出战队伍 · '+deployed.length+'只</b><small>点击出战，或拖动小鸡到右侧</small></div>';
-    html+='<p class="p5-squad-hint">装备小鸡返巢后保持出战和武器配置；想让它留守时点「← 留守」。无装备的小鸡到家会自动归巢。</p>';
-    html+='<div class="p5-roster-grid"><div class="p5-roster-col"><b>🏠 鸡棚留守</b><div class="p5-chicks p5-drag-source">';
-    for(const chick of survivors){
-      phase5EnsureChick(chick);
-      const armCount=(chick.equipment||[]).length;
-      html+='<div class="p5-chick-card" draggable="true" data-drag-chick="'+chick.id+'">'+
-        '<span>🐥 #'+chick.id+' · Lv.'+chick.trainingLevel+'<small>装备 '+armCount+'/4 · '+Math.round(chick.health)+' HP</small>'+phase5RoleLine(chick)+'</span>'+
-        phase5ShopCard('出战 →','deploy:'+chick.id,false,'p5-primary')+'</div>';
-    }
-    if(!survivors.length)html+='<small>鸡棚里没有小鸡</small>';
-    html+='</div></div><div class="p5-roster-col p5-drop-zone" data-drop-roster="deployed"><b>⚔️ 野外出战</b><div class="p5-chicks">';
-    for(const chick of deployed){
-      html+='<div class="p5-chick-card"><span>🐥 #'+chick.id+' · Lv.'+(chick.trainingLevel||1)+
-      '<small>装备 '+(chick.equipment||[]).length+'/4 · '+Math.round(chick.health||0)+' HP</small>'+phase5RoleLine(chick)+'</span>'+
-      phase5ShopCard(phase5WithinRecallRange(chick)?'← 留守':'尚未到棚','recall:'+chick.id,!phase5WithinRecallRange(chick))+'</div>';
-    }
-    if(!deployed.length)html+='<div class="p5-roster-empty">把小鸡放到这里出战</div>';
-    html+='</div></div></div></section>';
-    html+='<div class="p5-section-head"><b>选择小鸡</b><small>只有留守鸡棚的小鸡可以整备</small></div>';
-    html+='<div class="p5-chicks p5-chick-selector">';
-    for(const chick of survivors){
-      phase5EnsureChick(chick);
-      html+=phase5ShopCard('🐥 #'+chick.id+' <small>Lv.'+chick.trainingLevel+'</small>','select:'+chick.id,false,selected===chick?'p5-active':'');
-    }
-    html+='</div>';
-    if(!selected)html+='<div class="p5-empty">当前没有留守的小鸡，请先带小鸡返回鸡棚。</div>';
-    else{
-      phase5RefreshChickHp(selected);
-      const cost=selected.trainingLevel===1?35:selected.trainingLevel===2?75:0;
-      const hp=Math.max(0,Math.ceil(selected.health)), max=selected.maxHealth;
-      const healCost=Math.max(2,Math.ceil((max-hp)/5));
-      html+='<div class="p5-chick-status"><div class="p5-status-title"><b>🐥 小鸡 #'+selected.id+' · Lv.'+selected.trainingLevel+'</b><span>武器 '+held.length+'/4</span></div>';
-      html+='<div class="p5-chick-movespeed">移动速度 '+Math.round(phase5ChickMoveSpeed(selected))+' / 玩家 '+Math.round(player.speed)+' · '+(held.length?'装备 '+held.length+'件':'尚未装备')+'</div>';
-      html+='<div class="p5-hp-row"><span>生命 '+hp+'/'+max+'</span><div class="p5-hp-track"><i style="width:'+Math.max(0,Math.min(100,Math.round(hp/max*100)))+'%"></i></div></div>';
-      html+='<div class="p5-actions">';
-      html+=phase5ShopCard(cost?'升级小鸡 · 🪙'+cost:'已满级','level',!cost||phase5.gold<cost,'p5-primary');
-      html+=phase5ShopCard(hp>=max?'生命已满':'付费治疗 · 🪙'+healCost,'heal',hp>=max||phase5.gold<healCost);
-      html+='</div></div>';
-      html+='<div class="p5-section-head"><b>已装备 '+held.length+'/4</b><small>四件武器可同时生效</small></div>';
-      html+='<div class="p5-slots">';
-      for(let i=0;i<4;i++){
-        const item=held[i];
-        html+='<div class="p5-slot"><span class="p5-slot-index">'+(i+1)+'</span>';
-        if(item){
-          html+='<button type="button" class="p5-gear-preview p5-slot-name" data-action="detail:'+item.uid+'">'+phase5ShopItemInfo(item)+'</button>';
-          const price=item.level===1?25:55;
-          html+='<div class="p5-slot-buttons">'+phase5ShopCard('强化'+(item.level<3?' 🪙'+price:''),'upgrade:'+item.uid,item.level>=3||phase5.gold<price||selected.trainingLevel<=item.level)+phase5ShopCard('卸下','equip:'+item.uid)+'</div>';
-        }else html+='<span class="p5-placeholder">空装备槽</span>';
-        html+='</div>';
-      }
-      html+='</div><div class="p5-section-head"><b>背包 · 未穿戴 '+available.length+'件</b><small>点击图标查看技能或替换装备</small></div>';
-      html+='<div class="p5-inventory">';
-      if(!available.length)html+='<div class="p5-empty">背包为空。可以去「购买武器」选购，或去野外开箱。</div>';
-      for(const item of available) {
-        html+='<div class="p5-inventory-row"><button type="button" class="p5-gear-preview" data-action="detail:'+item.uid+'">'+phase5ShopItemInfo(item)+'</button>';
-        const locked=item.level>selected.trainingLevel;
-        html+=phase5ShopCard(locked?'需要小鸡Lv.'+item.level:held.length>=4?'换装':'装上',(held.length>=4?'detail:':'equip:')+item.uid,locked,'p5-primary');
-        html+='</div>';
-      }
-      html+='</div>';
-    }
-  } else if(tab==='buy'){
-    html+='<div class="p5-section-head"><b>购买一级武器</b><small>购买后进入背包，回「装备小鸡」安装</small></div>';
-    html+='<div class="p5-categories">';
+    html+='<div class="p5-spread">'+phase5ShopRoster(selected,survivors)+
+      '<section class="p5-bench">'+phase5ShopWorkbench(selected,held,available)+'</section></div>';
+  }else if(tab==='buy'){
+    html+='<div class="p5-section-head"><b>一级武器</b><small>买入后到「装备小鸡」安装</small></div><div class="p5-categories">';
     for(const category of ['火力','守护','控制','生存','战术','奇术'])
       html+=phase5ShopCard(category,'category:'+category,false,phase5Arsenal.category===category?'p5-active':'');
     html+='</div><div class="p5-catalog">';
     for(const type of PHASE5_GEAR.filter(g=>g.category===phase5Arsenal.category)){
-      html+='<div class="p5-product"><div class="p5-product-title"><b>'+type.icon+' '+type.name+'</b><strong>🪙 '+type.cost+'</strong></div>';
-      html+='<p>'+type.description+'</p>';
-      html+=phase5ShopCard('购买','buy:'+type.id,phase5.gold<type.cost,'p5-primary');
-      html+='</div>';
+      html+='<div class="p5-product">'+phase5GearImage({id:type.id,level:1})+'<div><b>'+type.name+'</b><p>'+type.description+'</p></div>'+
+        phase5ShopCard('购买 '+phase5Coins(type.cost),'buy:'+type.id,phase5.gold<type.cost,'p5-primary')+'</div>';
     }
     html+='</div>';
-  } else {
-    html+='<div class="p5-section-head"><b>出售装备</b><small>返还累计投入约65%的金币；已穿戴的装备也可出售</small></div>';
-    html+='<div class="p5-sell-list">';
-    if(!phase5Arsenal.items.length)html+='<div class="p5-empty">当前没有可出售的装备。</div>';
+  }else{
+    html+='<div class="p5-section-head"><b>出售装备</b><small>返还约 65% 金币 · 出战中的装备需先留守</small></div><div class="p5-sell-list">';
+    if(!phase5Arsenal.items.length)html+='<div class="p5-empty">没有可出售的装备。</div>';
     for(const item of phase5Arsenal.items){
       const owner=chicks.find(c=>(c.equipment||[]).includes(item.uid));
       const canSell=!owner||owner.atCoop;
-      html+='<div class="p5-inventory-row"><span>'+phase5ShopItemInfo(item)+'<small class="p5-sub">'+(owner?'已装备：小鸡 #'+owner.id:'背包中')+'</small></span>';
-      html+=phase5ShopCard('出售 · 🪙'+Math.floor(phase5GearValue(item)*.65),'sell:'+item.uid,!canSell);
-      html+='</div>';
+      html+='<div class="p5-inventory-row"><button type="button" class="p5-gear-preview" data-action="detail:'+item.uid+'">'+phase5ShopItemInfo(item)+'</button>'+
+        '<small class="p5-sub">'+(owner?'小鸡 #'+owner.id+(canSell?'':' · 出战中'):'背包中')+'</small>'+
+        phase5ShopCard('出售 '+phase5Coins(Math.floor(phase5GearValue(item)*.65)),'sell:'+item.uid,!canSell)+'</div>';
     }
     html+='</div>';
   }
+  html+='</div>';
   const detail=phase5FindItem(phase5Arsenal.detailId);
-  if(detail)html+=phase5GearDetails(detail);
+  if(detail)html+='<div class="p5-curtain">'+phase5GearDetails(detail)+'</div>';
+  // Actions rebuild the view, not the player's place in the roster or bag.
+  const scrolls=[...phase5ShopPanel.querySelectorAll('.p5-body,.p5-chicks,.p5-inventory,.p5-detail')].map(el=>el.scrollTop);
+  const sameTab=phase5ShopPanel.querySelector('.p5-body')?.dataset.page===tab;
+  const focus=document.activeElement?.dataset.action;
   phase5ShopPanel.innerHTML=html;
+  if(sameTab)phase5ShopPanel.querySelectorAll('.p5-body,.p5-chicks,.p5-inventory,.p5-detail').forEach((el,i)=>{el.scrollTop=scrolls[i]||0;});
+  if(detail){
+    phase5ShopPanel.querySelector('.p5-body').inert=true;
+    phase5ShopPanel.querySelector('.p5-detail [data-action="detail:none"]').focus({preventScroll:true});
+  }else if(focus){
+    const target=[...phase5ShopPanel.querySelectorAll('button:not(:disabled)')].find(el=>el.dataset.action===focus);
+    (target||phase5ShopPanel.querySelector('.p5-tabs .p5-active'))?.focus({preventScroll:true});
+  }
 }
 function phase5ShopClose(){
   if(!phase5Arsenal.shopOpen)return;
-  phase5Arsenal.shopOpen=false;
+  phase5Arsenal.shopOpen=false;phase5Arsenal.detailId=null;
   phase5ShopPanel.style.display='none';
   state='playing';previousTime=performance.now();
 }
@@ -441,7 +489,9 @@ function phase5ShopClose(){
 window.addEventListener('keydown',ev=>{
   if(!phase5Arsenal.shopOpen)return;
   if(ev.key==='Escape'){
-    ev.preventDefault();ev.stopImmediatePropagation();phase5ShopClose();phase5ShopButton.focus();
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(phase5ShopPanel.querySelector('.p5-detail')){phase5Arsenal.detailId=null;phase5ShopRender();return;}
+    phase5ShopClose();phase5ShopButton.focus();
   }else if(ev.key===' '){
     ev.preventDefault();ev.stopImmediatePropagation();
   }
@@ -449,7 +499,7 @@ window.addEventListener('keydown',ev=>{
 phase5ShopButton.addEventListener('click',()=>{
   if(state!=='playing'||!phase5NearCoop())return;
   phase5Arsenal.shopOpen=true;state='paused';
-  phase5ShopPanel.style.display='block';resetJoystick();keys.clear();phase5ShopRender();
+  phase5ShopPanel.style.display='grid';resetJoystick();keys.clear();phase5ShopRender();
   phase5ShopPanel.querySelector('.p5-close')?.focus();
 });
 // Mouse drag on desktop; click buttons remain the fallback on touch screens.
@@ -477,7 +527,7 @@ phase5ShopPanel.addEventListener('drop',ev=>{
 });
 phase5ShopPanel.addEventListener('dragend',()=>{phase5DragChickId=null;});
 phase5ShopPanel.addEventListener('click',ev=>{
-  const action=ev.target.closest('[data-action]')?.dataset.action;
+  const action=ev.target.matches('.p5-curtain')?'detail:none':ev.target.closest('[data-action]')?.dataset.action;
   if(!action)return;
   if(action==='close'){phase5ShopClose();return;}
   const selected=phase5SelectedChick();
@@ -509,9 +559,8 @@ phase5ShopPanel.addEventListener('click',ev=>{
   }
   else if(action==='level')phase5UpgradeChick(selected);
   else if(action==='heal')phase5HealChick(selected);
+  if(action.startsWith('tab:')||action.startsWith('equip:')||action.startsWith('sell:'))phase5Arsenal.detailId=null;
   phase5ShopRender();
-  if(action.startsWith('detail:')&&phase5Arsenal.detailId!==null)
-    phase5ShopPanel.querySelector('.p5-detail')?.scrollIntoView({block:'nearest'});
 });
 const phase5ArsenalResetBase=resetGame;
 resetGame=function resetPhase5Arsenal(){
@@ -543,8 +592,10 @@ update=function updatePhase5Arsenal(dt){
   if(state!=='playing')return;
   for(const chick of chicks)phase5EnsureChick(chick);
   phase5RemoveLostGear();
-  phase5ShopButton.style.display=phase5NearCoop()?'block':'none';
-  phase5CoinPill.textContent='🪙 '+phase5.gold;
+  const visibility=phase5NearCoop()?'block':'none';
+  if(phase5ShopButton.style.display!==visibility)phase5ShopButton.style.display=visibility;
+  const coins='🪙 '+phase5.gold;
+  if(phase5CoinPill.textContent!==coins)phase5CoinPill.textContent=coins;
   if(!phase5Arsenal.chest)phase5SpawnChest();
   const chest=phase5Arsenal.chest;
   if(chest&&Math.hypot(chest.x-player.x,chest.y-player.y)<37){

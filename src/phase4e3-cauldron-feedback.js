@@ -83,9 +83,10 @@ const stage4e3UpdateHudBase = updateHud;
 updateHud = function updateStage4e3CauldronHud(force = false) {
   stage4e3UpdateHudBase(force);
   if (!player || !ui.cauldronPill) return;
-  ui.cauldronPill.title = skillLevel('break-cauldron') > 0
+  const title = skillLevel('break-cauldron') > 0
     ? '普通/迅捷狐狸 +1；蛮力狐狸 +3；救回被抓小鸡额外 +2；20 点鼎火满鼎'
     : '';
+  if (ui.cauldronPill.title !== title) ui.cauldronPill.title = title;
   ui.cauldronPill.classList.toggle(
     'cauldron-ready-pulse',
     Boolean(player.cauldronReady && !player.overlimitChosen),

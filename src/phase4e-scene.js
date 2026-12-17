@@ -26,7 +26,7 @@ function stage4eDrawSceneImage(key, x, y, widthValue, heightValue, rotation = 0,
   context.translate(x, y);
   context.rotate(rotation);
   context.globalAlpha *= alpha;
-  context.drawImage(stage4eSceneImages[key], -widthValue / 2, -heightValue / 2, widthValue, heightValue);
+  context.drawImage(stage4d2Raster(stage4eSceneImages[key]), -widthValue / 2, -heightValue / 2, widthValue, heightValue);
   context.restore();
   return true;
 }
@@ -70,6 +70,46 @@ function stage4eBackgroundGradient(pressure) {
   stage4eGradientCache = gradient;
   stage4eGradientCacheKey = key;
   return gradient;
+}
+
+// Grass repeats horizontally; bake the gradient and texture into one 96-unit
+// strip, not a 4200 x 3300 world bitmap. Split tall strips for mobile canvas
+// limits. Only the palette and pixel density invalidate this tiny static layer.
+let stage4eGround = null;
+function stage4ePaintGround(pressure, left, top, right, bottom) {
+  const scale = deviceScale * camera.zoom > 1.25 ? 2 : 1;
+  const gradient = stage4eBackgroundGradient(pressure);
+  const step = stage4eGrassTile.width;
+  if (!stage4eGround || stage4eGround.scale !== scale || stage4eGround.gradient !== gradient) {
+    const strips = [];
+    for (let y = 0; y < world.height; y += 1920) {
+      const h = Math.min(1920, world.height - y);
+      const image = document.createElement('canvas');
+      image.width = step * scale;
+      image.height = h * scale;
+      const pen = image.getContext('2d', {alpha:false});
+      if (!pen) return false;
+      pen.setTransform(scale, 0, 0, scale, 0, -y * scale);
+      pen.fillStyle = gradient;
+      pen.fillRect(0, y, step, h);
+      if (stage4eGrassPattern) {
+        pen.fillStyle = stage4eGrassPattern;
+        pen.fillRect(0, y, step, h);
+      }
+      strips.push({image, y, h});
+    }
+    stage4eGround = {scale, gradient, strips};
+  }
+  context.save();
+  context.imageSmoothingEnabled = false;
+  for (const {image, y, h} of stage4eGround.strips) {
+    if (y + h <= top || y >= bottom) continue;
+    for (let x = Math.floor(left / step) * step; x < right; x += step) {
+      context.drawImage(image, x, y, step, h);
+    }
+  }
+  context.restore();
+  return true;
 }
 
 function stage4eVisibleBounds(margin = 160) {
@@ -138,12 +178,13 @@ drawBackground = function drawStage4eBackground() {
   context.rect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
   context.clip();
 
-  context.fillStyle = stage4eBackgroundGradient(pressure);
-  context.fillRect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
-
-  if (stage4eGrassPattern) {
-    context.fillStyle = stage4eGrassPattern;
+  if (!stage4ePaintGround(pressure, visibleLeft, visibleTop, visibleRight, visibleBottom)) {
+    context.fillStyle = stage4eBackgroundGradient(pressure);
     context.fillRect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
+    if (stage4eGrassPattern) {
+      context.fillStyle = stage4eGrassPattern;
+      context.fillRect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
+    }
   }
 
   context.save();
@@ -245,9 +286,12 @@ drawBackground = function drawStage4eBackground() {
 };
 
 const stage4eUpdateHudBase = updateHud;
+let stage4ePaintedDanger;
 updateHud = function updateStage4eHud() {
   stage4eUpdateHudBase();
   const danger = typeof dangerLevel === 'number' ? dangerLevel : 1;
+  if (stage4ePaintedDanger === danger) return;
+  stage4ePaintedDanger = danger;
   document.documentElement.style.setProperty('--danger-pressure', String(clamp((danger - 1) / 10, 0, 1)));
   if (ui.waveNotice) ui.waveNotice.dataset.danger = String(danger);
 };

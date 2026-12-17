@@ -16,10 +16,43 @@ function phase4jHits(o,x,y,r=0) {
   const near=phase4jNearestOnLog(x,y,o);
   return phase4jDistSq(x,y,near.x,near.y)<(o.r+r)**2;
 }
-function phase4jClear(x,y,r=14) {
+// Static broad phase: steering probes many points along each ray. Expand each
+// solid by the largest indexed probe so ordinary queries need just one bin.
+// Exact circle/capsule checks, ray sample spacing and edge semantics are unchanged.
+const PHASE4J_BIN=128, PHASE4J_PAD=48;
+let phase4jBins=null;
+function phase4jInvalidateGeometry(){phase4jBins=null;}
+function phase4jGeometry(){
+  const solids=phase4j.solids, n=solids.length, last=solids[n-1], old=phase4jBins;
+  // During generation a rejected last candidate may be replaced at equal length.
+  // In-place edits to other entries must call phase4jInvalidateGeometry().
+  if(old&&old.solids===solids&&old.n===n&&old.last===last&&
+     old.width===world.width&&old.height===world.height)return old;
+  const cols=Math.floor(world.width/PHASE4J_BIN)+1,rows=Math.floor(world.height/PHASE4J_BIN)+1;
+  const bins=new Array(cols*rows);
+  for(const o of solids){
+    const rock=o.kind==='rock', pad=o.r+PHASE4J_PAD;
+    const left=Math.max(0,Math.floor(((rock?o.x:Math.min(o.ax,o.bx))-pad)/PHASE4J_BIN));
+    const top=Math.max(0,Math.floor(((rock?o.y:Math.min(o.ay,o.by))-pad)/PHASE4J_BIN));
+    const right=Math.min(cols-1,Math.floor(((rock?o.x:Math.max(o.ax,o.bx))+pad)/PHASE4J_BIN));
+    const bottom=Math.min(rows-1,Math.floor(((rock?o.y:Math.max(o.ay,o.by))+pad)/PHASE4J_BIN));
+    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+      const id=y*cols+x;
+      if(!bins[id])bins[id]=[];
+      bins[id].push(o);
+    }
+  }
+  return phase4jBins={solids,n,last,width:world.width,height:world.height,cols,bins};
+}
+function phase4jProbe(grid,x,y,r){
   if(x<r || x>world.width-r || y<r || y>world.height-r)return false;
-  for(const o of phase4j.solids)if(phase4jHits(o,x,y,r))return false;
+  const items=grid ? grid.bins[Math.floor(y/PHASE4J_BIN)*grid.cols+Math.floor(x/PHASE4J_BIN)]
+    : phase4j.solids;
+  if(items)for(let i=0;i<items.length;i++)if(phase4jHits(items[i],x,y,r))return false;
   return true;
+}
+function phase4jClear(x,y,r=14) {
+  return phase4jProbe(r<=PHASE4J_PAD?phase4jGeometry():null,x,y,r);
 }
 function phase4jNearestFree(x,y,r=20) {
   if(phase4jClear(x,y,r))return{x,y};
@@ -164,10 +197,14 @@ function phase4jNavBuild(){
   if(!pass[start])return{ok:false,pass,cols,rows};
   const marked=new Uint8Array(pass.length),queue=new Int32Array(pass.length);
   let head=0,tail=0;queue[tail++]=start;marked[start]=1;
+  // This flood runs for every candidate; avoid one new array per cell.
+  const steps=[-1,1,-cols,cols];
   while(head<tail){
-    const index=queue[head++],x=index%cols,y=(index/cols)|0;
-    for(const next of [x>0?index-1:-1,x<cols-1?index+1:-1,y>0?index-cols:-1,y<rows-1?index+cols:-1]){
-      if(next<0||!pass[next]||marked[next])continue;
+    const index=queue[head++],x=index%cols;
+    for(let side=0;side<4;side++){
+      if((side===0&&x===0)||(side===1&&x===cols-1))continue;
+      const next=index+steps[side];
+      if(next<0||next>=pass.length||!pass[next]||marked[next])continue;
       marked[next]=1;queue[tail++]=next;
     }
   }
@@ -358,17 +395,18 @@ drawFox=function drawPhase4jConcealedFox(fox){
 function phase4jLineClear(x1,y1,x2,y2,r=5) {
   const dist=Math.hypot(x2-x1,y2-y1);
   const steps=Math.max(1,Math.ceil(dist/16));
+  const grid=r<=PHASE4J_PAD?phase4jGeometry():null;
   for(let i=1;i<=steps;i++) {
     const t=i/steps;
-    if(!phase4jClear(x1+(x2-x1)*t,y1+(y2-y1)*t,r))return false;
+    if(!phase4jProbe(grid,x1+(x2-x1)*t,y1+(y2-y1)*t,r))return false;
   }
   return true;
 }
 // Prevent attacks on foxes through solid rock/logs. This is deliberately shared
 // by all weapons to avoid inconsistent gun/spear piercing behavior in 4J.
 const phase4jDamageFoxBase=damageFox;
-damageFox=function damagePhase4jFox(fox,damage,direction,knockback,stun=0) {
-  if (player && !phase4jLineClear(player.x,player.y,fox.x,fox.y,5))return;
+damageFox=function damagePhase4jFox(fox,damage,direction,knockback,stun=0,source=player) {
+  if (source && !phase4jLineClear(source.x,source.y,fox.x,fox.y,5))return;
   const startX=fox.x,startY=fox.y,priorHealth=fox.health;
   phase4jDamageFoxBase(fox,damage,direction,knockback,stun);
   if(fox.dead)return;
@@ -461,12 +499,18 @@ function phase4jPlanEscape(fox) {
       exits.push({i,point});
   }
   if(start>=0&&exits.length){
+    const isExit=new Uint8Array(valid.length);
+    for(const candidate of exits)isExit[candidate.i]=1;
     const distance=new Int32Array(valid.length).fill(-1);
     const parents=new Int32Array(valid.length).fill(-1);
     const queue=new Int32Array(valid.length);let head=0,tail=0;
     queue[tail++]=start;distance[start]=0;
     while(head<tail){
       const i=queue[head++],x=i%cols,y=(i/cols)|0;
+      // BFS has discovered every equal-length option before it dequeues an
+      // exit. Each last hop is shorter than a cell, so deeper rows cannot win;
+      // score the whole discovered layer below to preserve tie-breaking.
+      if(isExit[i])break;
       for(const next of [x>0?i-1:-1,x<cols-1?i+1:-1,y>0?i-cols:-1,y<rows-1?i+cols:-1]){
         if(next<0||!valid[next]||distance[next]>=0)continue;
         // Check the actual segment: adjacent cells can straddle the ends of logs.

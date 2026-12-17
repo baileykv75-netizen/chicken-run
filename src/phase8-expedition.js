@@ -6,8 +6,9 @@ const PHASE8_LANDMARK_SPECS=[
   {name:'浅泥湾',kind:'mud',u:.37,v:.69,r:234,angle:-.55},
   {name:'断木坪',kind:'logs',u:.72,v:.76,r:232,angle:-.63},
 ];
-let phase8FieldLandmarks=[];
+let phase8FieldLandmarks=[],phase8FieldTrails=[];
 function phase8Landmarks(){return phase8FieldLandmarks;}
+function phase8Trails(){return phase8FieldTrails;}
 function phase8LandmarkPoint(a,x,y){
   return {x:a.x+x*Math.cos(a.angle)-y*Math.sin(a.angle),y:a.y+x*Math.sin(a.angle)+y*Math.cos(a.angle)};
 }
@@ -57,6 +58,42 @@ phase4jGenerate=function phase8BuildTerrain(){
     }
   }
   if(typeof phase4jInvalidateGeometry==='function')phase4jInvalidateGeometry();
+  // Low-contrast farm tracks give the actual landmarks a common spatial frame.
+  // The playable surfaces are unchanged; a trail is not a promise of safety.
+  const coop={x:world.width*.18,y:world.height*.22};
+  phase8FieldTrails=[];
+  const used=new Set();
+  for(const a of phase8FieldLandmarks){
+    const approach=phase4jNearestFree(a.x-a.radius*.47,a.y+a.radius*.35,20);
+    const coords=phase8PlanTravel(coop,approach.x,approach.y,19);
+    if(!coords?.length)continue;
+    const points=[coop,...coords,approach];
+    for(let start=0;start<points.length-1;){
+      let end=Math.min(points.length-1,start+5);
+      while(end>start+1&&!phase4jLineClear(points[start].x,points[start].y,points[end].x,points[end].y,26))end--;
+      const first=points[start],second=points[end];
+      const key=[first.x,first.y,second.x,second.y].join(':');
+      if(!used.has(key)){used.add(key);phase8FieldTrails.push([first,second]);}
+      start=end;
+    }
+  }
+};
+const phase8TerrainPaint=phase4jDrawTerrain;
+phase4jDrawTerrain=function phase8PaintTrailUnderProps(){
+  context.save();
+  context.lineCap='round';
+  context.strokeStyle='rgba(196,168,112,.19)';context.lineWidth=16;
+  context.beginPath();
+  for(const [from,to] of phase8FieldTrails){
+    if(!phase4jVisible(from,290)&&!phase4jVisible(to,290)&&
+      !phase4jVisible({x:(from.x+to.x)/2,y:(from.y+to.y)/2},290))continue;
+    context.moveTo(from.x,from.y);context.lineTo(to.x,to.y);
+  }
+  context.stroke();
+  context.strokeStyle='rgba(240,208,145,.20)';context.lineWidth=5;
+  context.stroke();
+  context.restore();
+  phase8TerrainPaint();
 };
 const phase8OriginalWorldDraw=drawWorld;
 drawWorld=function phase8DrawLandmarks(){
@@ -75,4 +112,96 @@ drawWorld=function phase8DrawLandmarks(){
     context.fillStyle='#f0dfaa';context.fillText(a.label,a.x,y+.75);
     context.restore();
   }
+};
+
+// Local bends remain cheap for open ground. At clusters, a stalled follower can
+// commit to the connected farm grid instead of changing tangent every frame.
+function phase8PlanTravel(from,tx,ty,r){
+  const nav=phase4j.reachable,size=PHASE4J.cell;
+  if(!nav?.ok||!nav.pass)return null;
+  const {cols,rows,pass}=nav;
+  const cx=i=>Math.min(world.width-25,i%cols*size+size/2);
+  const cy=i=>Math.min(world.height-25,Math.floor(i/cols)*size+size/2);
+  const closest=(x,y,isGoal)=>{
+    let best=-1,bestDist=Infinity;
+    const gx=Math.floor(x/size),gy=Math.floor(y/size);
+    const goalFits=isGoal&&phase4jClear(x,y,r);
+    for(let iy=Math.max(0,gy-2);iy<=Math.min(rows-1,gy+2);iy++){
+      for(let ix=Math.max(0,gx-2);ix<=Math.min(cols-1,gx+2);ix++){
+        const i=iy*cols+ix,xx=cx(i),yy=cy(i),d=(x-xx)**2+(y-yy)**2;
+        if(!pass[i]||d>=bestDist)continue;
+        if(!isGoal&&!phase4jLineClear(x,y,xx,yy,r))continue;
+        if(goalFits&&!phase4jLineClear(xx,yy,x,y,r))continue;
+        best=i;bestDist=d;
+      }
+    }
+    return best;
+  };
+  const start=closest(from.x,from.y,false),end=closest(tx,ty,true);
+  if(start<0||end<0)return null;
+  const parents=new Int32Array(pass.length);parents.fill(-1);
+  const queue=new Int32Array(pass.length);let head=0,tail=1;
+  queue[0]=start;parents[start]=start;
+  while(head<tail&&parents[end]<0){
+    const i=queue[head++],x=i%cols,y=Math.floor(i/cols);
+    for(let side=0;side<4;side++){
+      const next=side===0?(x>0?i-1:-1):side===1?(x<cols-1?i+1:-1):
+        side===2?(y>0?i-cols:-1):(y<rows-1?i+cols:-1);
+      if(next<0||!pass[next]||parents[next]>=0||
+        !phase4jLineClear(cx(i),cy(i),cx(next),cy(next),r))continue;
+      queue[tail++]=next;parents[next]=i;
+    }
+  }
+  if(parents[end]<0)return null;
+  const path=[];
+  for(let i=end;;i=parents[i]){
+    path.push({x:cx(i),y:cy(i)});if(i===start)break;
+  }
+  return path.reverse();
+}
+let phase8PlanFrame=null,phase8PlanCount=0;
+const phase8LocalSteer=phase4jSteer;
+phase4jSteer=function phase8SteerClusters(entity,tx,ty){
+  const tactic=entity.phase6Post?.until>elapsed||entity.phase6BlindUntil>elapsed||
+    (entity.phase6Order?.role==='pincer'&&phase6.brokenPacks?.get(phase6PackKey(entity))>elapsed);
+  if(tactic||entity.carrying)return phase8LocalSteer(entity,tx,ty);
+  const distance=(entity.x-tx)**2+(entity.y-ty)**2;
+  const tracking=entity.phase8Nav;
+  const r=(entity.radius||14)+1;
+  if(tracking?.path&&(tx-tracking.tx)**2+(ty-tracking.ty)**2<140**2){
+    const path=tracking.path;
+    if(distance<190**2&&phase4jLineClear(entity.x,entity.y,tx,ty,r))tracking.path=null;
+    else {
+      // Skip at most a few nodes per steer. A corner can only be bypassed
+      // after a real clearance check from the current physical location.
+      for(let i=Math.min(4,path.length-1);i>0;i--){
+        if(phase4jLineClear(entity.x,entity.y,path[i].x,path[i].y,r)){
+          path.splice(0,i);break;
+        }
+      }
+      const p=path[0];
+      if(p&&Math.hypot(p.x-entity.x,p.y-entity.y)<8)path.shift();
+      const next=path[0];
+      if(next&&phase4jLineClear(entity.x,entity.y,next.x,next.y,r))
+        return normalized(next.x-entity.x,next.y-entity.y);
+      tracking.path=null;tracking.when=elapsed;
+    }
+  }
+  const old=entity.phase8Nav;
+  if(distance<60**2||!old||(tx-old.tx)**2+(ty-old.ty)**2>130**2 ||
+     (Math.sqrt(old.distance)-Math.sqrt(distance)>48)){
+    entity.phase8Nav={tx,ty,distance,when:elapsed,path:null};
+  }else if(elapsed-old.when>=.52){
+    const frame=Math.floor(elapsed*25);
+    if(phase8PlanFrame!==frame){phase8PlanFrame=frame;phase8PlanCount=0;}
+    if(phase8PlanCount<2){
+      old.when=elapsed;
+      if(!phase4jLineClear(entity.x,entity.y,tx,ty,r)){
+        phase8PlanCount++;
+        old.path=phase8PlanTravel(entity,tx,ty,r);
+        if(old.path?.length>1)return phase8SteerClusters(entity,tx,ty);
+      }
+    }
+  }
+  return phase8LocalSteer(entity,tx,ty);
 };

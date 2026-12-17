@@ -19,15 +19,19 @@ function stage4eRotateDirection(direction, angle) {
 
 function stage4eSpearVolleyDirections(direction, count) {
   if (count <= 1) return [{ direction, multiplier: 1 }];
-  const result = [];
-  const middle = (count - 1) / 2;
+  // An even fan used to straddle a distant target, so learning volley could
+  // turn a guaranteed hit into two misses. Preserve the old total multiplier
+  // at point blank; the unpaired wing alternates sides on each throw.
+  const result = [{ direction, multiplier: 1 }];
   const spread = player.spearSpread || 0.135;
-  for (let index = 0; index < count; index += 1) {
-    const offset = (index - middle) * spread;
-    const isCenter = Math.abs(index - middle) < 0.01;
+  const side = player.spearSideDamage || 0.76;
+  const wingDamage = count % 2 ? side : (count * side - 1) / (count - 1);
+  const firstSide = player.spearThrows % 2 ? 1 : -1;
+  for (let index = 1; index < count; index += 1) {
+    const offset = (index % 2 ? firstSide : -firstSide) * Math.ceil(index / 2) * spread;
     result.push({
       direction: stage4eRotateDirection(direction, offset),
-      multiplier: isCenter ? 1 : player.spearSideDamage || 0.76,
+      multiplier: wingDamage,
     });
   }
   return result;
@@ -234,7 +238,7 @@ weaponUpgrades = function stage4eSpearWeaponUpgrades() {
       apply: () => {
         player.damageBack *= 1.24;
         player.projectileSpeed *= 1.15;
-        player.attackInterval = Math.max(0.36, player.attackInterval * 0.94);
+        player.attackInterval = Math.min(player.attackInterval, Math.max(0.36, player.attackInterval * 0.94));
         player.weaponUpgradeCount = (player.weaponUpgradeCount || 0) + 1;
       },
     },
@@ -263,7 +267,7 @@ stage4cApplyOverlimit = function stage4eSpearOverlimit(route) {
     player.spearCount = Math.min(6, (player.spearCount || 1) + 1);
     player.spearSideDamage = Math.min(0.9, (player.spearSideDamage || 0.76) + 0.08);
   } else if (route === 'spear-dragon') {
-    player.attackInterval = Math.max(0.32, player.attackInterval * 0.9);
+    player.attackInterval = Math.min(player.attackInterval, Math.max(0.32, player.attackInterval * 0.9));
     player.spearSpread = Math.max(0.095, (player.spearSpread || 0.135) * 0.9);
   }
 };

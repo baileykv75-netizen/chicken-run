@@ -63,14 +63,13 @@ function phase5HostileFoxes(x,y,range=Infinity){
   return foxes.filter(f=>!f.dead&&f.health>0&&(f.x-x)**2+(f.y-y)**2<=limit);
 }
 function phase5ClosestFox(x,y,range=Infinity,preferElite=false){
-  const pool=phase5HostileFoxes(x,y,range);
-  if(!pool.length)return null;
-  pool.sort((a,b)=>{
-    const ap=preferElite?(a.phase4gKind?0:1):0;
-    const bp=preferElite?(b.phase4gKind?0:1):0;
-    return ap-bp+((a.x-x)**2+(a.y-y)**2-(b.x-x)**2-(b.y-y)**2)/1000000;
-  });
-  return pool[0];
+  let target=null,best=Infinity;
+  for(const foe of phase5HostileFoxes(x,y,range)){
+    const priority=(preferElite&&!foe.phase4gKind?1e8:0)+(foe.x-x)**2+(foe.y-y)**2;
+    if(priority>=best||!phase4jLineClear(x,y,foe.x,foe.y,4))continue;
+    best=priority;target=foe;
+  }
+  return target;
 }
 function phase5GearOwnerDamage(chick){
   let multiplier=1;
@@ -87,11 +86,11 @@ function phase5Heal(target,value){
   if(!target||!Number.isFinite(value))return;
   target.health=Math.min(target.maxHealth||100,(target.health||0)+value);
 }
-function phase5Deal(chick,fox,damage,knockback=8,stun=0){
+function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
   if(!fox||fox.dead||fox.health<=0)return 0;
   const previous=fox.health;
-  const dir=normalized(fox.x-chick.x,fox.y-chick.y);
-  damageFox(fox,damage*phase5GearOwnerDamage(chick),dir,knockback,stun);
+  const dir=normalized(fox.x-source.x,fox.y-source.y);
+  damageFox(fox,damage*phase5GearOwnerDamage(chick),dir,knockback,stun,source);
   const dealt=Math.max(0,previous-Math.max(0,fox.health));
   const siphons=phase5ChickHas(chick,'leech');
   if(siphons.length&&dealt>0&&!chick.lost&&!chick.atCoop&&!chick.carriedBy&&chick.health>0){
@@ -151,7 +150,8 @@ function phase5GearActive(chick,item){
   const blast=(x,y,radius,damage,knock=8,stun=0)=>{
     let any=false;
     for(const f of phase5HostileFoxes(x,y,radius)){
-      any=true;phase5Deal(chick,f,damage,knock,stun);
+      if(!phase4jLineClear(x,y,f.x,f.y,4))continue;
+      if(phase5Deal(chick,f,damage,knock,stun,{x,y})>0)any=true;
     }
     return any;
   };
@@ -184,12 +184,13 @@ function phase5GearActive(chick,item){
       const direction=normalized(target.x-chick.x,target.y-chick.y);
       const reach=220+level*45;
       const enemies=phase5HostileFoxes(chick.x,chick.y,reach)
-        .filter(f=>pointSegmentDistance(f.x,f.y,chick.x,chick.y,chick.x+direction.x*reach,chick.y+direction.y*reach)<f.radius+14)
+        .filter(f=>pointSegmentDistance(f.x,f.y,chick.x,chick.y,chick.x+direction.x*reach,chick.y+direction.y*reach)<f.radius+14&&
+          phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
         .slice(0,2+level*2);
       for(const f of enemies)phase5Deal(chick,f,22+level*12,10);
       if(level>=3){
-        const chain=phase5HostileFoxes(target.x,target.y,105).find(f=>f!==target&&!enemies.includes(f));
-        if(chain)phase5Deal(chick,chain,24,6,.14);
+        const chain=phase5HostileFoxes(target.x,target.y,105).find(f=>f!==target&&!enemies.includes(f)&&phase4jLineClear(target.x,target.y,f.x,f.y,4));
+        if(chain)phase5Deal(chick,chain,24,6,.14,target);
       }
       addParticles(target.x,target.y,'⚡',3);return true;
     }
@@ -215,7 +216,7 @@ function phase5GearActive(chick,item){
     case 'frost':{
       if(!target)return false;
       const focus=phase5HostileFoxes(chick.x,chick.y,260+level*40)
-        .filter(f=>phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
+        .filter(f=>!['dash','pounce'].includes(f.phase4gMode)&&phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
         .sort((a,b)=>Number(phase5Windup(b))-Number(phase5Windup(a))||
           distanceSquared(chick,a)-distanceSquared(chick,b))[0];
       if(!focus)return false;
@@ -316,7 +317,7 @@ function phase5UpdateGearCombat(dt){
       for(const f of foxes)if(f.target===decoy.dummy)f.target=null;
       if(decoy.level>=3)
         for(const f of phase5HostileFoxes(decoy.dummy.x,decoy.dummy.y,70))
-          phase5Deal(decoy.owner,f,19,28,.12);
+          phase5Deal(decoy.owner,f,19,28,.12,decoy.dummy);
     }
   }
   phase5Decoys=phase5Decoys.filter(d=>d.life>0);
@@ -324,7 +325,7 @@ function phase5UpdateGearCombat(dt){
     area.life-=dt;area.tick-=dt;
     if(area.tick<=0){
       area.tick=.55;
-      for(const f of phase5HostileFoxes(area.x,area.y,area.r))phase5Deal(area.owner,f,11,0);
+      for(const f of phase5HostileFoxes(area.x,area.y,area.r))phase5Deal(area.owner,f,11,0,0,area);
     }
   }
   phase5BurnZones=phase5BurnZones.filter(a=>a.life>0);
@@ -334,7 +335,7 @@ function phase5UpdateGearCombat(dt){
       trap.tick=.5;
       for(const f of phase5HostileFoxes(trap.x,trap.y,trap.radius)){
         f.stunnedFor=Math.max(f.stunnedFor||0,trap.level>=3?.46:.18);
-        if(trap.level>=2)phase5Deal(trap.owner,f,7+trap.level*3,3);
+        if(trap.level>=2)phase5Deal(trap.owner,f,7+trap.level*3,3,0,trap);
       }
     }
   }

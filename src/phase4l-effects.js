@@ -151,9 +151,9 @@ updateEffects=function phase4lUpdateEffects(dt) {
   phase4lPrevGrabbed=nowGrabbed;
 };
 const phase4lBaseDamageFox=damageFox;
-damageFox=function phase4lDamageFox(fox,amount,direction,knockback,stun=0){
+damageFox=function phase4lDamageFox(fox,amount,direction,knockback,stun=0,source=player){
   const before=fox?.health;
-  phase4lBaseDamageFox(fox,amount,direction,knockback,stun);
+  phase4lBaseDamageFox(fox,amount,direction,knockback,stun,source);
   if(Number.isFinite(before)&&fox.health<before){
     const gun=!!player?.gunMode;
     phase4lEmit(gun?'shot':'hit',fox.x,fox.y,{

@@ -226,59 +226,198 @@ function randomFrom(items, excludedIds = new Set()) {
   return source.length ? source[Math.floor(Math.random() * source.length)] : null;
 }
 
+// Keep the existing economy: context changes the offer, never its strength.
+function stage4bDraftContext() {
+  return {
+    rescue: foxes.some(fox => !fox.dead && fox.carrying),
+    hurt: player.health <= player.maxHealth * 0.45,
+    returnTrip: Boolean(phase5.carried || phase5.dropped),
+    escort: chicks.some(chick => !chick.atCoop && !chick.lost && !chick.carriedBy),
+  };
+}
+
+function stage4bCanImprove({ id }) {
+  switch (id) {
+    case 'armor': return player.armor < 0.6;
+    case 'sword-double': return (player.doubleSlashChance || 0) < 0.75;
+    case 'revolver-chamber': return (player.revolverTargets || 3) < 7;
+    case 'rate': return player.attackInterval > 0.32;
+    case 'revolver-draw': return player.attackInterval > 0.24;
+    case 'rifle-bolt': return player.attackInterval > 0.28;
+    default: return true;
+  }
+}
+
+function stage4bSupportPick(pool, context) {
+  const prefer = (id) => pool.find(card => card.id === id);
+  if (context.hurt && prefer('health')) return prefer('health');
+  if (context.rescue && prefer('speed')) return prefer('speed');
+  if (context.returnTrip && prefer('armor')) return prefer('armor');
+  return randomFrom(pool);
+}
+
 function buildUpgradeChoices(excludedIds = new Set()) {
-  const mechanismPool = availableMechanismSkills();
-  const weaponPool = weaponUpgrades();
-  const supportPool = commonUpgrades();
+  const context = stage4bDraftContext();
+  const mechanisms = availableMechanismSkills();
+  const weapons = weaponUpgrades().filter(stage4bCanImprove);
+  const support = commonUpgrades().filter(stage4bCanImprove);
   const chosen = [];
   const used = new Set(excludedIds);
-
-  const mechanism = randomFrom(mechanismPool, used);
-  if (mechanism) {
-    chosen.push(mechanism);
-    used.add(mechanism.id);
+  const fresh = pool => pool.filter(card => !used.has(card.id));
+  function take(card) {
+    if (!card || used.has(card.id)) return;
+    chosen.push(card);
+    used.add(card.id);
   }
 
-  const weaponChoice = randomFrom(weaponPool, used);
-  if (weaponChoice) {
-    chosen.push(weaponChoice);
-    used.add(weaponChoice.id);
-  }
+  // A weapon, a build direction and a practical escape/recovery option. A
+  // reroll exhausts unseen cards across all pools before reusing *any* pick.
+  take(randomFrom(fresh(weapons)));
+  const options = fresh(mechanisms);
+  const dog = options.find(card => card.id === 'brucie');
+  const shield = options.find(card => card.id === 'knife-shield');
+  if (context.rescue && dog) take(dog);
+  else if (context.escort && dog && !skillLevel('brucie') && Math.random() < 0.55) take(dog);
+  else if (context.returnTrip && shield && !skillLevel('knife-shield') && Math.random() < 0.55) take(shield);
+  else take(randomFrom(options));
 
-  const supportChoice = randomFrom(supportPool, used);
-  if (supportChoice) {
-    chosen.push(supportChoice);
-    used.add(supportChoice.id);
-  }
-
-  const fallback = [...mechanismPool, ...weaponPool, ...supportPool];
+  const utility = support.filter(card => ['health', 'armor', 'speed'].includes(card.id));
+  const covered = chosen.some(card => ['brucie', 'knife-shield'].includes(card.id));
+  take(stage4bSupportPick(fresh(covered ? support : utility), context));
+  const all = [...support, ...weapons, ...mechanisms];
   while (chosen.length < 3) {
-    const next = randomFrom(fallback, used);
-    if (!next) break;
-    chosen.push(next);
-    used.add(next.id);
+    const card = randomFrom(fresh(all));
+    if (!card) break;
+    take(card);
   }
+  if (chosen.length < 3) {
+    used.clear();
+    chosen.forEach(card => used.add(card.id));
+    while (chosen.length < 3) {
+      const card = randomFrom(fresh(all));
+      if (!card) break;
+      take(card);
+    }
+  }
+  return chosen;
+}
 
-  return chosen.sort(() => Math.random() - 0.5);
+// Preview the effective, capped change. No clone-and-apply: upgrading may
+// spend a level, mutate live projectiles or unlock a one-way worldline.
+function stage4bCardInfo(card) {
+  const p = player, id = card.id, rank = skillLevel(id);
+  const round = n => Math.round(n * 100) / 100;
+  const delta = (label, from, to, unit = '') => label + ' ' + round(from) + ' → ' + round(to) + unit;
+  const interval = (scale, floor) => delta('间隔', p.attackInterval, Math.max(floor, p.attackInterval * scale), ' 秒');
+  const wave = p.spearCount || 1;
+  const double = p.doubleSlashChance || 0;
+  const range = p.attackRange;
+  const evolved = ({sword:'左轮',spear:'步枪',hammer:'霰弹枪'})[p.weapon];
+  const current = p.gunMode ? evolved : WEAPONS[p.weapon].name;
+  const dual = (id === 'brucie' && skillLevel('knife-shield') || id === 'knife-shield' && skillLevel('brucie')) && !p.stage4dWatchPartners;
+  const tech = (id === 'break-cauldron' && p.gunMode || id === 'end-cold-weapons' && skillLevel('break-cauldron')) && !p.stage4dTechLeap;
+  const rankLabel = card.maxLevel > 1 ? ' · ' + (rank + 1) + '/' + card.maxLevel : '';
+  const combo = dual ? '守望相助 · 犬援更快，补盾' : tech ? '技术跃迁 · 提速补火' : '';
+  const detail = typeof card.description === 'function' ? card.description() : card.description;
+  const stat = (role, text, effect = detail) => ({role:role + rankLabel, text, effect, combo});
+  switch (id) {
+    case 'health': return stat('急救', delta('生命', Math.ceil(p.health), Math.ceil(Math.min(p.maxHealth + 25, p.health + 35))), '上限 +25，立即恢复至多 35 点。');
+    case 'armor': return stat('抵伤', delta('减伤', p.armor * 100, Math.min(60, p.armor * 100 + 15), '%'), '每次受击都能少掉血，最高减伤 60%。');
+    case 'speed': return stat('机动', delta('移速', Math.round(p.speed), Math.round(p.speed * 1.07)), '赶路更快，方便追截叼鸡的狐狸。');
+    case 'rate': return stat('快攻', interval(0.9, 0.32), '缩短攻击间隔，最低 0.32 秒。');
+    case 'damage': return stat('强攻', current + '伤害 +18%', p.weapon === 'spear' ? '同时提高 12% 突进伤害。' : '提升每击伤害，适合快速击退重型狐狸。');
+    case 'brucie': {
+      const cd = p.stage4dWatchPartners || dual ? 8 : [14, 10.5, 9][rank];
+      return stat('救援', (rank === 2 ? '双犬' : '牧犬') + ' · 每 ' + cd + ' 秒', ['优先扑向叼鸡的狐狸，每口定身 0.65 秒。','每口伤害 12 → 18，定身延长至 0.9 秒。','两只牧犬分别追敌，每口定身 0.9 秒。'][rank]);
+    }
+    case 'knife-shield': return stat('格挡', ['每 3 击蓄 1 盾', '反击伤害 +30%', '每 2 击蓄盾 · 存 2 盾'][rank], ['立即补盾。贴身时挡住碰撞，震退周围狐狸。','贴身触发时按武器反击，短暂无敌。','再次提高反击伤害，可连续应对围攻。'][rank]);
+    case 'break-cauldron': return stat('蓄势', '集满 20 鼎火开超限', '击败狐狸 +1，蛮力狐 +3。击败叼鸡狐额外 +2。');
+    case 'end-cold-weapons': return stat('转型', current + ' → ' + evolved, ({sword:'保留剑气和连击，改为多目标射击。本局不可撤销。',spear:'保留穿透、齐射和突进，改为直线射击。本局不可撤销。',hammer:'保留击退和眩晕，改为扇形爆发。本局不可撤销。'})[p.weapon]);
+    case 'sword-range': return stat('范围', delta('剑长', range, range * 1.2), '扩大斩击范围，提前截住逼近的狐狸。');
+    case 'sword-knock': return stat('控场', '击退 +45%', '挥剑扇面变宽，把围上来的狐狸推开。');
+    case 'sword-double': return stat('追击', delta('追加斩', double * 100, Math.min(75, double * 100 + 35), '%'), '一次出手有几率连斩两次，最高 75%。');
+    case 'hammer-radius': return stat('范围', '震地半径 +22%', '攻击距离也提高 12%，适合守住路口。');
+    case 'hammer-stun': return stat('控场', delta('眩晕', p.stunDuration, p.stunDuration + 0.35, ' 秒'), '延长控制，给队伍留出撤离时间。');
+    case 'hammer-force': return stat('强攻', '伤害 +12% · 击退 +45%', '砸开围堵，为后排小鸡清路。');
+    case 'spear-volley': case 'rifle-volley':
+      return stat('齐射', delta(p.gunMode ? '弹道' : '投枪', wave, wave + 1), '增加一条侧翼攻击路线，扩大正面覆盖。');
+    case 'spear-edge': return stat('穿透', '往返伤害 +18%', '每支长枪还能额外穿透一只狐狸。');
+    case 'spear-return-force': return stat('回收', '回程 +24% · 枪速 +15%', p.attackInterval > 0.36 ? interval(0.94, 0.36) : '提速已达上限，仍可强化回程。');
+    case 'spear-dash-growth': return stat('机动', '突进距离与伤害 +15%', '每 3 次投枪触发突进，注意避开岩石。');
+    case 'revolver-chamber': return stat('群攻', delta('锁定', p.revolverTargets, p.revolverTargets + 1, ' 只'), '每轮多照顾一个目标，适合应付包夹。');
+    case 'revolver-draw': return stat('快攻', interval(0.86, 0.24), '缩短攻击间隔，最低 0.24 秒。');
+    case 'revolver-fan': return stat('范围', '索敌距离 +22%', '更早锁定两侧逼近的狐狸。');
+    case 'rifle-pierce': return stat('穿透', delta('穿透', p.maxPierce, p.maxPierce + 2, ' 只'), '让追兵排成一线，一次穿过更多目标。');
+    case 'rifle-bolt': return stat('快攻', interval(0.87, 0.28), '缩短攻击间隔，最低 0.28 秒。');
+    case 'rifle-slide': return stat('机动', '滑步距离 +8%', '每 3 次射击触发一次位移。');
+    case 'shotgun-caliber': return stat('强攻', '伤害 +18% · 击退 +20%', '贴近时爆发更强，击退包围的狐狸。');
+    case 'shotgun-spread': return stat('范围', '覆盖半径 +20%', '向更远处延伸扇形火力。');
+    case 'shotgun-stun': return stat('控场', delta('眩晕', p.stunDuration * 0.55, (p.stunDuration + 0.32) * 0.55, ' 秒'), '延长近身控制，方便护送小鸡。');
+    case 'sword-ring': return stat('超限 · 群攻', '第三击环斩 · 范围 +12%', '剑气改为环形，左轮最多多锁定两只。');
+    case 'sword-chase': return stat('超限 · 连击', '追击伤害 58%', '击败后自动追击附近目标，适合追杀残血狐狸。');
+    case 'spear-sun': return stat('超限 · 穿透', '齐射 +1 · 穿透 +3', '往返伤害提高 12%，并强化侧翼。');
+    case 'spear-dragon': return stat('超限 · 机动', '突进再接一段', '每 3 次攻击即可连续突进两段，首段距离 +18%。');
+    case 'hammer-sky': return stat('超限 · 爆发', '伤害 +12% · 二次震波', '重击后延迟爆发，在同一片区域再次打击。');
+    case 'hammer-control': return stat('超限 · 控场', '连锁眩晕 0.42 秒', '击败眩晕中的狐狸，周围狐狸也会被震晕。');
+    default: return stat(card.rarity || '强化', card.name);
+  }
+}
+
+function stage4bCardArt(id) {
+  if (id === 'brucie') return '<img alt="" src="./assets/sprites/brucie.svg">';
+  const paths = {
+    'knife-shield':'M20 5 34 10 32 22Q30 30 20 35Q9 30 8 22L6 10Z M20 10V30M12 17H28',
+    armor:'M20 5 34 10 32 22Q30 30 20 35Q9 30 8 22L6 10Z M12 15 20 20 28 15 M13 22 20 26 27 22',
+    health:'M20 34 7 21C-1 10 12 1 20 11C28 1 41 10 33 21Z M20 14V26 M14 20H26',
+    speed:'M6 29Q12 9 35 6Q34 30 15 30Z M5 35 27 14 M17 23V16 M22 20H29',
+    'break-cauldron':'M8 12H32L34 19Q35 31 20 31Q5 31 6 19Z M12 31 9 35 M28 31 31 35M6 10V5H12V10M28 10V5H34V10 M12 20H28',
+    rate:'M13 6H27 M20 6V10 M20 11A12 12 0 1 1 19.9 11 M20 23 26 17',
+    damage:'M19 35Q2 32 10 14L15 20Q21 10 18 4Q29 7 28 20L32 16Q39 32 19 35Z M19 33Q13 29 22 22Q27 32 19 33Z',
+    'end-cold-weapons':'M6 14H34L29 22H7Z M8 22 6 32 14 32 17 22 M23 22Q23 30 16 28 M27 14 30 9',
+  };
+  const path = paths[id] || (player.gunMode && paths['end-cold-weapons']);
+  if (path) return '<svg viewBox="0 0 40 40"><path d="' + path + '" /></svg>';
+  const img = document.querySelector('[data-weapon="' + player.weapon + '"] img');
+  return img ? '<img class="draft-weapon" alt="" src="' + img.src + '">' : '';
 }
 
 function renderUpgradeChoices(choices) {
   ui.upgradeChoices.replaceChildren();
-  stage4bLastChoices = choices.map((choice) => choice.id);
-
+  stage4bLastChoices = choices.map(card => card.id);
+  const overlimit = player.cauldronReady && !player.overlimitChosen;
+  const context = stage4bDraftContext();
+  const title = ui.upgradePanel.querySelector('h2');
+  const caption = ui.upgradePanel.querySelector('p');
+  title.textContent = overlimit ? '鼎火已满' : '选择本次强化';
+  const heading = ui.upgradePanel.querySelector('.upgrade-star');
+  heading.textContent = '守卫者 · 等级 ' + player.level + (stage4e2PendingUpgrades ? '　余 ' + (stage4e2PendingUpgrades + 1) + ' 次' : '');
+  const line = context.rescue ? '有小鸡被叼走' : context.hurt ? '守卫者负伤' : context.returnTrip ? '护蛋归巢' : context.escort ? '小队出征' : '外出寻蛋';
+  caption.textContent = overlimit ? '两条超限路线只能选一条。选第三项可留到下次升级。'
+    : line + ' · 生命 ' + Math.ceil(player.health) + '/' + player.maxHealth + ' · 选一项，本局生效';
+  ui.rerollButton.replaceChildren(overlimit ? '只换第三项　' : '换一批　', ui.rerollCount);
   for (const upgrade of choices) {
     const button = document.createElement('button');
     button.type = 'button';
     const rarity = upgrade.rarity || (upgrade.id.includes('-') ? '武器' : '基础');
-    button.className = `upgrade-choice rarity-${rarity}`;
+    button.dataset.upgrade = upgrade.id;
+    button.className = 'upgrade-choice rarity-' + rarity;
+    const info = stage4bCardInfo(upgrade);
     button.innerHTML = `
-      <span class="upgrade-rarity">${rarity}</span>
-      <span class="upgrade-icon">${upgrade.icon}</span>
+      <span class="upgrade-rarity">${info.role}</span>
+      <span class="upgrade-icon" aria-hidden="true">${stage4bCardArt(upgrade.id)}</span>
       <span class="upgrade-name">${upgrade.name}</span>
-      <span class="upgrade-description">${typeof upgrade.description === 'function' ? upgrade.description() : upgrade.description}</span>
+      <span class="upgrade-delta">${info.text}</span>
+      <span class="upgrade-description">${info.effect}</span>
+      ${info.combo ? '<span class="upgrade-combo">' + info.combo + '</span>' : ''}
     `;
     button.addEventListener('click', () => {
+      if (state !== 'upgrading' || !button.isConnected) return;
+      const intervalBefore = player.attackInterval;
       upgrade.apply();
+      // Retain the fraction of the attack already earned; no free extra shot.
+      if (attackTimer > 0 && player.attackInterval < intervalBefore) {
+        attackTimer *= player.attackInterval / intervalBefore;
+      }
       ui.upgradePanel.classList.add('hidden');
       state = 'playing';
       previousTime = performance.now();

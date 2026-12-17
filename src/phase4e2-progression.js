@@ -90,12 +90,8 @@ defeatFox = function defeatStage4e2Fox(fox) {
   }
 };
 
-// The original upgrade buttons return the state to playing. Open any queued level
-// on the following task so every level earned receives a separate skill choice.
+// The target button finishes first. Consume the next earned choice during
+// the same click, before a simulation frame can hit the player between picks.
 ui.upgradeChoices.addEventListener('click', (event) => {
-  const button = event.target.closest('.upgrade-choice');
-  if (!button) return;
-  window.setTimeout(() => {
-    stage4e2OpenNextUpgrade();
-  }, 70);
+  if (event.target.closest('.upgrade-choice')) stage4e2OpenNextUpgrade();
 });

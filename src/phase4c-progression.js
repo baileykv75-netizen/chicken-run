@@ -162,10 +162,12 @@ const stage4cProgressionBuildChoicesBase = buildUpgradeChoices;
 buildUpgradeChoices = function buildStage4cUpgradeChoices(excludedIds = new Set()) {
   if (player?.cauldronReady && !player.overlimitChosen) {
     const routes = stage4cOverlimitDefinitions();
-    const used = new Set([...excludedIds, ...routes.map((route) => route.id)]);
-    const extra = randomFrom([...weaponUpgrades(), ...commonUpgrades()], used);
-    const choices = extra ? [...routes, extra] : routes;
-    return choices.sort(() => Math.random() - 0.5);
+    // Routes are mutually exclusive. Keep both visible and stable; the third
+    // card is an explicit way to postpone the decision without losing it.
+    const pool = [...weaponUpgrades(), ...commonUpgrades()]
+      .filter(card => stage4bCanImprove(card) && !excludedIds.has(card.id));
+    const extra = stage4bSupportPick(pool, stage4bDraftContext());
+    return extra ? [...routes, extra] : routes;
   }
   return stage4cProgressionBuildChoicesBase(excludedIds);
 };
@@ -178,8 +180,11 @@ performSpearDash = function performStage4cSpearDash(direction) {
   const startX = player.x;
   const startY = player.y;
   const secondDistance = player.dashDistance * 0.58;
-  const endX = clamp(startX + direction.x * secondDistance, 18, world.width - 18);
-  const endY = clamp(startY + direction.y * secondDistance, 18, world.height - 18);
+  const dash = { x: startX, y: startY };
+  phase4jMoveEntity(dash, startX + direction.x * secondDistance,
+    startY + direction.y * secondDistance, player.radius || 18);
+  const endX = dash.x, endY = dash.y;
+  if (endX === startX && endY === startY) return;
   for (const fox of foxes) {
     if (fox.dead || fox.health <= 0) continue;
     if (pointSegmentDistance(fox.x, fox.y, startX, startY, endX, endY) <= fox.radius + 12) {

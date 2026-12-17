@@ -1540,11 +1540,19 @@ function draw() {
   context.restore();
 }
 
+// Menu, pause, shop and results expose a frozen world behind live HTML.
+// Repaint transitions/resize immediately and keep a sparse asset-load refresh.
+let lastPaintState = null;
+let lastPaintTime = -Infinity;
 function gameLoop(currentTime) {
   const deltaTime = Math.max(0, Math.min(0.033, (currentTime - previousTime) / 1000 || 0));
   previousTime = currentTime;
   if (state === 'playing') update(deltaTime);
-  draw();
+  if (state === 'playing' || state !== lastPaintState || currentTime - lastPaintTime >= 250) {
+    draw();
+    lastPaintState = state;
+    lastPaintTime = currentTime;
+  }
   requestAnimationFrame(gameLoop);
 }
 
@@ -1611,6 +1619,7 @@ function chooseWeapon(event) {
 }
 
 window.addEventListener('resize', () => {
+  lastPaintState = null;
   resizeCanvas();
   createDecorations();
 });

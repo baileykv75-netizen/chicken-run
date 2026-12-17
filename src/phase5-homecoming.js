@@ -110,7 +110,7 @@ function phase5RefillEggs() {
   const useSeed = phase6.seed;
   const planned = ChickRoutes.plan({
     seed: useSeed, round: phase5.deliveries, world, coop: phase5Coop(),
-    clear: phase4jReachable, existing: phase5.eggs,
+    clear: phase4jReachable, existing: phase5.eggs, landmarks:phase8Landmarks(),
   });
   phase5.eggs.push(...planned.slice(0, 3-phase5.eggs.length));
 }
@@ -182,7 +182,8 @@ function phase5Deliver() {
     phase4i.deliveries++;
   }
   for (const chick of chicks) {
-    if (chick.lost || chick.atCoop || chick.carriedBy || chick.phase5Departing) continue;
+    if (chick.lost || chick.atCoop || chick.carriedBy || chick.phase5Departing ||
+        !phase5WithinRecallRange(chick)) continue;
     // Equipped escorts keep their expedition assignment on every return.
     // Only unarmed rescued/follower chicks are deposited automatically.
     // A player can deliberately recall an equipped chick from the coop panel.
@@ -326,8 +327,8 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
   return true;
 }
 updateDirector = function updatePhase5Director(dt) {
-  const progress=phase6Progress();
-  dangerLevel=Math.min(10,2+Math.floor(progress*.85)+Math.floor((phase5Difficulty()-1)*1.4));
+  const progress=phase6Progress(),difficulty=phase5Difficulty();
+  dangerLevel=Math.min(10,2+Math.floor(progress*.85)+Math.floor((difficulty-1)*1.4));
   if (phase4f) {
     phase4f.phase=progress>=6?'hard':progress>=3?'threat':'easy';
     phase4f.activeBuff=null;
@@ -360,7 +361,8 @@ updateDirector = function updatePhase5Director(dt) {
       const p=incoming.warning.point;
       phase6.direction=Math.atan2(p.y-player.y,p.x-player.x);
     }
-    if (event&&free&&incoming.clock>=event.at&&(!incoming.warning||incoming.clock>=incoming.warning.ready)) {
+    if (event&&free&&incoming.clock>=event.at&&(!announces||
+        (incoming.warning&&incoming.clock>=incoming.warning.ready))) {
       // Don't spawn on the player if they run toward the announced position.
       // Move farther down the same lane, then fall back to a terrain-safe spawn.
       let point=incoming.warning?.point ?? phase6Incoming(event);
@@ -368,7 +370,7 @@ updateDirector = function updatePhase5Director(dt) {
         const d=Math.atan2(point.y-player.y,point.x-player.x),x=player.x+Math.cos(d)*260,y=player.y+Math.sin(d)*260;
         point=x>50&&y>50&&x<world.width-50&&y<world.height-50&&phase4jReachable(x,y,25)?{x,y}:phase6Incoming(event);
       }
-      if(phase5SpawnThreat(event.type,true,point,event)) {
+      if(point&&phase5SpawnThreat(event.type,true,point,event)) {
         incoming.next++;incoming.warning=null;
         phase5.waveLeft=waveRemaining=incoming.plan.spawns.length-incoming.next;
       }
@@ -385,7 +387,7 @@ updateDirector = function updatePhase5Director(dt) {
     const forced=progress>=4&&phase6.random.world()<.21?'swift':'normal';
     phase5SpawnThreat(forced,false);
     const fragile=player.health<player.maxHealth*.32;
-    spawnTimer=Math.max(2.3,(4.9-progress*.22)/Math.sqrt(phase5Difficulty()))*(fragile?1.25:1)*(phase5.carried?1.4:1);
+    spawnTimer=Math.max(2.3,(4.9-progress*.22)/Math.sqrt(difficulty))*(fragile?1.25:1)*(phase5.carried?1.4:1);
   }
 };
 const phase5UpdateBase = update;
@@ -517,29 +519,11 @@ const phase5DrawBaseScreen=draw;
 draw = function drawPhase5Screen() {
   phase5DrawBaseScreen();
   phase6UIFrame();
-  phase5Map.style.display = state === 'playing' ? 'block' : 'none';
-  phase5Status.style.display = state === 'playing' ? 'block' : 'none';
+  const display=state==='playing'?'block':'none';
+  if(phase5Map.style.display!==display)phase5Map.style.display=display;
+  if(phase5Status.style.display!==display)phase5Status.style.display=display;
   if (state !== 'playing' || !player) return;
-  const ctx=phase5Map.getContext('2d');
-  const w=phase5Map.width,h=phase5Map.height;
-  ctx.clearRect(0,0,w,h);
-  ctx.fillStyle='#dce8ce';ctx.fillRect(0,0,w,h);
-  const px=x=>7+x/world.width*(w-14),py=y=>7+y/world.height*(h-14);
-  ctx.strokeStyle='#8d9d80';ctx.lineWidth=2;ctx.strokeRect(6,6,w-12,h-12);
-  const coop=phase5Coop();
-  ctx.fillStyle='#89694d';ctx.fillRect(px(coop.x)-6,py(coop.y)-5,12,10);
-  for (const egg of [...phase5.eggs,...(phase5.dropped?[phase5.dropped]:[])]) {
-    ctx.fillStyle=egg===phase5.dropped?'#c75f4d':egg.color||'#f4e4a2';ctx.strokeStyle='#614e30';
-    ctx.beginPath();ctx.arc(px(egg.x),py(egg.y),7,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff9dd';
-    ctx.fillText(egg===phase5.dropped?'!':({short:'1',cover:'2',risk:'3'}[egg.route]||''),px(egg.x),py(egg.y)+.5);
-  }
-  if (phase5.carried) {
-    ctx.strokeStyle='#d1a048';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(px(player.x),py(player.y));ctx.lineTo(px(coop.x),py(coop.y));ctx.stroke();
-  }
-  ctx.fillStyle='#276f9a';ctx.strokeStyle='#fff';
-  ctx.beginPath();ctx.arc(px(player.x),py(player.y),5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  phase7DrawMap();
 };
 const phase5DefeatBase = defeatFox;
 defeatFox = function defeatPhase5Fox(fox) {

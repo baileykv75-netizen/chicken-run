@@ -26,7 +26,7 @@
 
   // Return NEW eggs only. Never move an outstanding objective while the player
   // is navigating. Prefer an actual obstacle alongside the middle route.
-  function plan({seed = 0, round = 0, world, coop, clear = () => true, existing = []}) {
+  function plan({seed = 0, round = 0, world, coop, clear = () => true, existing = [], landmarks = []}) {
     const eggs = [];
     const w = world.width, h = world.height, pad = 140;
     if (!(w > 2 * pad && h > 2 * pad) || existing.length >= 3) return eggs;
@@ -38,17 +38,24 @@
       const {label, color, bonus, hint, band} = profiles[route];
       const id = [seed, trip(round), route].join(':');
       const next = rng('egg/' + id);
+      const anchors=landmarks.filter(place=>(
+        route==='short'?['stone']:route==='cover'?['hedge','mud']:['logs']
+      ).includes(place.kind));
       let best = null, score = -Infinity;
       // Bounded search, including on pathological maps. If a distance band
       // is blocked, prefer a nearby free point to spawning inside a solid.
       for (let i = 0; i < 192; i++) {
-        const x = Math.round(pad + next() * (w - 2 * pad));
-        const y = Math.round(pad + next() * (h - 2 * pad));
+        const px=next(),py=next();
+        const anchor=i<72&&anchors.length?anchors[i%anchors.length]:null;
+        const offset=anchor?(anchor.radius||200)*(1.05+py*.95):0;
+        const x=Math.round(anchor?anchor.x+Math.cos(px*Math.PI*2)*offset:pad+px*(w-2*pad));
+        const y=Math.round(anchor?anchor.y+Math.sin(px*Math.PI*2)*offset:pad+py*(h-2*pad));
+        if(x<pad||y<pad||x>w-pad||y>h-pad)continue;
         const dx = x - coop.x, dy = y - coop.y, d = Math.hypot(dx, dy);
         if (d < 520) continue;
         const fraction = d / maxRange;
         const miss = Math.max(band[0] - fraction, 0, fraction - band[1]);
-        if (-miss * 20 + 1.5 < score) continue;
+        if (-miss * 20 + 2 < score) continue;
         let space = 1, blocked = false;
         for (const other of [...existing, ...eggs]) {
           if (Math.hypot(x - other.x, y - other.y) < 420) { blocked = true; break; }
@@ -58,10 +65,12 @@
         }
         if (blocked || !clear(x, y, 42)) continue;
         const covered = route === 'cover' && !clear(x, y, 138);
-        const quality = -miss * 20 + Math.min(.45, space) + (covered ? .65 : 0) + next() * .22;
+        const landmark=anchors.find(site=>Math.hypot(x-site.x,y-site.y)<(site.radius||200)+260);
+        const quality=-miss*20+Math.min(.45,space)+(covered?.65:0)
+          +(landmark&&miss<.035?.34:0)+next()*.22;
         if (quality > score) {
           score = quality;
-          best = {id, x, y, route, label, color, bonus, hint};
+          best = {id, x, y, route, label, color, bonus, hint, ...(landmark?{landmark:landmark.label}:{})};
         }
       }
       if (best) eggs.push(best);

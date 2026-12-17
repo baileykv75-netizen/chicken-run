@@ -219,3 +219,22 @@ const PHASE5_GEAR = Object.freeze([
   }
 ]);
 const PHASE5_GEAR_BY_ID = Object.fromEntries(PHASE5_GEAR.map(g=>[g.id,g]));
+
+// Read the actual loadout. Advice should teach a combat decision, not advertise
+// more gear or imply that a passive is doing something it cannot do.
+function phase8LoadoutAdvice(chick){
+  if(!chick)return '';
+  const ids=new Set(phase5ChickItems(chick).map(item=>item.id));
+  const has=id=>ids.has(id);
+  const control=has('frost')||has('pulse');
+  if(has('rotary')&&control)return has('pulse')?
+    '打断 → 追击：带进脉冲范围，再让机铳打露出破绽的狐狸。':
+    '先控后打：冰霜能打掉蓄势，别等狐狸扑出；机铳首发会吃到破绽加成。';
+  if(has('rotary')&&has('armor'))return '护卫 → 反打：装甲击退贴近的狐狸，机铳随即追打露出的破绽。';
+  if(has('armor')&&(has('drone')||has('heal')))return '稳护撤退：装甲帮队友争取距离，治疗要在战斗中触发；鸡棚不会自动回血。';
+  if(has('rotary'))return '接一件控制或铁壁装甲，机铳会优先追打被控或扑空的敌人。';
+  if(control)return '控制不是纯加伤：冰霜拦蓄势，脉冲也能打断近身突进；机铳能接上追击。';
+  if(has('armor'))return '铁壁装甲会掩护贴近的小队成员；尽量让护卫鸡跟在身边。';
+  if(!ids.size)return '先给小鸡装一件并派出战；守护适合撤回，控制适合反制精英。';
+  return '';
+}

@@ -26,6 +26,23 @@ function stage4d2Ready(key) {
   return Boolean(image?.complete && image.naturalWidth > 0);
 }
 
+// Reuse the decoded SVG at the game's maximum 2x pixel density. Each bundled
+// actor/scenery image owns at most one small surface, independent of pack size.
+const stage4d2RasterCache = new WeakMap();
+function stage4d2Raster(image) {
+  const cached = stage4d2RasterCache.get(image);
+  if (cached) return cached;
+  const tile = document.createElement('canvas');
+  const scale = Math.min(2, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+  tile.width = Math.ceil(image.naturalWidth * scale);
+  tile.height = Math.ceil(image.naturalHeight * scale);
+  const pen = tile.getContext('2d');
+  if (!pen) return image;
+  pen.drawImage(image, 0, 0, tile.width, tile.height);
+  stage4d2RasterCache.set(image, tile);
+  return tile;
+}
+
 function stage4d2DrawImage(key, x, y, widthValue, heightValue, rotation = 0, flipX = false, alpha = 1) {
   if (!stage4d2Ready(key)) return false;
   context.save();
@@ -33,7 +50,7 @@ function stage4d2DrawImage(key, x, y, widthValue, heightValue, rotation = 0, fli
   context.rotate(rotation);
   context.scale(flipX ? -1 : 1, 1);
   context.globalAlpha *= alpha;
-  context.drawImage(stage4d2Sprites[key], -widthValue / 2, -heightValue / 2, widthValue, heightValue);
+  context.drawImage(stage4d2Raster(stage4d2Sprites[key]), -widthValue / 2, -heightValue / 2, widthValue, heightValue);
   context.restore();
   return true;
 }
@@ -146,7 +163,7 @@ drawPlayer = function drawStage4d2Player() {
     const weaponKey = player.weapon === 'spear' ? 'spear' : player.weapon === 'hammer' ? 'hammer' : 'sword';
     const weaponWidth = player.weapon === 'spear' ? 58 : player.weapon === 'hammer' ? 46 : 44;
     const weaponHeight = player.weapon === 'hammer' ? 34 : 18;
-    if (stage4d2Ready(weaponKey)) context.drawImage(stage4d2Sprites[weaponKey], 4, -weaponHeight / 2, weaponWidth, weaponHeight);
+    if (stage4d2Ready(weaponKey)) context.drawImage(stage4d2Raster(stage4d2Sprites[weaponKey]), 4, -weaponHeight / 2, weaponWidth, weaponHeight);
   }
   context.restore();
 

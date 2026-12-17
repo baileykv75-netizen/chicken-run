@@ -65,9 +65,8 @@ function stage4dRarity(upgrade) {
   return '基础';
 }
 
-function stage4dRememberSeen(upgrade) {
+function stage4dRememberSeen(upgrade, records) {
   if (!upgrade?.id) return;
-  const records = stage4dReadSeen();
   records[upgrade.id] = {
     id: upgrade.id,
     icon: upgrade.icon || '✦',
@@ -75,7 +74,6 @@ function stage4dRememberSeen(upgrade) {
     rarity: stage4dRarity(upgrade),
     description: stage4dDescription(upgrade),
   };
-  stage4dWriteSeen(records);
 }
 
 function stage4dRecordAcquired(upgrade) {
@@ -90,7 +88,6 @@ function stage4dRecordAcquired(upgrade) {
     rarity: stage4dRarity(upgrade),
     description: stage4dDescription(upgrade),
   };
-  stage4dRememberSeen(upgrade);
 }
 
 function stage4dAnnounceCombo(comboId) {
@@ -249,20 +246,24 @@ resetGame = function resetStage4dBuildState() {
 
 const stage4dRenderUpgradeBase = renderUpgradeChoices;
 renderUpgradeChoices = function renderStage4dUpgradeChoices(choices) {
+  const records = stage4dReadSeen();
   const wrapped = choices.map((upgrade) => {
-    stage4dRememberSeen(upgrade);
+    // Resolve dynamic text before applying; afterwards it describes NEXT rank.
+    const snapshot = { ...upgrade, description: stage4dDescription(upgrade) };
+    stage4dRememberSeen(snapshot, records);
     const originalApply = upgrade.apply;
     return {
       ...upgrade,
       apply: () => {
         originalApply();
-        stage4dRecordAcquired(upgrade);
+        stage4dRecordAcquired(snapshot);
         stage4dDetectCombos();
         stage4dRenderPauseSummary();
         playStage4dSound('upgrade');
       },
     };
   });
+  stage4dWriteSeen(records);
   stage4dRenderUpgradeBase(wrapped);
 };
 
