@@ -8,6 +8,9 @@ document.querySelector('#app').append(phase5ShopButton);
 const phase5ShopPanel=document.createElement('div');
 phase5ShopPanel.id='phase5ShopPanel';
 phase5ShopPanel.className='p5-shop-panel';
+phase5ShopPanel.setAttribute('role','dialog');
+phase5ShopPanel.setAttribute('aria-modal','true');
+phase5ShopPanel.setAttribute('aria-label','鸡棚整备');
 document.querySelector('#app').append(phase5ShopPanel);
 const phase5CoinPill=document.createElement('div');
 phase5CoinPill.id='phase5CoinPill';phase5CoinPill.className='pill';
@@ -286,12 +289,19 @@ function phase5ShopRender(){
   const available=phase5Arsenal.items.filter(item=>item.ownerId===null)
     .sort((a,b)=>b.level-a.level||a.id.localeCompare(b.id)||a.uid-b.uid);
   const tab=phase5Arsenal.tab;
+  const rationCost=Math.max(2,Math.ceil((player.maxHealth-player.health)/5));
   let html='<div class="p5-top"><div><h2>鸡棚整备</h2><p>给小鸡配武器，整备好了再出发</p></div>'+phase5ShopCard('✕ 关闭','close',false,'p5-close')+'</div>';
-  html+='<div class="p5-summary"><strong>🪙 '+phase5.gold+' <span>金币</span></strong><span>🏠 归巢 '+phase5SafeCount()+'/10</span><span>🎒 装备 '+phase5Arsenal.items.length+'件</span></div>';
+  html+='<div class="p5-summary"><strong>🪙 '+phase5.gold+' <span>金币</span></strong><span>🏠 归巢 '+phase5SafeCount()+'/10</span><span>🎒 装备 '+phase5Arsenal.items.length+'件</span>'+phase5ShopCard('守卫补给 · 🪙'+rationCost,'ration',player.health>=player.maxHealth||phase5.gold<rationCost)+'</div>';
   html+='<nav class="p5-tabs" aria-label="鸡棚功能">';
   for(const [key,label] of [['equip','① 装备小鸡'],['buy','② 购买武器'],['sell','③ 出售装备']])
     html+=phase5ShopCard(label,'tab:'+key,false,tab===key?'p5-active':'');
   html+='</nav>';
+  if(tab==='equip'&&selected&&!phase6.starter&&!held.length){
+    html+='<section class="p5-start-kit"><strong>第一套护送装备 · 任选一件，购买后直接装上</strong><div>'+
+      phase5ShopCard('⚙ 火力 · 25','starter:rotary',phase5.gold<25)+
+      phase5ShopCard('❄ 掩护 · 25','starter:frost',phase5.gold<25)+
+      phase5ShopCard('🛡 守护 · 25','starter:armor',phase5.gold<25)+'</div></section>';
+  }
   if(tab==='equip'){
     const deployed=chicks.filter(c=>!c.atCoop&&!c.lost&&!c.carriedBy);
     html+='<section class="p5-roster"><div class="p5-section-head"><b>出战队伍 · '+deployed.length+'只</b><small>点击出战，或拖动小鸡到右侧</small></div>';
@@ -309,7 +319,7 @@ function phase5ShopRender(){
     for(const chick of deployed){
       html+='<div class="p5-chick-card"><span>🐥 #'+chick.id+' · Lv.'+(chick.trainingLevel||1)+
       '<small>装备 '+(chick.equipment||[]).length+'/4 · '+Math.round(chick.health||0)+' HP</small></span>'+
-      phase5ShopCard('← 留守','recall:'+chick.id)+'</div>';
+      phase5ShopCard(Math.hypot(chick.x-player.x,chick.y-player.y)<=260?'← 留守':'尚未到棚','recall:'+chick.id,Math.hypot(chick.x-player.x,chick.y-player.y)>260)+'</div>';
     }
     if(!deployed.length)html+='<div class="p5-roster-empty">把小鸡放到这里出战</div>';
     html+='</div></div></div></section>';
@@ -394,14 +404,18 @@ function phase5ShopClose(){
 }
 // Escape closes this modal instead of inadvertently resuming the game behind it.
 window.addEventListener('keydown',ev=>{
-  if(phase5Arsenal.shopOpen&&ev.key==='Escape'){
-    ev.preventDefault();ev.stopImmediatePropagation();phase5ShopClose();
+  if(!phase5Arsenal.shopOpen)return;
+  if(ev.key==='Escape'){
+    ev.preventDefault();ev.stopImmediatePropagation();phase5ShopClose();phase5ShopButton.focus();
+  }else if(ev.key===' '){
+    ev.preventDefault();ev.stopImmediatePropagation();
   }
 },true);
 phase5ShopButton.addEventListener('click',()=>{
   if(state!=='playing'||!phase5NearCoop())return;
   phase5Arsenal.shopOpen=true;state='paused';
-  phase5ShopPanel.style.display='block';phase5ShopRender();
+  phase5ShopPanel.style.display='block';resetJoystick();keys.clear();phase5ShopRender();
+  phase5ShopPanel.querySelector('.p5-close')?.focus();
 });
 // Mouse drag on desktop; click buttons remain the fallback on touch screens.
 let phase5DragChickId=null;
@@ -435,6 +449,14 @@ phase5ShopPanel.addEventListener('click',ev=>{
   if(action.startsWith('select:'))phase5Arsenal.selectedId=Number(action.slice(7));
   else if(action.startsWith('tab:'))phase5Arsenal.tab=action.slice(4);
   else if(action.startsWith('category:'))phase5Arsenal.category=action.slice(9);
+  else if(action.startsWith('starter:')&&selected&&!phase6.starter&&phase5.gold>=25&&!phase5ChickItems(selected).length){
+    const id=action.slice(8);
+    if(['rotary','frost','armor'].includes(id)){
+      const item=phase5AddItem(id);
+      if(phase5EquipItem(selected,item.uid)){phase5.gold-=25;phase6.starter=true;}
+      else phase5Arsenal.items=phase5Arsenal.items.filter(i=>i!==item);
+    }
+  }
   else if(action.startsWith('buy:'))phase5BuyGear(action.slice(4));
   else if(action.startsWith('equip:'))phase5EquipItem(selected,Number(action.slice(6)));
   else if(action.startsWith('detail:'))phase5Arsenal.detailId=action.slice(7)==='none'?null:Number(action.slice(7));
@@ -442,6 +464,10 @@ phase5ShopPanel.addEventListener('click',ev=>{
   else if(action.startsWith('recall:'))phase5RecallChick(phase5ChickById(Number(action.slice(7))));
   else if(action.startsWith('sell:'))phase5SellGear(Number(action.slice(5)));
   else if(action.startsWith('upgrade:'))phase5UpgradeGear(Number(action.slice(8)));
+  else if(action==='ration'&&player.health<player.maxHealth){
+    const cost=Math.max(2,Math.ceil((player.maxHealth-player.health)/5));
+    if(phase5.gold>=cost){phase5.gold-=cost;player.health=player.maxHealth;}
+  }
   else if(action==='level')phase5UpgradeChick(selected);
   else if(action==='heal')phase5HealChick(selected);
   phase5ShopRender();
@@ -450,7 +476,7 @@ const phase5ArsenalResetBase=resetGame;
 resetGame=function resetPhase5Arsenal(){
   phase5Arsenal.items=[];phase5Arsenal.serial=1;phase5Arsenal.selectedId=null;phase5Arsenal.detailId=null;
   phase5Arsenal.chest=null;phase5Arsenal.chestSeed=0;
-  phase5Arsenal.shopOpen=false;phase5Arsenal.tab='equip';phase5ShopPanel.style.display='none';
+  phase5Arsenal.shopOpen=false;phase5Arsenal.tab='equip';phase5Arsenal.category='火力';phase5ShopPanel.style.display='none';
   phase5ArsenalResetBase();
   phase5.gold=25;
   for(const chick of chicks)phase5RefreshChickHp(chick);
@@ -458,13 +484,14 @@ resetGame=function resetPhase5Arsenal(){
 };
 // Treasure chests are discoverable and continuously replenished when opened.
 function phase5SpawnChest(){
+  const random=phase6.random.loot;
   if(phase5Arsenal.chest||!player)return false;
   const coop=phase5Coop();
   for(let tries=0;tries<65;tries++){
-    const x=120+Math.random()*(world.width-240);
-    const y=120+Math.random()*(world.height-240);
+    const x=120+random()*(world.width-240);
+    const y=120+random()*(world.height-240);
     if(Math.hypot(x-coop.x,y-coop.y)<360)continue;
-    if(typeof phase4jClear==='function'&&!phase4jClear(x,y,42))continue;
+    if(!phase4jReachable(x,y,42))continue;
     phase5Arsenal.chest={x,y};return true;
   }
   return false;
@@ -481,8 +508,8 @@ update=function updatePhase5Arsenal(dt){
   const chest=phase5Arsenal.chest;
   if(chest&&Math.hypot(chest.x-player.x,chest.y-player.y)<37){
     // A found item goes into coop inventory; it cannot be equipped in the field.
-    const random=PHASE5_GEAR[Math.floor(Math.random()*PHASE5_GEAR.length)];
-    const level=Math.random()<Math.min(.25,phase5SafeCount()*.017)?2:1;
+    const random=PHASE5_GEAR[Math.floor(phase6.random.loot()*PHASE5_GEAR.length)];
+    const level=phase6.random.loot()<Math.min(.25,phase5SafeCount()*.017)?2:1;
     phase5AddItem(random.id,level);
     phase5Arsenal.chest=null;phase5Arsenal.chestSeed++;
     phase4iMessage('宝箱：获得 '+random.name+' Lv.'+level+'，回鸡棚整备！');

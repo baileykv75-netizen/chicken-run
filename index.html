@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#79c86e" />
   <meta name="description" content="《小鸡快跑》——保护鸡群，探索牧场寻蛋，突破狐狸潮，将十只小鸡安全送回鸡棚。" />
-  <title>小鸡快跑</title>
+  <title>小鸡快跑：归巢之战</title>
+  <meta name="game-release" content="1.0.0" />
+  <link rel="icon" type="image/svg+xml" href="./assets/sprites/chick.svg?v=100" />
   <link rel="stylesheet" href="./styles/main.css" />
   <link rel="stylesheet" href="./styles/phase4b.css" />
   <link rel="stylesheet" href="./styles/phase4c.css" />
@@ -14,6 +16,7 @@
   <link rel="stylesheet" href="./styles/phase4g.css" />
   <link rel="stylesheet" href="./styles/phase4h.css" />
   <link rel="stylesheet" href="./styles/phase5-shop.css" />
+  <link rel="stylesheet" href="./styles/phase6-release.css?v=100" />
 </head>
 <body>
   <main id="app">
@@ -40,14 +43,17 @@
       </div>
     </section>
 
+    <div id="phase6Legend" hidden></div>
+    <div id="phase6Direction" aria-hidden="true" hidden><span>➜</span> 来袭方向</div>
     <div id="waveNotice" class="wave-notice hidden" aria-live="assertive">⚠ 狐狸潮来袭</div>
 
     <section id="startPanel" class="panel start-panel">
       <div class="hero-chick" aria-hidden="true">
-        <img class="hero-chick-image" src="./assets/sprites/chick.svg" alt="" />
+        <img class="hero-chick-image" src="./assets/sprites/chick.svg?v=100" alt="" />
       </div>
-      <h1>小鸡快跑</h1>
-      <p class="subtitle">从一只小鸡开始，救援与孵化，逐渐壮大鸡群！</p>
+      <div class="phase6-kicker">牧场护送生存 · 正式版</div>
+      <h1>小鸡快跑<span>归巢之战</span></h1>
+      <p class="subtitle">背蛋回家之前，狐狸会先堵你的路。</p>
 
       <div class="weapon-select" id="weaponSelect" aria-label="选择初始武器">
         <button class="weapon-card selected" data-weapon="sword" type="button">
@@ -70,11 +76,12 @@
       <div class="instructions">
         <span>电脑：WASD / 方向键移动</span>
         <span>手机：按住画面任意位置生成摇杆</span>
-        <span>从鸡棚出发，靠近鸡蛋即可拾取；拾蛋后必然引来狐狸潮</span>
-        <span>亲自背蛋返回鸡棚孵化；靠近鸡棚可以带小鸡出征或留守</span>
+        <span>地图上选近路、掩护或险路；路线越险，归巢奖金越多</span>
+        <span>带蛋回鸡棚孵化；出战小鸡能用装备护送你</span>
         <span>没有通关时限；让鸡棚安全归巢的小鸡达到10只即可获胜</span>
         <span>每次升级可刷新一次技能选项</span>
       </div>
+      <div class="phase6-seed"><label for="phase6Seed">挑战种子</label><input id="phase6Seed" maxlength="24" placeholder="留空随机" autocomplete="off" /><button id="phase6Daily" type="button">今日地图</button></div>
       <button id="startButton" class="primary-button" type="button">开始归巢之旅</button>
       <button id="codexButton" class="secondary-button codex-entry-button" type="button">📖 技能图鉴</button>
       <p id="bestText" class="best-text">勇敢守护鸡群，争取10只小鸡归巢</p>
@@ -128,6 +135,7 @@
       <h2 id="resultTitle">本次坚持结束</h2>
       <p id="resultText"></p>
       <p id="resultBest" class="result-best"></p>
+      <button id="phase6Replay" class="secondary-button hidden" type="button">用同一种子重玩</button>
       <button id="restartButton" class="primary-button" type="button">再来一局</button>
     </section>
 
@@ -142,10 +150,10 @@
     <button id="soundButton" class="sound-button" type="button" aria-label="切换声音">🔊</button>
   </main>
 
-  <script src="./src/game.js"></script>
+  <script src="./src/game.js?v=100"></script>
   <script src="./src/phase4a-core.js"></script>
   <script src="./src/phase4a-combat.js"></script>
-  <script src="./src/phase4a-loop.js"></script>
+  <script src="./src/phase4a-loop.js?v=100"></script>
   <script src="./src/phase4b-core.js"></script>
   <script src="./src/phase4b-systems.js"></script>
   <script src="./src/phase4b-guns.js"></script>
@@ -154,8 +162,8 @@
   <script src="./src/phase4c-progression.js"></script>
   <script src="./src/phase4d-audio.js"></script>
   <script src="./src/phase4d-ui.js"></script>
-  <script src="./src/phase4d2-art.js"></script>
-  <script src="./src/phase4e-scene.js"></script>
+  <script src="./src/phase4d2-art.js?v=100"></script>
+  <script src="./src/phase4e-scene.js?v=100"></script>
   <script src="./src/phase4e-spear-growth.js"></script>
   <script src="./src/phase4e-spear-rifle.js"></script>
   <script src="./src/phase4e1-performance.js"></script>
@@ -165,11 +173,13 @@
   <script src="./src/phase4g-enemies-boss.js"></script>
   <script src="./src/phase4h-events.js"></script>
   <script src="./src/phase4i-growth.js"></script>
-  <script src="./src/phase4j-terrain.js"></script>
+  <script src="./src/phase4j-terrain.js?v=100"></script>
   <script src="./src/phase4l-effects.js"></script>
-  <script src="./src/phase5-homecoming.js"></script>
+  <script src="./src/phase6-routes.js?v=100"></script>
+  <script src="./src/phase6-release.js?v=100"></script>
+  <script src="./src/phase5-homecoming.js?v=100"></script>
   <script src="./src/phase5-gear-data.js"></script>
-  <script src="./src/phase5-arsenal.js"></script>
+  <script src="./src/phase5-arsenal.js?v=100"></script>
   <script src="./src/phase5-arsenal-combat.js"></script>
 </body>
 </html>

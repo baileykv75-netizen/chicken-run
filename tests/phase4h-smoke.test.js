@@ -23,6 +23,7 @@ const scope = {
   document: {createElement:element,querySelector:element},
   context: {save(){},restore(){},translate(){},scale(){},beginPath(){},arc(){},fill(){},stroke(){},fillText(){}},
   currentFoxLimit:()=>20,
+  phase4jFindObjective:(x,y)=>({x,y}), // Flat terrain for this isolated event fixture.
   clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),
   spawnFox:(type)=>{
     spawnCount++;

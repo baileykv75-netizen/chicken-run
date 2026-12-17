@@ -213,19 +213,10 @@ function isPortraitTouchLayout() {
 }
 
 function updateWorldSize() {
-  if (isPortraitTouchLayout()) {
-    world.width = Math.max(3000, width * 3.3);
-    world.height = Math.max(4500, height * 2.6);
-    camera.zoom = 0.7;
-  } else if (isTouchDevice()) {
-    world.width = Math.max(3800, width * 2.7);
-    world.height = Math.max(2800, height * 2.4);
-    camera.zoom = 0.82;
-  } else {
-    world.width = Math.max(4200, width * 2.5);
-    world.height = Math.max(3000, height * 2.4);
-    camera.zoom = 1;
-  }
+  // Same terrain for a challenge seed on every screen. Resizing changes only the camera.
+  world.width = 4200;
+  world.height = 3300;
+  camera.zoom = isPortraitTouchLayout() ? 0.7 : isTouchDevice() ? 0.82 : 1;
 }
 
 function resizeCanvas() {
@@ -1549,6 +1540,7 @@ function gameLoop(currentTime) {
 }
 
 function handleKeyDown(event) {
+  if (event.target?.matches?.("input,textarea,[contenteditable]")) return;
   const key = event.key.toLowerCase();
   if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','escape',' '].includes(key)) {
     event.preventDefault();
@@ -1642,4 +1634,5 @@ resizeCanvas();
 createDecorations();
 updateBestText();
 updateSoundButton();
-requestAnimationFrame(gameLoop);
+// Wait for all classic-script decorators before running the first frame.
+window.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(gameLoop),{once:true});

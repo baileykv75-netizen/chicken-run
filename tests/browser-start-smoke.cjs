@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 (async () => {
-  const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,headless:true,args:['--no-sandbox']});
   try {
     const page = await browser.newPage({viewport:{width:1280,height:800}});
     const errors=[];
@@ -457,7 +457,7 @@ const { chromium } = require('playwright');
     console.log('MOBILE PHASE5 CHECK',JSON.stringify(mobileInfo));
     await mobile.close();
     if(mobileInfo.game!=='playing'||mobileInfo.eggs!==3||
-       mobileInfo.world[0]<3000||mobileInfo.world[1]<4500||
+       mobileInfo.world[0]!==4200||mobileInfo.world[1]!==3300||
        mobileInfo.mapSize[0]!=='150px'||!mobileInfo.shopButton)
       throw Error('Mobile Phase5 layout/start regression: '+JSON.stringify(mobileInfo));
     const simplifiedShop=await page.evaluate(()=>{

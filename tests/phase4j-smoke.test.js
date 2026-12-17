@@ -65,7 +65,7 @@ for(const obstacle of [
   {kind:'log',ax:700,ay:620,bx:700,by:780,r:13},
 ]){
   context.blocker=obstacle;
-  const dist=go(`phase4j.solids=[blocker];
+  const dist=go(`{ phase4j.solids=[blocker];
     const follower={x:600,y:700,radius:14};
     let closest=999;
     for(let step=0;step<350;step++){
@@ -76,7 +76,7 @@ for(const obstacle of [
         throw Error('clipped a ' + blocker.kind);
       closest=Math.min(closest,Math.hypot(850-follower.x,700-follower.y));
     }
-    closest;`);
+    closest; }`);
   assert.ok(dist<24,'fox must route around '+obstacle.kind+' without clipping');
 }
 console.log('Phase 4J tests passed: topology, collision, mud, LOS, objectives, rock and log routing.');

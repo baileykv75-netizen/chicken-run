@@ -1,0 +1,116 @@
+// Stateless expedition rules. Positions and fox orders use separate streams:
+// changing a terrain rejection or a visual effect cannot reshuffle the ambush.
+(function (root) {
+  'use strict';
+  const profiles = {
+    short: {label:'近径', color:'#aa622e', bonus:14, band:[.27,.39], count:10,
+      pattern:'截路', hint:'正面截路，向侧翼突围'},
+    cover: {label:'林隙', color:'#347966', bonus:24, band:[.46,.60], count:10,
+      pattern:'侧袭', hint:'单侧追击，借岩石掩护撤退'},
+    risk: {label:'险滩', color:'#904b75', bonus:42, band:[.68,.87], count:13,
+      pattern:'合围', hint:'多轮夹击，提前找好突破口'}
+  };
+  function rng(seed) {
+    let state = 2166136261;
+    const key = String(seed);
+    for (let i = 0; i < key.length; i++) state = Math.imul(state ^ key.charCodeAt(i), 16777619);
+    return () => {
+      state = (state + 0x6D2B79F5) | 0;
+      let n = Math.imul(state ^ (state >>> 15), state | 1);
+      n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+      return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const trip = n => Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+
+  // Return NEW eggs only. Never move an outstanding objective while the player
+  // is navigating. Prefer an actual obstacle alongside the middle route.
+  function plan({seed = 0, round = 0, world, coop, clear = () => true, existing = []}) {
+    const eggs = [];
+    const w = world.width, h = world.height, pad = 140;
+    if (!(w > 2 * pad && h > 2 * pad) || existing.length >= 3) return eggs;
+    const maxRange = Math.hypot(Math.max(coop.x, w - coop.x) - pad,
+                                Math.max(coop.y, h - coop.y) - pad);
+    for (const route of Object.keys(profiles)) {
+      if (existing.length + eggs.length >= 3) break;
+      if (existing.some(egg => egg.route === route)) continue;
+      const {label, color, bonus, hint, band} = profiles[route];
+      const id = [seed, trip(round), route].join(':');
+      const next = rng('egg/' + id);
+      let best = null, score = -Infinity;
+      // Bounded search, including on pathological maps. If a distance band
+      // is blocked, prefer a nearby free point to spawning inside a solid.
+      for (let i = 0; i < 192; i++) {
+        const x = Math.round(pad + next() * (w - 2 * pad));
+        const y = Math.round(pad + next() * (h - 2 * pad));
+        const dx = x - coop.x, dy = y - coop.y, d = Math.hypot(dx, dy);
+        if (d < 520) continue;
+        const fraction = d / maxRange;
+        const miss = Math.max(band[0] - fraction, 0, fraction - band[1]);
+        if (-miss * 20 + 1.5 < score) continue;
+        let space = 1, blocked = false;
+        for (const other of [...existing, ...eggs]) {
+          if (Math.hypot(x - other.x, y - other.y) < 420) { blocked = true; break; }
+          const ox = other.x - coop.x, oy = other.y - coop.y;
+          const alignment = (dx * ox + dy * oy) / (d * Math.max(1, Math.hypot(ox, oy)));
+          space = Math.min(space, 1 - alignment);
+        }
+        if (blocked || !clear(x, y, 42)) continue;
+        const covered = route === 'cover' && !clear(x, y, 138);
+        const quality = -miss * 20 + Math.min(.45, space) + (covered ? .65 : 0) + next() * .22;
+        if (quality > score) {
+          score = quality;
+          best = {id, x, y, route, label, color, bonus, hint};
+        }
+      }
+      if (best) eggs.push(best);
+    }
+    return eggs;
+  }
+
+  // Angle in radians relative to the direction from player to coop. Times
+  // in game seconds from pickup; pause and loadout screens must freeze them.
+  function encounter({seed = 0, round = 0, route = 'short', distance, speed = 205} = {}) {
+    if (!Object.prototype.hasOwnProperty.call(profiles, route)) route = 'short';
+    const p = profiles[route];
+    const n = trip(round), stage = n >= 6 ? 2 : n >= 3 ? 1 : 0;
+    const random = rng('ambush/' + [seed, n, route].join(':'));
+    const sign = random() < .5 ? -1 : 1;
+    const count = p.count + Math.min(n, 8) + (route === 'risk' ? stage : 0);
+    const range = distance > 0 ? distance : {short:1280, cover:2100, risk:3050}[route];
+    const seconds = clamp((range - 105) / Math.max(100, speed || 205), 3, 22);
+    // A gap between packs gives the player a readable window to change course.
+    const packs = route === 'short' ? 2 : route === 'cover' ? 3 : 3 + (stage === 2 ? 1 : 0);
+    const duration = Math.max(count * .15, seconds * (route === 'short' ? .60 : .74));
+    const interval = duration / (count - 1);
+    const spawns = [];
+    for (let i = 0; i < count; i++) {
+      const pack = Math.floor(i * packs / count);
+      const side = i % 2 === 0 ? sign : -sign;
+      const first = i === Math.ceil(pack * count / packs);
+      let angle = side * (.23 + .58 * random()); // default: block the direct return
+      if (route === 'cover') {
+        // One flank stays open. Late patrols change sides between packs.
+        const flank = stage === 2 && pack === 2 ? -sign : sign;
+        angle = flank * (.71 + random() * 1.38);
+      } else if (route === 'risk') {
+        angle = side * (pack % 2 ? 1.35 + .94 * random() : .40 + .75 * random());
+      } else if (pack && stage > 0 && i % 3 === 0) {
+        angle = side * 1.42;
+      }
+      const roll = random();
+      let type = roll < .18 + .065 * stage ? 'swift' : 'normal';
+      if (first && (pack > 0 || stage > 0)) type = pack % 2 ? 'swift' : 'brute';
+      if (!i && route === 'short' && !stage) type = 'normal';
+      const at = duration * (.62 * i / (count - 1) + .38 * pack / (packs - 1));
+      spawns.push({at, angle, type});
+    }
+    return {count, interval, duration, bonus:p.bonus, pattern:p.pattern, spawns};
+  }
+
+  const api = Object.freeze({rng, plan, encounter});
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ChickRoutes = api;
+})(globalThis);
+

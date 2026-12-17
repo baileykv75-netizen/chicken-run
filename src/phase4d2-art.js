@@ -1,5 +1,6 @@
 // Phase 4D-2: lightweight SVG sprite art pass with vector fallbacks.
 const stage4d2SpriteSources = {
+  egg: './assets/sprites/egg.svg',
   guardian: './assets/sprites/guardian.svg',
   chick: './assets/sprites/chick.svg',
   chickAwakened: './assets/sprites/chick-awakened.svg',
@@ -77,7 +78,7 @@ drawFox = function drawStage4d2Fox(fox) {
   const widthValue = fox.type === 'brute' ? 57 : fox.type === 'swift' ? 49 : 51;
   const heightValue = fox.type === 'brute' ? 44 : 36;
   const alpha = fox.hitFlash > 0 ? 0.55 : 1;
-  if (!stage4d2DrawImage(key, fox.x, fox.y, widthValue, heightValue, angle, false, alpha)) {
+  if (!stage4d2DrawImage(key, fox.x, fox.y, widthValue, heightValue, (Math.cos(angle)<0?-1:1)*Math.asin(Math.sin(angle))*.28, Math.cos(angle)<0, alpha)) {
     stage4d2DrawFoxFallback(fox);
     return;
   }

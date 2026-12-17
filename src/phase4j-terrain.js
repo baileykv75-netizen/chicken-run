@@ -191,11 +191,12 @@ function phase4jSafeCandidate(o) {
 }
 function phase4jGenerate(){
   phase4j={solids:[],mud:[],bushes:[],cols:0,rows:0,reachable:null};
-  const rand=(a,b)=>a+Math.random()*(b-a);
+  const random=typeof phase6!=='undefined'&&phase6.random?.terrain || Math.random;
+  const rand=(a,b)=>a+random()*(b-a);
   const newXY=()=>({x:rand(160,world.width-160),y:rand(160,world.height-160)});
   let rocks=0,logs=0;
   for(let i=0;i<250&&(rocks<PHASE4J.rockCount||logs<PHASE4J.logCount);i++){
-    const makeLog=logs<PHASE4J.logCount&&(rocks>=PHASE4J.rockCount||Math.random()<.43);
+    const makeLog=logs<PHASE4J.logCount&&(rocks>=PHASE4J.rockCount||random()<.43);
     const p=newXY();let o;
     if(makeLog){
       const angle=rand(0,Math.PI),len=rand(90,150);
@@ -298,6 +299,7 @@ function phase4jDrawTerrain(){
   }
   for(const b of phase4j.bushes){
     if(!phase4jVisible(b,90))continue;
+    if(typeof stage4eDrawSceneImage==='function'&&stage4eDrawSceneImage('bush',b.x,b.y,b.r*2,b.r*1.45,0,.86))continue;
     context.fillStyle='rgba(100,137,88,.25)';
     for(const [dx,dy,rr] of [[-b.r*.34,0,.62],[b.r*.28,-5,.7],[0,-b.r*.2,.7]]){
       context.beginPath();context.arc(b.x+dx,b.y+dy,b.r*rr,0,Math.PI*2);context.fill();

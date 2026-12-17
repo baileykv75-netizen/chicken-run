@@ -104,7 +104,8 @@ updateFoxes = function updateBalancedFoxes(deltaTime) {
     if (circlesOverlap(fox, player) && player.invulnerableFor <= 0) {
       const baseDamage = fox.type === 'brute' ? 18 : 12;
       const dashReduction = player.damageReductionFor > 0 ? 0.4 : 1;
-      const threatDamage=baseDamage*(fox.phase5DamageScale||1);
+      const routeFactor=fox.phase6Route==='short'?.78:fox.phase6Route==='cover'?.90:1;
+      const threatDamage=baseDamage*(fox.phase5DamageScale||1)*routeFactor;
       const damage = Math.max(2, threatDamage * (1 - player.armor) * dashReduction);
       player.health -= damage;
       player.invulnerableFor = 0.72;
