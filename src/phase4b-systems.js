@@ -136,6 +136,26 @@ function spawnBrucieDogs() {
   addParticles(player.x, player.y, '🐾', 5);
 }
 
+function phase14BrucieRescueTarget(dog){
+  // A genuine new grab can outweigh ordinary chasing, but not a live
+  // rescue already assigned to this dog or its partner. Never extend
+  // the chase window or make an extra bite just for changing targets.
+  if(dog.target?.carrying||dog.life<=.65||elapsed<(dog.phase14RescueProbe||0))return null;
+  dog.phase14RescueProbe=elapsed+.22;
+  const radius=Math.min(290,(dog.life-.42)*210);
+  let target=null,best=radius*radius;
+  for(const f of foxes){
+    if(f.dead||f.health<=0||!f.carrying||f.carrying.carriedBy!==f||f.carrying.lost)continue;
+    const gap=distanceSquared(f,dog);
+    if(gap>=best||stage4bDogs.some(partner=>partner!==dog&&partner.life>0&&partner.target===f))continue;
+    // Close bracketing lets the existing pathfinder go around the cover;
+    // a barely reachable grab behind a rock doesn't waste the whole chase.
+    if(gap>(radius*.72)**2&&!phase4jLineClear(dog.x,dog.y,f.x,f.y,dog.radius))continue;
+    target=f;best=gap;
+  }
+  return target;
+}
+
 function updateBrucie(deltaTime) {
   const level = skillLevel('brucie');
   if (level <= 0) return;
@@ -156,6 +176,11 @@ function updateBrucie(deltaTime) {
         .sort((a, b) => Number(Boolean(b.carrying)) - Number(Boolean(a.carrying)) || (a.x - dog.x) ** 2 + (a.y - dog.y) ** 2 - ((b.x - dog.x) ** 2 + (b.y - dog.y) ** 2))[0] || null;
     }
     if (!dog.target) continue;
+    const rescue=phase14BrucieRescueTarget(dog);
+    if(rescue){
+      dog.target=rescue;
+      dog.phase4jWaypoint=dog.phase4jPath=null;
+    }
     const dx = dog.target.x - dog.x;
     const dy = dog.target.y - dog.y;
     const distance = Math.hypot(dx, dy);
