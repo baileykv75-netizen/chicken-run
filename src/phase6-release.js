@@ -183,7 +183,8 @@ function phase6RouteLegend(rescue){
   if(phase5.carried){
     if(elapsed<phase6.tacticUntil)return phase6.tacticMessage;
     if(phase5.carried.route==='risk'){
-      return phase5.carried.phase10Bounty?'破阵已记 · 带蛋回棚领额外 12 金':'险滩 · 可直接绕行，或击退 ★ 头狐多拿 12 金';
+      const bonus=PHASE10_PACK_BOUNTY+' 金';
+      return phase5.carried.phase10Bounty?'破阵已记 · 带蛋回棚领额外 '+bonus:'险滩 · 可直接绕行，或击退 ★ 头狐多拿 '+bonus;
     }
     return phase5.carried.hint||'背蛋回鸡棚';
   }

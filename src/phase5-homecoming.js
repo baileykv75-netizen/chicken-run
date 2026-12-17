@@ -170,15 +170,21 @@ function phase6Incoming(spawn) {
 // Routes pay for different needs, not just three travel times. The escort
 // route reward is finite; the safest path is still valid but isn't every build's
 // automatic choice. Banking never heals the deployed chick.
+const PHASE10_PACK_BOUNTY=12;
+function phase10RouteSupply(route){
+  if(route==='short')return phase5.deliveries<2?20:16;
+  return route==='cover'?12:8;
+}
 function phase10RouteOffer(egg) {
   if(!egg)return '';
-  if(egg.route==='short')return '补给最多 '+(phase5.deliveries<2?20:16)+' HP';
-  if(egg.route==='cover')return phase5RunStats.routes.cover===0?'首送附赠一件白装':'支援路线';
-  return '本趟破阵另奖 12 金';
+  const supply='最多回 '+phase10RouteSupply(egg.route)+' HP';
+  if(egg.route==='cover'&&phase5RunStats.routes.cover===0)return supply+' · 首送白装';
+  if(egg.route==='risk')return supply+' · 破阵另 +'+PHASE10_PACK_BOUNTY+' 金';
+  return supply;
 }
 function phase10RoutePayout(egg) {
   const wounded=Math.max(0,player.maxHealth-player.health);
-  const supply=egg.route==='short'?(phase5.deliveries<2?20:16):egg.route==='cover'?12:8;
+  const supply=phase10RouteSupply(egg.route);
   const recovered=Math.min(wounded,supply);
   player.health+=recovered;
   const notes=[];
@@ -192,7 +198,7 @@ function phase10RoutePayout(egg) {
     if(phase5AddItem(pick))notes.push('白装：'+PHASE5_GEAR_BY_ID[pick].name);
   }
   if(egg.route==='risk'&&egg.phase10Bounty===true){
-    phase5.gold+=12;notes.push('破阵 +12 金');
+    phase5.gold+=PHASE10_PACK_BOUNTY;notes.push('破阵 +'+PHASE10_PACK_BOUNTY+' 金');
   }
   return notes.join(' · ');
 }
