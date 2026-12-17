@@ -435,27 +435,38 @@ function phase10ResolveGear(chick,item){
       return hit;
     }
     case 'frost':{
+      const duration=.30+level*.085;
+      // White frost has no damage to justify spending both copies on the
+      // same already-controlled fox. Creating a genuine opening still counts.
+      const worth=f=>level>=2||phase5Windup(f)||
+        (f.phase5OpeningUntil||0)<elapsed+.32||
+        ((f.stunnedFor||0)<.16&&!(f.phase13FrostReady>elapsed));
+      const impact=f=>level===1&&worth(f)?((f.stunnedFor||0)<.16?2:1):0;
       const focus=phase5HostileFoxes(chick.x,chick.y,260+level*40)
         .filter(f=>!['dash','pounce'].includes(f.phase4gMode)&&phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
         .sort((a,b)=>Number(phase5Windup(b))-Number(phase5Windup(a))||
-          distanceSquared(chick,a)-distanceSquared(chick,b))[0];
+          impact(b)-impact(a)||distanceSquared(chick,a)-distanceSquared(chick,b))[0];
       if(!focus)return false;
-      let affected=false,held=0;
+      let affected=false,held=0,opened=0;
       for(const f of phase5HostileFoxes(focus.x,focus.y,70+level*22)){
-        if(['dash','pounce'].includes(f.phase4gMode)||!phase4jLineClear(focus.x,focus.y,f.x,f.y,5))continue;
+        if(['dash','pounce'].includes(f.phase4gMode)||!worth(f)||!phase4jLineClear(focus.x,focus.y,f.x,f.y,5))continue;
         affected=true;
+        const newOpening=level===1&&(f.stunnedFor||0)>=.16&&(f.phase5OpeningUntil||0)<elapsed+.32;
         const fresh=(f.stunnedFor||0)<.16&&
           (distanceSquared(f,chick)<140**2||distanceSquared(f,player)<138**2);
-        f.stunnedFor=Math.max(f.stunnedFor||0,.30+level*.085);
-        if(!phase5BreakCharge(f,false,chick)&&fresh){
-          phase13Credit(chick,'controls');held++;
+        f.stunnedFor=Math.max(f.stunnedFor||0,duration);
+        if(level===1)f.phase13FrostReady=elapsed+duration+.24;
+        if(!phase5BreakCharge(f,false,chick)){
+          if(fresh){phase13Credit(chick,'controls');held++;}
+          else if(newOpening)opened++;
         }
         if(level>=2)phase5Deal(chick,f,6+level*3,0);
       }
       if(held)phase5RolePing(focus,'冻住 '+held+' 只追兵','#d0f2fb',item.id,true);
+      else if(opened)phase5RolePing(focus,'露出破绽','#d0f2fb',item.id,true);
       if(affected){
         addParticles(focus.x,focus.y,'❄',3);
-        phase10SquadAction(chick,focus,item.id,false,chick,held>0);
+        phase10SquadAction(chick,focus,item.id,false,chick,held>0||opened>0);
       }
       return affected;
     }
