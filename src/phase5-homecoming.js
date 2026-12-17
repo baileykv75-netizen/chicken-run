@@ -457,12 +457,12 @@ function phase5AdjustPressure(){
   phase4f.multiplier=.90+next.score*.008;
   phase4f.spawned=phase4f.killed=phase4f.damage=phase4f.lost=phase4f.grabs=0;
 }
-function phase5Difficulty(){
-  const progress=phase6Progress();
+function phase5Difficulty(progress=phase6Progress()){
   // Downed teammates retain their gear but contribute no firepower. Count it
   // again once they get back up, rather than penalizing the rescue attempt.
-  const equipped=chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&c.health>0)
-    .reduce((sum,c)=>sum+(c.equipment?.length||0),0);
+  let equipped=0;
+  for(const chick of chicks)
+    if(!chick.lost&&!chick.atCoop&&!chick.carriedBy&&chick.health>0)equipped+=chick.equipment?.length||0;
   const base=1+progress*.10+Math.min(.20,Math.max(0,(player?.level||1)-1)*.025);
   const measured=phase4f?Math.max(.9,Math.min(1.7,phase4f.multiplier)):1;
   const team=1+Math.min(.12,equipped*.015);
@@ -585,7 +585,7 @@ function phase13AnnouncePack(incoming,point,redirected=false){
   phase14RouteBanner((redirected?'⚠ 追兵转向｜':'⚠ 狐狸接近｜')+routeName,Math.max(waveNoticeTimer,2.1));
 }
 updateDirector = function updatePhase5Director(dt) {
-  const progress=phase6Progress(),difficulty=phase5Difficulty();
+  const progress=phase6Progress();
   const heat=ChickRoutes.pressureBudget(phase4f.pressure);
   dangerLevel=Math.min(10,2+Math.floor(progress*.65)+Math.floor(phase4f.pressure/23));
   if (waveNoticeTimer>0) {
@@ -598,9 +598,14 @@ updateDirector = function updatePhase5Director(dt) {
     incoming.clock+=dt*heat.pace;
     incoming.realClock=(incoming.realClock||0)+dt;
     const event=incoming.plan.spawns[incoming.next];
-    const active=foxes.filter(f=>!f.dead&&f.phase5Ambush&&f.phase6Run===phase5.runs).length;
     const packLimit=({short:5,cover:7,risk:10})[incoming.route]+Math.floor(progress/4)+heat.pack;
-    const free=active<packLimit&&foxes.length<currentFoxLimit();
+    let free=foxes.length<currentFoxLimit();
+    if(free){
+      let active=0;
+      for(const f of foxes){
+        if(!f.dead&&f.phase5Ambush&&f.phase6Run===phase5.runs&&++active>=packLimit){free=false;break;}
+      }
+    }
     const announces=event&&(event.first??incoming.next===0);
     if (announces&&!incoming.warning&&free&&incoming.clock>=event.at-.95*heat.pace) {
       const point=phase6Incoming(event);
@@ -640,10 +645,14 @@ updateDirector = function updatePhase5Director(dt) {
     phase5.waveLeft=waveRemaining=0;
   }
   spawnTimer-=dt;
-  const roaming=foxes.filter(f=>!f.dead&&!f.phase5Ambush).length;
-  // No extra offscreen roaming spawn while managing the coop. Existing
-  // enemies aren't destroyed and the player isn't made invulnerable.
-  if (spawnTimer<=0 && !phase5NearCoop() && roaming<4+Math.floor(progress/2)+heat.roaming && foxes.length<currentFoxLimit()) {
+  // Most ticks cannot spawn a rover. Don't build filtered lists or measure
+  // its interval until the timer, location and entity cap actually allow it.
+  // Near the coop, existing enemies still chase normally.
+  if (spawnTimer<=0 && !phase5NearCoop() && foxes.length<currentFoxLimit()) {
+    const roamLimit=4+Math.floor(progress/2)+heat.roaming;
+    let roaming=0;
+    for(const f of foxes)if(!f.dead&&!f.phase5Ambush&&++roaming>=roamLimit)return;
+    const difficulty=phase5Difficulty(progress);
     const forced=progress>=4&&phase6.random.world()<.21?'swift':'normal';
     phase5SpawnThreat(forced,false);
     const fragile=player.health<player.maxHealth*.32;
