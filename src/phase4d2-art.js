@@ -142,6 +142,7 @@ drawPlayer = function drawStage4d2Player() {
 
   if (!stage4d2DrawImage('guardian', player.x, player.y - 2 + bob, 48, 48, 0, false, blinkAlpha)) {
     stage4d2DrawPlayerFallback();
+    phase13DrawReload();
     return;
   }
 
@@ -170,6 +171,7 @@ drawPlayer = function drawStage4d2Player() {
   const healthRatio = clamp(player.health / player.maxHealth, 0, 1);
   roundedRectangle(player.x - 22, player.y + 27, 44, 6, 4, 'rgba(61,41,31,.22)');
   roundedRectangle(player.x - 22, player.y + 27, 44 * healthRatio, 6, 4, healthRatio > 0.35 ? '#e86464' : '#ffb23e');
+  phase13DrawReload();
 };
 
 if (typeof drawStage4bDog === 'function') {

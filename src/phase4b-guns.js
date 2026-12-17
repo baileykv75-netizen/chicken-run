@@ -288,8 +288,22 @@ update = function updateStage4b(deltaTime) {
   if (state === 'playing') updateStage4bSystems(deltaTime);
 };
 
+// One simulation-clock source for the HUD and the field mark. Menus pause
+// the clock, and showing progress never consumes or restores ammunition.
+function phase13ReloadProgress(kit=phase10GunKit()){
+  if(!player?.gunMode||player.phase10Ammo!==0||!(player.phase10ReloadAt>elapsed))return null;
+  return clamp(1-(player.phase10ReloadAt-elapsed)/kit.reload,0,1);
+}
+function phase13DrawReload(){
+  const progress=phase13ReloadProgress();
+  if(progress===null)return;
+  const x=Math.round(player.x)-19,y=Math.round(player.y)+37;
+  roundedRectangle(x,y,38,5,2,'#3e382c');
+  if(progress>0)roundedRectangle(x+1,y+1,36*progress,3,1,'#e9cb80');
+}
+
 function phase10GunDisplay(kit){
-  return player.phase10Ammo===0&&player.phase10ReloadAt>elapsed?'装填中':
+  return phase13ReloadProgress(kit)!==null?'装填中':
     (player.phase10Ammo||kit.rounds)+'/'+kit.rounds;
 }
 

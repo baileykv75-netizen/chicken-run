@@ -82,39 +82,52 @@ finishGame=function finishHomecoming(){
 function phase6UIFrame(){
   const playing=state==='playing';
   if(!playing)phase5ShopButton.style.display='none';
-  let rescue=null,fallen=null,patient=null,min=Infinity,downGap=Infinity,least=1;
+  let rescue=null,fallen=null,patient=null,lagging=null,min=Infinity,downGap=Infinity,lagGap=Infinity,least=1;
   const freeTravel=playing&&!phase5.carried&&!phase5.dropped&&player;
-  if(freeTravel){
-    const atHome=phase5NearCoop();
+  const withEgg=playing&&phase5.carried&&!phase5.dropped&&player;
+  if(freeTravel||withEgg){
+    const atHome=freeTravel&&phase5NearCoop();
     for(const chick of chicks){
       if(chick.lost||chick.atCoop)continue;
       if(chick.carriedBy&&!chick.carriedBy.dead){
         const d=distanceSquared(chick.carriedBy,player);
-        if(d<min){min=d;rescue=chick.carriedBy;}
+        // Keep the return arrow for the egg. Only interrupt its text for a
+        // nearby capture the player still has a chance to contest.
+        if(d<min&&(freeTravel||d<320**2)){min=d;rescue=chick.carriedBy;}
       }else if(chick.health<=0){
         const d=distanceSquared(chick,player);
-        if(d<downGap){downGap=d;fallen=chick;}
-      }else if(atHome&&chick.equipment?.length&&chick.health<chick.maxHealth*.38){
+        if(freeTravel&&d<downGap){downGap=d;fallen=chick;}
+      }else if(atHome&&chick.equipment?.length){
         const fraction=chick.health/chick.maxHealth;
-        if(fraction<least&&phase5WithinRecallRange(chick)){least=fraction;patient=chick;}
+        if(phase5WithinRecallRange(chick)){
+          if(fraction<.38&&fraction<least){least=fraction;patient=chick;}
+        }else{
+          const d=distanceSquared(chick,player);
+          if(d<lagGap){lagGap=d;lagging=chick;}
+        }
       }
     }
   }
-  const help=rescue?'追上叼鸡狐 · 重击或打倒':fallen
+  const captureChoice=rescue&&withEgg&&(!phase4jVisible(rescue,12)?
+    '小鸡被叼往'+phase4iCompass(rescue.x,rescue.y)+' · 打倒狐狸救援，或先送蛋':'小鸡被叼走 · 打倒狐狸救援，或先送蛋');
+  const help=rescue?(captureChoice||'追上叼鸡狐 · 重击或打倒'):fallen
     ? '小鸡倒地 · 赶开狐狸，靠近 1.5 秒扶起' : patient?'装备鸡负伤 · 可在鸡棚付费治伤':'';
-  const label=(freeTravel&&phase5SafeCount()===9?phase6FinalEscortHint():'')||help||phase6RouteLegend(rescue);
+  const tactic=withEgg&&elapsed<phase6.tacticUntil&&phase6.tacticMessage;
+  const finalHint=freeTravel&&phase5SafeCount()===9?phase6FinalEscortHint():'';
+  const lagHint=lagging?'装备鸡还在'+phase4iCompass(lagging.x,lagging.y)+' · 等它跟上再留守':'';
+  const label=tactic||finalHint||help||lagHint||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   const incoming=playing&&elapsed<phase6.directionUntil;
   const mark=playing&&!incoming&&typeof phase7SelectedEgg==='function'?phase7SelectedEgg():null;
   const dropped=playing&&!incoming&&phase5.dropped;
   const home=playing&&!incoming&&phase5.carried?phase5Coop():null;
-  const target=dropped||home||(!incoming&&(rescue||fallen))||mark;
+  const target=dropped||home||(!incoming&&(rescue||fallen))||mark||lagging;
   const route=target&&player&&!phase4jVisible(target,9)?target:null;
   const hideDirection=!incoming&&!route;
   if(phase6Directions.hidden!==hideDirection)phase6Directions.hidden=hideDirection;
   if(hideDirection)return;
-  const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援小鸡':fallen?'小鸡倒地方向':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
+  const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援小鸡':fallen?'小鸡倒地方向':route===lagging?'掉队装备鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
   if(phase6DirectionCopy.textContent!==copy)phase6DirectionCopy.textContent=copy;
   phase6Directions.classList.toggle('is-route',!incoming);
   phase6Directions.classList.toggle('is-dropped',!!dropped||!incoming&&!!(rescue||fallen));
