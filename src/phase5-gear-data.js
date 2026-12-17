@@ -179,7 +179,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "🧲",
     "cost": 24,
     "cooldown": 0,
-    "description": "额外获得金币；二三级提高收益"
+    "description": "出战时每击败一只狐狸多赚 1 金；鸡棚可查本局收益"
   },
   {
     "id": "echo",

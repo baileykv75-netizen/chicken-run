@@ -3,7 +3,7 @@
 let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[],phase10Scythes=[];
 // Only deployed, living chicks contribute. These counters describe actual plays,
 // not equipment purchases; use them to explain a run after returning home.
-const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0};
+const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0,salvaged:0};
 let phase13EscortCredits=new WeakMap();
 function phase13Credit(chick,kind,amount=1){
   if(!(amount>0))return;
@@ -19,6 +19,8 @@ function phase13EscortReceipt(chick){
   const labels=[['kills','击退'],['guards','掩护'],['interrupts','打断'],['snares','截逃'],
     ['healed','战斗治疗'],['boosted','旗阵加伤'],['controls','牵制'],['punishes','追击']];
   const skills=labels.filter(([key])=>stats[key]>=1).map(([key,title])=>title+' '+Math.round(stats[key]));
+  const money=stats.salvaged?'磁环 +'+stats.salvaged+' 金':'';
+  if(money)return [...skills.slice(0,1),money].join(' · ');
   return skills.slice(0,2).join(' · ')||(stats.damage>=1?'伤害 '+Math.round(stats.damage):'');
 }
 let phase10GearContext=null;
@@ -113,7 +115,8 @@ function phase10SquadReport(stats,earlier=null) {
   const amount=k=>(stats[k]||0)-(earlier?.[k]||0);
   return [amount('kills')?'击退 '+amount('kills'):'',amount('guards')?'掩护 '+amount('guards'):'',
     amount('interrupts')?'打断 '+amount('interrupts'):'',amount('controls')?'牵制 '+amount('controls'):'',amount('punishes')?'追击 '+amount('punishes'):'',
-    amount('snares')?'截逃 '+amount('snares'):'',amount('healed')>=1?'战斗治疗 '+Math.round(amount('healed')):'',amount('boosted')>=1?'旗阵加伤 '+Math.round(amount('boosted')):'',amount('damage')>=1?'伤害 '+Math.round(amount('damage')):''].filter(Boolean).join(' · ');
+    amount('snares')?'截逃 '+amount('snares'):'',amount('healed')>=1?'战斗治疗 '+Math.round(amount('healed')):'',amount('boosted')>=1?'旗阵加伤 '+Math.round(amount('boosted')):'',amount('damage')>=1?'伤害 '+Math.round(amount('damage')):'',
+    amount('salvaged')?'磁环 +'+amount('salvaged')+' 金':''].filter(Boolean).join(' · ');
 }
 function phase10BankSquadTrip(){
   const note=phase10SquadReport(phase5RoleStats,phase10SquadTrip);
@@ -788,7 +791,7 @@ currentSkillDefinitions=function phase5EquipmentSkills(){
 const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
-  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0});
+  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0,salvaged:0});
   phase13TeamRelays=0;phase13LastRelay=null;phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase14BannerCueAt=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=0;
   phase5GearResetBase();
@@ -800,8 +803,12 @@ defeatFox=function defeatPhase5GearFox(fox){
   if(wasAlive&&fox.dead){
     for(const chick of chicks){
       if(chick.lost||chick.atCoop||chick.carriedBy||(chick.health||0)<=0)continue;
-      for(const item of phase8CombatItems(chick,'salvager'))
-        phase5.gold+=item.level;
+      let gold=0;
+      for(const item of phase8CombatItems(chick,'salvager'))gold+=item.level;
+      if(gold){
+        phase5.gold+=gold;
+        phase13Credit(chick,'salvaged',gold);
+      }
     }
   }
 };
