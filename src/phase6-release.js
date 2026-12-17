@@ -156,7 +156,8 @@ function phase6UIFrame(){
   const tactic=withEgg&&elapsed<phase6.tacticUntil&&phase6.tacticMessage;
   const finalHint=freeTravel&&!deferFallen&&phase5SafeCount()===9?phase6FinalEscortHint():'';
   const lagHint=lagging?'装备鸡还在'+phase4iCompass(lagging.x,lagging.y)+' · 等它跟上再留守':'';
-  const label=tactic||finalHint||(deferFallen&&phase7RouteCaption())||help||lagHint||phase6RouteLegend(rescue);
+  const herbArrival=freeTravel&&phase13HerbArrival?'留在院里等 '+phase5EscortName(phase13HerbArrival.escort,true)+' 跟进来领草药':'';
+  const label=tactic||finalHint||(deferFallen&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   const incoming=playing&&elapsed<phase6.directionUntil;
@@ -210,6 +211,8 @@ function phase6RouteLegend(rescue){
       const bonus=PHASE10_PACK_BOUNTY+' 金';
       return phase5.carried.phase10Bounty?'破阵已记 · 带蛋回棚领额外 '+bonus:'险滩 · 可直接绕行，或击退 ★ 头狐多拿 '+bonus;
     }
+    if(phase5.carried.route==='cover'&&phase5RunStats.routes.cover>0&&phase13HerbEscort())
+      return '林隙 · 带受伤的护航鸡一起到棚领草药';
     return phase5.carried.hint||'背蛋回鸡棚';
   }
   if(rescue)return '追上叼鸡狐 · 重击或打倒';

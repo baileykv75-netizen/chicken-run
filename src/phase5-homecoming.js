@@ -181,6 +181,38 @@ function phase6Incoming(spawn) {
 // route reward is finite; the safest path is still valid but isn't every build's
 // automatic choice. Banking never heals the deployed chick.
 const PHASE10_PACK_BOUNTY=12;
+const PHASE13_HERB_DISCOUNT=6;
+let phase13HerbArrival=null;
+function phase13HerbWound(chick){
+  return !chick.lost&&!chick.atCoop&&!chick.carriedBy&&chick.health>0&&chick.equipment?.length
+    ? Math.floor(chick.maxHealth-chick.health) : 0;
+}
+function phase13HerbEscort(onArrival=false){
+  const hasVoucher=chicks.some(c=>!c.lost&&c.phase13Herbs);
+  if(hasVoucher||phase13HerbArrival||phase5SafeCount()>=PHASE5_GOAL-1)return null;
+  let recipient=null,biggestWound=19;
+  for(const chick of chicks){
+    if(onArrival&&distanceSquared(chick,phase5Coop())>(PHASE4I.deliveryRadius+135)**2)continue;
+    const missing=phase13HerbWound(chick);
+    if(missing>biggestWound){biggestWound=missing;recipient=chick;}
+  }
+  return recipient;
+}
+function phase13AwardHerbs(chick){
+  chick.phase13Herbs=true;
+  return '草药给 '+phase5EscortName(chick,true)+'（治疗折扣）';
+}
+function phase13TickHerbArrival(){
+  if(!phase13HerbArrival)return;
+  const {escort,until}=phase13HerbArrival;
+  if(elapsed>=until||!phase5NearCoop()||phase5.carried||phase5SafeCount()>=PHASE5_GOAL||phase13HerbWound(escort)<20){
+    phase13HerbArrival=null;return;
+  }
+  if(distanceSquared(escort,phase5Coop())<=PHASE4I.deliveryRadius**2){
+    phase13HerbArrival=null;
+    phase4iMessage(phase13AwardHerbs(escort));
+  }
+}
 function phase10RouteSupply(route){
   if(route==='short')return phase5.deliveries<2?20:16;
   return route==='cover'?12:8;
@@ -188,7 +220,10 @@ function phase10RouteSupply(route){
 function phase10RouteOffer(egg) {
   if(!egg)return '';
   const supply='最多回 '+phase10RouteSupply(egg.route)+' HP';
-  if(egg.route==='cover'&&phase5RunStats.routes.cover===0)return supply+' · 首送白装';
+  if(egg.route==='cover'){
+    if(phase5RunStats.routes.cover===0)return supply+' · 首送白装';
+    if(phase13HerbEscort())return supply+' · 护伤鸡到棚可领草药';
+  }
   if(egg.route==='risk')return supply+' · 破阵另 +'+PHASE10_PACK_BOUNTY+' 金';
   return supply;
 }
@@ -207,12 +242,25 @@ function phase10RoutePayout(egg) {
     const pick=choices[Math.floor(ChickRoutes.rng('cover-reward/'+phase6.seed)()*choices.length)];
     if(phase5AddItem(pick))notes.push('白装：'+PHASE5_GEAR_BY_ID[pick].name);
   }
+  // The first woodland run still gives equipment. Later runs can save on
+  // treatment, but only if the wounded escort actually makes it to the yard.
+  if(egg.route==='cover'&&phase5RunStats.routes.cover>0){
+    const escort=phase13HerbEscort(true);
+    if(escort){
+      if(distanceSquared(escort,phase5Coop())<=PHASE4I.deliveryRadius**2)notes.push(phase13AwardHerbs(escort));
+      else {
+        phase13HerbArrival={escort,until:elapsed+2.6};
+        notes.push('留在院里等 '+phase5EscortName(escort,true)+' 领草药');
+      }
+    }
+  }
   if(egg.route==='risk'&&egg.phase10Bounty===true){
     phase5.gold+=PHASE10_PACK_BOUNTY;notes.push('破阵 +'+PHASE10_PACK_BOUNTY+' 金');
   }
   return notes.join(' · ');
 }
 function phase5Deliver() {
+  phase13TickHerbArrival();
   if (!phase5NearCoop()) {
     // A deployed chick has now left the yard and can be delivered on return.
     for (const chick of chicks) chick.phase5Departing = false;
@@ -286,7 +334,7 @@ function phase5Victory() {
 phase4iUpdateEgg = function phase5NoLegacyEggs(){};
 const phase5ResetBase = resetGame;
 resetGame = function resetPhase5() {
-  phase5RunStats=phase5FreshStats();phase5DebriefEntry=null;
+  phase5RunStats=phase5FreshStats();phase5DebriefEntry=null;phase13HerbArrival=null;
   phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;

@@ -123,26 +123,36 @@ function phase5EquipItem(chick,uid){
   chick.equipment.push(uid);item.ownerId=chick.id;
   phase5RefreshChickHp(chick);return true;
 }
+function phase13FullCarePrice(chick){
+  return Math.max(2,Math.ceil((chick.maxHealth-chick.health)/5));
+}
+function phase13CarePrice(chick){
+  const full=phase13FullCarePrice(chick);
+  return Math.max(2,full-(chick.phase13Herbs?PHASE13_HERB_DISCOUNT:0));
+}
+function phase13UseCare(chick,cost){
+  if(phase5.gold<cost)return false;
+  const full=phase13FullCarePrice(chick);
+  phase5.gold-=cost;
+  chick.health=chick.maxHealth;
+  if(cost<full)chick.phase13Herbs=false;
+  return true;
+}
 function phase10FieldCareCost(chick){
   if(!chick||chick.lost||chick.carriedBy||chick.atCoop||chick.health<=0||
       chick.health>=chick.maxHealth||!phase5NearCoop()||!phase5WithinRecallRange(chick))return 0;
-  return Math.max(2,Math.ceil((chick.maxHealth-chick.health)/5));
+  return phase13CarePrice(chick);
 }
 function phase10FieldCare(chick){
   const cost=phase10FieldCareCost(chick);
-  if(!cost||phase5.gold<cost)return false;
-  phase5.gold-=cost;
-  chick.health=chick.maxHealth;
-  return true;
+  return !!cost&&phase13UseCare(chick,cost);
 }
 function phase5HealChick(chick){
   if(!chick||!chick.atCoop)return false;
   phase5RefreshChickHp(chick);
   const missing=Math.ceil(chick.maxHealth-chick.health);
   if(missing<=0)return false;
-  const cost=Math.max(2,Math.ceil(missing/5));
-  if(phase5.gold<cost)return false;
-  phase5.gold-=cost;chick.health=chick.maxHealth;return true;
+  return phase13UseCare(chick,phase13CarePrice(chick));
 }
 function phase5ShopCard(text,action,disabled=false,style=''){
   return '<button type="button" class="p5-action '+style+'" data-action="'+action+'" '+(disabled?'disabled':'')+'>'+text+'</button>';
@@ -407,7 +417,9 @@ function phase5RosterEntry(chick,selected,home){
   const receipt=phase13EscortReceipt(chick);
   const report=receipt?'<small class="p5-escort-credit">本局 '+receipt+'</small>':'';
   const info=phase5ChickPortrait+'<span><b>#'+phase5RosterNumber(chick)+' · Lv.'+(chick.trainingLevel||1)+'</b>'+
-    '<small>'+status+' · 装备 '+(chick.equipment||[]).length+'/4</small>'+phase5RoleLine(chick)+report+'</span>';
+    '<small>'+status+' · 装备 '+(chick.equipment||[]).length+'/4</small>'+
+    (chick.phase13Herbs?'<small class="p5-escort-credit">林隙草药 · 治疗最多省 '+PHASE13_HERB_DISCOUNT+' 金</small>':'')+
+    phase5RoleLine(chick)+report+'</span>';
   if(!home){
     const care=phase10FieldCareCost(chick);
     const note=captured?'返回牧场，打倒叼鸡狐':!canRecall?
@@ -502,7 +514,7 @@ function phase5ShopWorkbench(selected,held,available){
   phase5RefreshChickHp(selected);
   const cost=selected.trainingLevel===1?35:selected.trainingLevel===2?75:0;
   const hp=Math.max(0,Math.ceil(selected.health)),max=selected.maxHealth;
-  const healCost=Math.max(2,Math.ceil((max-hp)/5));
+  const healCost=phase13CarePrice(selected);
   let html='<div class="p5-chick-status">'+phase5ChickPortrait+'<div class="p5-vitals">'+
     '<div class="p5-status-title"><b>小鸡 #'+phase5RosterNumber(selected)+' · Lv.'+selected.trainingLevel+'</b>'+
     '<small>移速 '+Math.round(phase5ChickMoveSpeed(selected))+' / 守卫 '+Math.round(player.speed)+'</small></div>'+
