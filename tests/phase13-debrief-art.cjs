@@ -15,6 +15,14 @@ const assert=require('node:assert/strict');
    await page.goto(pathToFileURL(resolve(process.argv[2])).href);
    await page.locator('#phase6Seed').fill('GOLDEN-MEADOW-LONG-RESULT-SEED');
    await page.locator('#startButton').click();
+   const setLiveNotices=()=>page.evaluate(()=>{
+     phase4h.bag=[PHASE4H_TYPES.find(t=>t.id==='supply')];
+     phase4hSpawn();if(phase4h.event?.id!=='supply')throw Error('event failed to spawn');
+     phase4hNotify('补给事件出现',3);
+     ui.waveNotice.classList.remove('hidden');
+     updateHud(true);
+     return phase4hHud.textContent;
+   });
    const summarize=()=>page.evaluate(()=>{
      const box=document.querySelector('#resultPanel');
      const crest=document.querySelector('#resultEmoji');
@@ -24,6 +32,9 @@ const assert=require('node:assert/strict');
        art:getComputedStyle(crest,'::before').backgroundImage.startsWith('url("data:image/svg+xml;'),
        extra:getComputedStyle(crest,'::after').backgroundImage.startsWith('url("data:image/svg+xml;'),
        icon:crest.textContent,text:ui.resultText.textContent,
+       focus:document.activeElement.id,
+       stale:[phase4hHud,phase4hChoices,phase4hMessage,ui.waveNotice,phase5Map,phase5Status].filter(n=>n.getClientRects().length).map(n=>n.id||n.className),
+       event:phase4h.event?.id,
        x:Math.round(rect.left),right:Math.round(rect.right),
        inside:rect.top>=0&&rect.bottom<=innerHeight+1,
        horizontalOverflow:box.scrollWidth>box.clientWidth+1};
@@ -31,9 +42,11 @@ const assert=require('node:assert/strict');
    const verify=(result,outcome,count)=>{
      assert.equal(result.outcome,outcome);assert.equal(result.marks,10);assert.equal(result.saved,count);
      assert.equal(result.art,true);assert.equal(result.extra,true);assert.equal(result.icon,'');
+     assert.deepEqual(result.stale,[]);assert.equal(result.focus,'resultTitle');assert.equal(result.event,'supply');
      assert.match(result.text,new RegExp('归巢 '+count+'/10'));
      assert.ok(result.x>=0&&result.right<=width&&result.inside&&!result.horizontalOverflow,JSON.stringify(result));
    };
+   assert.match(await setLiveNotices(),/牧场补给车/);
    await page.evaluate(()=>{
      phase5RunStats.routes={short:3,cover:4,risk:2};phase5RunStats.revives=3;
      phase5RunStats.brokenPacks=4;phase5RunStats.gearLost=2;foxesDefeated=202;
@@ -43,7 +56,12 @@ const assert=require('node:assert/strict');
    });
    const win=await summarize();verify(win,'home',10);assert.match(win.text,/小队贡献|险滩节奏/);
    if(process.env.DEBRIEF_VISUAL&&width===390)await page.screenshot({path:process.env.DEBRIEF_VISUAL+'win-390.png'});
-   await page.locator('#phase6Replay').click();await page.locator('#startButton').click();
+   await page.keyboard.press('Tab');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'phase6Replay');
+   await page.keyboard.press('Enter');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'phase6Seed');
+   await page.locator('#startButton').click();
+   assert.match(await setLiveNotices(),/牧场补给车/);
    await page.evaluate(()=>{
      for(let i=0;i<2;i++)chicks.push({atCoop:true,lost:false});
      phase8RecordHit(16,'冲锋',{phase6Route:'risk'});
@@ -51,9 +69,13 @@ const assert=require('node:assert/strict');
    });
    const loss=await summarize();verify(loss,'field',3);assert.match(loss.text,/最后一击是冲锋/);
    if(process.env.DEBRIEF_VISUAL&&width===390)await page.screenshot({path:process.env.DEBRIEF_VISUAL+'loss-390.png'});
-   await page.locator('#restartButton').click();assert.equal(await page.locator('#startPanel').isVisible(),true);
+   await page.keyboard.press('Tab');await page.keyboard.press('Tab');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'restartButton');
+   await page.keyboard.press('Enter');
+   assert.equal(await page.locator('#startPanel').isVisible(),true);
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'startButton');
    assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
-   console.log(width+'×'+height+': portrait/landscape art, 10/10 and 3/10, recap hints, replay and restart OK');
+   console.log(width+'×'+height+': portrait/landscape art, 10/10 and 3/10, recap hints, no stale countdown, keyboard replay and restart OK');
    await page.close();
   }
  }finally{await browser.close();}

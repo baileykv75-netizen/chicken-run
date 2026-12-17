@@ -88,6 +88,18 @@ updateBestText=function updateHomecomingBest(){
   ui.bestText.textContent=Number.isFinite(best)?'最快普通归巢 '+formatEndlessTime(best):'从 1 只小鸡开始，护送 10 只平安回家';
 };
 updateBestText();
+// Update-only expedition notices would otherwise freeze at their last
+// countdown beside the result. Keep the final world and statistics intact.
+function phase13PresentDebrief(){
+  for(const node of [phase4hHud,phase4hChoices,phase4hMessage,ui.waveNotice])node.classList.add('hidden');
+  phase5Map.style.display='none';
+  phase5Status.style.display='none';
+  phase6UIFrame();
+  ui.resultTitle.focus({preventScroll:true});
+}
+document.querySelector('#restartButton').addEventListener('click',()=>{
+  if(state==='menu')phase6StartButton.focus({preventScroll:true});
+});
 const phase6OriginalFinish=finishGame;
 finishGame=function finishHomecoming(){
   if(state==='result')return;
@@ -96,6 +108,7 @@ finishGame=function finishHomecoming(){
   ui.resultText.textContent=phase5Debrief(false);
   ui.resultBest.textContent='下局可以先走近径；受伤时回鸡棚买补给。种子 '+phase6.seed;
   document.querySelector('#phase6Replay').classList.remove('hidden');
+  phase13PresentDebrief();
 };
 function phase6UIFrame(){
   const playing=state==='playing';

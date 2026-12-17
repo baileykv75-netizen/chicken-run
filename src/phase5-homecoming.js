@@ -278,6 +278,7 @@ function phase5Victory() {
   ui.resultText.textContent=phase5Debrief(true);
   ui.resultBest.textContent='归巢通关 · '+formatEndlessTime(elapsed)+' · 不限时';
   phase6RecordVictory();
+  phase13PresentDebrief();
   playTone(900,.25,.05,'sine');
 }
 // Disable the earlier timed single-egg scheduler; the Phase 5 world uses 3
