@@ -154,10 +154,14 @@ function phase6UIFrame(){
     ? (phase5NearCoop()&&phase13CoopCanGather(fallen)?fallenName+'倒在棚内 · 可在整备栏接回并治疗':
        fallenName+'倒地 · 赶开狐狸，靠近 1.5 秒扶起') : patient?'装备鸡负伤 · 可在鸡棚付费治伤':'';
   const tactic=withEgg&&elapsed<phase6.tacticUntil&&phase6.tacticMessage;
-  const finalHint=freeTravel&&!deferFallen&&phase5SafeCount()===9?phase6FinalEscortHint():'';
+  const lastChick=freeTravel&&phase5SafeCount()===9;
+  // Stowing a healthy escort is a shortcut to the goal, not an order.
+  // Keep a deliberately pinned last-egg route in both the arrow and caption.
+  const finalRoute=lastChick&&mark&&!rescue&&!fallen;
+  const finalHint=lastChick&&!deferFallen&&!finalRoute?phase6FinalEscortHint():'';
   const lagHint=lagging?'装备鸡还在'+phase4iCompass(lagging.x,lagging.y)+' · 等它跟上再留守':'';
   const herbArrival=freeTravel&&phase13HerbArrival?'往院里走 · 等 '+phase5EscortName(phase13HerbArrival.escort,true)+' 跟上领草药':'';
-  const label=tactic||finalHint||(deferFallen&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
+  const label=tactic||finalHint||((deferFallen||finalRoute)&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   const incoming=playing&&elapsed<phase6.directionUntil;
