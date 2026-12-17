@@ -170,7 +170,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "📡",
     "cost": 23,
     "cooldown": 0,
-    "description": "在战场上圈出精英狐狸；不占用小地图"
+    "description": "圈出附近精英；探路时可预警画面外的精英，不占小地图"
   },
   {
     "id": "salvager",

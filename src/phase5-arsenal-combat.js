@@ -870,6 +870,14 @@ function phase13DrawScytheGuide(s){
   context.strokeStyle='#eae8ce';context.lineWidth=2;
   context.beginPath();context.arc(point.x,point.y,10,elapsed*14,elapsed*14+Math.PI*1.34);context.stroke();
 }
+function phase14RadarRange(){
+  let range=0;
+  for(const chick of chicks){
+    if(chick.lost||chick.atCoop||chick.carriedBy||chick.health<=0)continue;
+    for(const item of phase8CombatItems(chick,'radar'))range=Math.max(range,350+item.level*200);
+  }
+  return range;
+}
 const phase5CombatDrawBase=drawWorld;
 drawWorld=function drawPhase5GearFields(){
   phase5CombatDrawBase();
@@ -887,16 +895,13 @@ drawWorld=function drawPhase5GearFields(){
     context.beginPath();context.arc(d.dummy.x,d.dummy.y,11,0,Math.PI*2);context.fill();
   }
   for(const s of phase10Scythes)phase13DrawScytheGuide(s);
-  // Keep the minimap reserved for egg navigation. Radar paints the game world.
-  let range=0;
-  for(const chick of chicks){
-    if(chick.lost||chick.atCoop||chick.carriedBy||chick.health<=0)continue;
-    for(const item of phase8CombatItems(chick,'radar'))range=Math.max(range,350+item.level*200);
-  }
+  // Keep the minimap reserved for eggs. Paint the original world circles
+  // only where a player could see them.
+  const range=phase14RadarRange();
   if(range>0){
     context.strokeStyle='#ffd38c';context.lineWidth=2;
     for(const f of foxes){
-      if(f.dead||f.health<=0||!f.phase4gKind||Math.hypot(f.x-player.x,f.y-player.y)>range)continue;
+      if(f.dead||f.health<=0||!f.phase4gKind||!phase4jVisible(f,32)||distanceSquared(f,player)>range*range)continue;
       context.beginPath();context.ellipse(f.x,f.y+7,(f.radius||14)+9,10,0,0,Math.PI*2);context.stroke();
     }
   }

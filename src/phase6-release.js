@@ -32,6 +32,7 @@ function phase6Reset(){
   };
   phase6.dropReady=phase6.repickAt=phase6.directionUntil=0;
   phase6.starter=false;
+  phase6.radarRange=0;phase6.radarContact=null;phase6.radarAt=0;
   phase6.brokenPacks=new Map();
   phase6.tacticUntil=0;
   phase6.tacticMessage='';
@@ -118,6 +119,25 @@ finishGame=function finishHomecoming(){
   document.querySelector('#phase6Replay').classList.remove('hidden');
   phase13PresentDebrief();
 };
+const PHASE14_RADAR_TELLS={charger:'冲锋狐',stalker:'潜行狐',caller:'号令狐'};
+function phase14RadarContact(){
+  const range=phase14RadarRange(),outer=range*range;
+  if(!range){phase6.radarRange=0;phase6.radarContact=null;return null;}
+  const qualifies=fox=>!!fox&&!!PHASE14_RADAR_TELLS[fox.phase4gKind]&&
+    !fox.dead&&fox.health>0&&!fox.carrying&&!phase4jVisible(fox,16)&&
+    distanceSquared(player,fox)<=outer;
+  const old=phase6.radarContact;
+  if(range===phase6.radarRange&&elapsed<phase6.radarAt&&(!old||qualifies(old)))return old;
+  let closest=null,best=Infinity;
+  for(const fox of foxes){
+    if(!qualifies(fox))continue;
+    const d=distanceSquared(player,fox);
+    if(d<best){closest=fox;best=d;}
+  }
+  phase6.radarRange=range;phase6.radarAt=elapsed+.23;
+  phase6.radarContact=closest;
+  return closest;
+}
 function phase6UIFrame(){
   const playing=state==='playing';
   if(!playing)phase5ShopButton.style.display='none';
@@ -179,14 +199,20 @@ function phase6UIFrame(){
   const home=playing&&!incoming&&phase5.carried?phase5Coop():null;
   const target=dropped||home||(!incoming&&(rescue||fallen||mark))||lagging;
   const route=target&&player&&!phase4jVisible(target,9)?target:null;
-  const hideDirection=!incoming&&!route;
+  // An optional reconnaissance hint never displaces an objective or emergency.
+  const radar=freeTravel&&!incoming&&!target&&!phase5NearCoop()?phase14RadarContact():null;
+  const hideDirection=!incoming&&!route&&!radar;
   if(phase6Directions.hidden!==hideDirection)phase6Directions.hidden=hideDirection;
+  phase6Directions.classList.toggle('is-radar',!!radar);
   if(hideDirection)return;
-  const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援 '+rescueName:fallen?fallenName+'倒地方向':route===lagging?'掉队装备鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
+  const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):
+    radar?'雷达预警 · '+PHASE14_RADAR_TELLS[radar.phase4gKind]:
+    (dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援 '+rescueName:fallen?fallenName+'倒地方向':route===lagging?'掉队装备鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
   if(phase6DirectionCopy.textContent!==copy)phase6DirectionCopy.textContent=copy;
-  phase6Directions.classList.toggle('is-route',!incoming);
-  phase6Directions.classList.toggle('is-dropped',!incoming&&(route===dropped||route===rescue||route===fallen));
-  const bearing=incoming?phase6.direction:Math.atan2(route.y-player.y,route.x-player.x);
+  phase6Directions.classList.toggle('is-route',!incoming&&!radar);
+  phase6Directions.classList.toggle('is-dropped',!incoming&&!radar&&(route===dropped||route===rescue||route===fallen));
+  const subject=route||radar;
+  const bearing=incoming?phase6.direction:Math.atan2(subject.y-player.y,subject.x-player.x);
   const step=Math.PI/16;
   const dir=Math.round(bearing/step)*step+'rad';
   if(phase6Directions.style.getPropertyValue('--direction')!==dir)phase6Directions.style.setProperty('--direction',dir);

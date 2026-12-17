@@ -7,6 +7,7 @@
 #phase6Direction { position:fixed; z-index:8; top:118px; left:50%; transform:translateX(-50%); background:#702e24; color:#fff8e6; font:700 13px/1 system-ui,sans-serif; border-radius:12px; padding:7px 11px; pointer-events:none; }
 #phase6Direction.is-route {background:#415b43;border:1px solid #e8d49d;}
 #phase6Direction.is-dropped {background:#6a3938;border-color:#e8a98a;}
+#phase6Direction.is-radar {background:#69532b;border:1px solid #ddc281;color:#fff7df;}
 #phase6Direction span { display:inline-block; transform:rotate(var(--direction)); margin-right:3px; }
 #phase6Legend[hidden], #phase6Direction[hidden] { display:none; }
 .p5-start-kit { margin:9px 0; padding:8px 10px; border-radius:10px; background:#fdf6df; border:1px solid #b5a06f; color:#433729; }
