@@ -219,7 +219,10 @@ function phase8PlanTravel(from,tx,ty,r){
 let phase8PlanFrame=null,phase8PlanCount=0;
 const phase8LocalSteer=phase4jSteer;
 phase4jSteer=function phase8SteerClusters(entity,tx,ty){
-  const tactic=entity.phase6Post?.until>elapsed||entity.phase6BlindUntil>elapsed||
+  // A pending forest recheck must reach the route layer even after its
+  // blind timer ends; a cached long path must not skip the one decision.
+  const tactic=entity.phase13ForestScreen||entity.phase6Post?.forest||
+    entity.phase6Post?.until>elapsed||entity.phase6BlindUntil>elapsed||
     (entity.phase6Order?.role==='pincer'&&phase6.brokenPacks?.get(phase6PackKey(entity))>elapsed);
   if(tactic||entity.carrying)return phase8LocalSteer(entity,tx,ty);
   const distance=(entity.x-tx)**2+(entity.y-ty)**2;

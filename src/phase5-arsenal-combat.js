@@ -4,6 +4,23 @@ let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[],phase10Scythes=[];
 // Only deployed, living chicks contribute. These counters describe actual plays,
 // not equipment purchases; use them to explain a run after returning home.
 const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0};
+let phase13EscortCredits=new WeakMap();
+function phase13Credit(chick,kind,amount=1){
+  if(!(amount>0))return;
+  phase5RoleStats[kind]+=amount;
+  if(!chick)return;
+  let stats=phase13EscortCredits.get(chick);
+  if(!stats){stats=Object.create(null);phase13EscortCredits.set(chick,stats);}
+  stats[kind]=(stats[kind]||0)+amount;
+}
+function phase13EscortReceipt(chick){
+  const stats=phase13EscortCredits.get(chick);
+  if(!stats)return '';
+  const labels=[['kills','击退'],['guards','掩护'],['interrupts','打断'],['snares','截逃'],
+    ['healed','战斗治疗'],['controls','牵制'],['punishes','追击']];
+  const skills=labels.filter(([key])=>stats[key]>=1).map(([key,title])=>title+' '+Math.round(stats[key]));
+  return skills.slice(0,2).join(' · ')||(stats.damage>=1?'伤害 '+Math.round(stats.damage):'');
+}
 let phase10GearContext=null;
 let phase10SquadTrip={damage:0,kills:0,controls:0,snares:0,interrupts:0,guards:0,punishes:0,healed:0};
 let phase10SquadSignals=new WeakMap();
@@ -70,7 +87,7 @@ function phase5Charging(fox){
 function phase5Windup(fox){
   return phase5Charging(fox)&&(!!fox.phase8BruteTell||['windup','stalkTell','callTell'].includes(fox.phase4gMode));
 }
-function phase5BreakCharge(fox,allowDash){
+function phase5BreakCharge(fox,allowDash,chick){
   if(fox.dead||fox.health<=0)return false;
   // The opening can also be exploited against ordinary stunned foxes.
   fox.phase5OpeningUntil=elapsed+1.2;
@@ -81,7 +98,7 @@ function phase5BreakCharge(fox,allowDash){
     fox.phase4gMode='recover';fox.phase4gClock=0;fox.phase4gTelegraph=null;
     fox.phase4gCooldown=4.2;
   }
-  phase5RoleStats.interrupts++;
+  phase13Credit(chick,'interrupts');
   phase5RolePing(fox,'打断','#d0f2fb');
   return true;
 }
@@ -113,7 +130,7 @@ function phase5ArmorGuard(chick,item){
   foe.stunnedFor=.24;
   foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.95);
   chick.phase5GuardReady=elapsed+6;
-  phase5RoleStats.guards++;
+  phase13Credit(chick,'guards');
   phase5RolePing(foe,'替队友挡下','#ffdf95',item.id);
   phase10SquadAction(chick,ward,item.id,false,ward);
   addParticles(ward.x,ward.y,'◇',3);
@@ -142,12 +159,12 @@ function phase5GearOwnerDamage(chick){
   }
   return Math.min(1.7,multiplier);
 }
-function phase5Heal(target,value){
+function phase5Heal(target,value,source){
   if(!target||!Number.isFinite(value)||value<=0)return 0;
   const old=target.health||0;
   target.health=Math.min(target.maxHealth||100,old+value);
   const healed=Math.max(0,target.health-old);
-  phase5RoleStats.healed+=healed;
+  phase13Credit(source,'healed',healed);
   return healed;
 }
 function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
@@ -158,15 +175,15 @@ function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
   const dealt=Math.max(0,previous-Math.max(0,fox.health));
   if(dealt>0){
     const ended=!!(fox.dead||fox.health<=0);
-    phase5RoleStats.damage+=dealt;
-    if(ended)phase5RoleStats.kills++;
+    phase13Credit(chick,'damage',dealt);
+    if(ended)phase13Credit(chick,'kills');
     phase10SquadAction(chick,fox,phase10GearContext,ended,source);
   }
   const siphons=phase8CombatItems(chick,'leech');
   if(siphons.length&&dealt>0&&!chick.lost&&!chick.atCoop&&!chick.carriedBy&&chick.health>0){
     const fraction=Math.min(.32,siphons.reduce((s,i)=>s+.025+i.level*.025,0));
     // Healing requires dealing real damage; no passive recovery in the coop.
-    phase5Heal(chick,dealt*fraction);
+    phase5Heal(chick,dealt*fraction,chick);
   }
   return dealt;
 }
@@ -246,7 +263,7 @@ function phase10ResolveGear(chick,item){
       }
       if(!foe)return false;
       foe.phase13SnareUntil=elapsed+.78+.27*level;
-      phase5RoleStats.snares++;
+      phase13Credit(chick,'snares');
       phase5RolePing(foe,'绊慢叼鸡狐','#d7e8a0',item.id);
       phase10SquadAction(chick,foe,item.id,false);
       return true;
@@ -268,7 +285,7 @@ function phase10ResolveGear(chick,item){
       if(distanceSquared(foe,origin)<12**2)return false;
       foe.stunnedFor=Math.max(foe.stunnedFor||0,.13+level*.05);
       foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.75);
-      phase5RoleStats.controls++;
+      phase13Credit(chick,'controls');
       phase5RolePing(foe,'拉回破绽','#c7ece4');
       phase10SquadAction(chick,foe,item.id,false);
       return true;
@@ -303,7 +320,7 @@ function phase10ResolveGear(chick,item){
         if(phase5Deal(chick,foe,(9+level*4)*(punish?1.5:1),3)>0){
           hit=true;
           if(punish){
-            phase5RoleStats.punishes++;
+            phase13Credit(chick,'punishes');
             phase5RolePing(foe,'追击','#ffcca6');
           }
         }
@@ -360,8 +377,8 @@ function phase10ResolveGear(chick,item){
         const fresh=(f.stunnedFor||0)<.16&&
           (distanceSquared(f,chick)<140**2||distanceSquared(f,player)<138**2);
         f.stunnedFor=Math.max(f.stunnedFor||0,.30+level*.085);
-        if(!phase5BreakCharge(f,false)&&fresh){
-          phase5RoleStats.controls++;held++;
+        if(!phase5BreakCharge(f,false,chick)&&fresh){
+          phase13Credit(chick,'controls');held++;
         }
         if(level>=2)phase5Deal(chick,f,6+level*3,0);
       }
@@ -379,7 +396,7 @@ function phase10ResolveGear(chick,item){
           distanceSquared(chick,a)-distanceSquared(chick,b));
       if(!enemies.length)return false;
       for(const f of enemies.slice(0,level+1)){
-        if(phase5Deal(chick,f,9+level*9,12,.24+level*.08)>0)phase5BreakCharge(f,true);
+        if(phase5Deal(chick,f,9+level*9,12,.24+level*.08)>0)phase5BreakCharge(f,true,chick);
       }
       addParticles(chick.x,chick.y,'⚡',3);return true;
     }
@@ -411,7 +428,7 @@ function phase10ResolveGear(chick,item){
       const targets=level===1?[chick]:chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&Math.hypot(c.x-chick.x,c.y-chick.y)<120+level*35);
       for(const ally of targets){
         if((ally.health||0)>0&&ally.health<(ally.maxHealth||100)){
-          const actual=phase5Heal(ally,level===3?18:level===2?14:11);
+          const actual=phase5Heal(ally,level===3?18:level===2?14:11,chick);
           if(actual>0)healed=true;
           if(actual>=1)phase5RolePing(ally,'+'+Math.round(actual)+' HP','#cae7ae');
         }
@@ -426,7 +443,7 @@ function phase10ResolveGear(chick,item){
         .filter(c=>(c.health||0)<(c.maxHealth||100));
       if(!friends.length)return false;
       friends.sort((a,b)=>(a.health/a.maxHealth)-(b.health/b.maxHealth));
-      const ally=friends[0],actual=phase5Heal(ally,10+level*12);
+      const ally=friends[0],actual=phase5Heal(ally,10+level*12,chick);
       if(actual<=0)return false;
       if(actual>=1)phase5RolePing(ally,'+'+Math.round(actual)+' HP','#cae7ae');
       addParticles(ally.x,ally.y,'+',4);phase10SquadAction(chick,ally,item.id,false);return true;
@@ -594,7 +611,7 @@ const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
   Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0});
-  phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase10GearContext=null;
+  phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13EscortCredits=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;
   phase5GearResetBase();
 };

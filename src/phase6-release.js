@@ -191,6 +191,21 @@ function phase6Intercept(fox,order){
   if(ahead<115||!phase4jReachable(x,y,22))return null;
   return {x,y,until:elapsed+1.85};
 }
+// One scout tries the edge of a late forest screen only if the guardian
+// camps the first sight break. Moving on keeps the original full escape gap.
+function phase13ForestPost(fox,order,screen){
+  if(distanceSquared(screen,player)>85**2||phase5NearCoop())return null;
+  if(!phase4jBushAt(player.x,player.y)&&phase4jLineClear(fox.x,fox.y,player.x,player.y,4))return null;
+  const d=normalized(screen.x-fox.x,screen.y-fox.y);
+  const side=order.gapSide<0?1:-1;
+  for(const lateral of [96,72]){
+    const x=fox.x+d.x*29-d.y*lateral*side,y=fox.y+d.y*29+d.x*lateral*side;
+    if(distanceSquared({x,y},player)<105**2||!phase4jReachable(x,y,fox.radius||14)||
+      !phase4jLineClear(fox.x,fox.y,x,y,(fox.radius||14)+2))continue;
+    return {x,y,until:elapsed+1.1,forest:true,screen};
+  }
+  return null;
+}
 const phase6OriginalSteer=phase4jSteer;
 phase4jSteer=function steerRouteFox(fox,tx,ty){
   const order=fox.phase6Order;
@@ -213,9 +228,33 @@ phase4jSteer=function steerRouteFox(fox,tx,ty){
     if(!fox.phase6BlindUntil && range>86 && range<370 &&
         (phase4jBushAt(tx,ty)||!phase4jLineClear(fox.x,fox.y,tx,ty,4))){
       fox.phase6BlindUntil=elapsed+1.45;
+      if(phase5.carried?.route==='cover'&&phase6Progress()>=6&&order.slot===2&&(!fox.target||fox.target===player))
+        fox.phase13ForestScreen={x:player.x,y:player.y};
       phase6Tactic('侧袭狐丢了视野，趁机撤离',1.35);
     }
     if(elapsed<fox.phase6BlindUntil && range>86)return {x:0,y:0};
+    const watchesGuardian=(!fox.target||fox.target===player)&&phase5.carried?.route==='cover';
+    if(fox.phase13ForestScreen){
+      const screen=fox.phase13ForestScreen;
+      fox.phase13ForestScreen=null;
+      if(watchesGuardian&&range>112){
+        fox.phase6Post=phase13ForestPost(fox,order,screen);
+        if(fox.phase6Post){
+          fox.phase8Nav=null;
+          phase6Tactic('侧袭狐绕掩体 · 趁空档换边',1.35);
+        }
+      }
+    }
+    const forestPost=fox.phase6Post;
+    if(forestPost){
+      if(watchesGuardian&&elapsed<forestPost.until&&range>100&&
+         distanceSquared(player,forestPost.screen)<190**2){
+        if(distanceSquared(fox,forestPost)>15**2)
+          return phase6OriginalSteer(fox,forestPost.x,forestPost.y);
+        return {x:0,y:0};
+      }
+      fox.phase6Post=null;fox.phase4jWaypoint=fox.phase4jPath=null;
+    }
   } else if(order.role==='pincer' && !order.first){
     // Followers arriving just after a leader fell also hesitate, but never
     // longer than the original break. No XP or gold is awarded for this.
@@ -315,7 +354,8 @@ drawWorld=function drawRouteAmbush(){
     }
     if(!fox.phase6Order)continue;
     const post=fox.phase6Post;
-    if(post && elapsed<post.until && phase4jVisible(post)){
+    if(post && elapsed<post.until && phase4jVisible(post)&&(!post.forest||
+       (phase5.carried?.route==='cover'&&fox.phase6Run===phase5.runs))){
       context.strokeStyle='rgba(155,76,44,.72)';
       context.lineWidth=2.5;
       context.beginPath();context.arc(post.x,post.y,14,0,2*Math.PI);context.stroke();

@@ -345,6 +345,7 @@
 @media(max-width:370px) {
   .p5-drop-zone .p5-chick-card {grid-template-columns:minmax(0,1fr)}
 }
+.p5-name .p5-escort-credit {color:#365542;white-space:normal;overflow-wrap:anywhere}
 .p5-roster-actions {display:grid;gap:3px;justify-items:stretch;flex:none}
 .p5-roster-actions .p5-action {white-space:nowrap}
 @media(max-width:450px){.p5-roster-actions .p5-action{font-size:11px;padding:4px 5px}}

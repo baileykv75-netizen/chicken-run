@@ -400,22 +400,28 @@ function phase5GearDetails(item){
 }
 const phase5ChickPortrait='<img class="p5-portrait" src="./assets/sprites/chick.svg" alt="" draggable="false">';
 function phase5RosterEntry(chick,selected,home){
-  const canRecall=!home&&phase5WithinRecallRange(chick);
+  const captured=!home&&!!chick.carriedBy;
+  const canRecall=!home&&!captured&&phase5WithinRecallRange(chick);
+  const status=captured?'被狐狸叼走':chick.health<=0?'倒地':'生命 '+Math.ceil(chick.health||0);
+  const receipt=phase13EscortReceipt(chick);
+  const report=receipt?'<small class="p5-escort-credit">本局 '+receipt+'</small>':'';
   const info=phase5ChickPortrait+'<span><b>#'+phase5RosterNumber(chick)+' · Lv.'+(chick.trainingLevel||1)+'</b>'+
-    '<small>生命 '+Math.ceil(chick.health||0)+' · 装备 '+(chick.equipment||[]).length+'/4</small>'+phase5RoleLine(chick)+'</span>';
+    '<small>'+status+' · 装备 '+(chick.equipment||[]).length+'/4</small>'+phase5RoleLine(chick)+report+'</span>';
   if(!home){
     const care=phase10FieldCareCost(chick);
+    const note=captured?'返回牧场，打倒叼鸡狐':!canRecall?
+      (chick.health<=0?'回牧场赶走狐狸，再靠近扶起':'回牧场等它跟上'):'';
     return '<div class="p5-chick-card"><span class="p5-name">'+info+'</span><span class="p5-roster-actions">'+
-      phase5ShopCard(canRecall?'留守':'未到棚','recall:'+chick.id,!canRecall)+
+      phase5ShopCard(captured?'待救援':canRecall?'留守':'未到棚','recall:'+chick.id,!canRecall)+
       (care?phase5ShopCard('治伤 '+phase5Coins(care),'care:'+chick.id,phase5.gold<care):'')+
-      '</span>'+(!canRecall?'<small class="p5-arrival-note">回牧场等它跟上</small>':'')+'</div>';
+      '</span>'+(note?'<small class="p5-arrival-note">'+note+'</small>':'')+'</div>';
   }
   return '<div class="p5-chick-card'+(selected===chick?' p5-selected':'')+'" draggable="true" data-drag-chick="'+chick.id+'">'+
     '<button type="button" class="p5-name" aria-pressed="'+(selected===chick)+'" data-action="select:'+chick.id+'">'+info+'</button>'+
     phase5ShopCard('出战','deploy:'+chick.id,false,'p5-primary')+'</div>';
 }
 function phase5ShopRoster(selected,survivors){
-  const deployed=chicks.filter(c=>!c.atCoop&&!c.lost&&!c.carriedBy);
+  const deployed=chicks.filter(c=>!c.atCoop&&!c.lost);
   let html='<section class="p5-roster"><div class="p5-roster-grid"><div class="p5-roster-col">'+
     '<div class="p5-section-head"><b>留守 · '+survivors.length+'</b><small>点小鸡整备</small></div><div class="p5-chicks p5-drag-source">';
   for(const chick of survivors){
@@ -500,14 +506,14 @@ function phase5ShopProduct(type){
     '<span class="p5-description">'+type.description+'</span></span></button>'+
     phase5ShopCard('购买 '+phase5Coins(type.cost),'buy:'+type.id,phase5.gold<type.cost,'p5-primary')+'</div>';
 }
-function phase5ShopRender(detailOnly=false){
+function phase5ShopRender(detailOnly=false,focusAction=null){
   if(!phase5Arsenal.shopOpen)return;
   const tab=phase5Arsenal.tab;
   const preview=tab==='buy'&&PHASE5_GEAR_BY_ID[phase5PreviewId];
   const detail=preview||phase5FindItem(phase5Arsenal.detailId);
   const overlay=detail?'<div class="p5-curtain">'+(preview?phase5PreviewGear(preview):phase5GearDetails(detail))+'</div>':'';
-  const focus=phase5ShopPanel.querySelector('.p5-detail')&&!detail?
-    phase5ShopPanel.dataset.detailOrigin:document.activeElement?.dataset.action;
+  const focus=focusAction||(phase5ShopPanel.querySelector('.p5-detail')&&!detail?
+    phase5ShopPanel.dataset.detailOrigin:document.activeElement?.dataset.action);
   // Reading a card does not mutate the roster. Preserve the actual list nodes
   // and their scroll positions; buying, selling, swapping, etc. still rebuild.
   const pages=detailOnly&&phase5ShopPanel.querySelector('.p5-pages');
@@ -642,6 +648,7 @@ phase5ShopPanel.addEventListener('click',ev=>{
   phase5PreviewId=action.startsWith('preview:')?action.slice(8):null;
   if(phase5PreviewId||action.startsWith('detail:')&&action!=='detail:none')phase5ShopPanel.dataset.detailOrigin=action;
   const selected=phase5SelectedChick();
+  let focusAction=null;
   if(action.startsWith('select:'))phase5Arsenal.selectedId=Number(action.slice(7));
   else if(action.startsWith('tab:'))phase5Arsenal.tab=action.slice(4);
   else if(action.startsWith('category:'))phase5Arsenal.category=action.slice(9);
@@ -661,7 +668,13 @@ phase5ShopPanel.addEventListener('click',ev=>{
   }
   else if(action.startsWith('detail:'))phase5Arsenal.detailId=action.slice(7)==='none'?null:Number(action.slice(7));
   else if(action.startsWith('deploy:'))phase5DispatchChick(phase5ChickById(Number(action.slice(7))));
-  else if(action.startsWith('recall:'))phase5RecallChick(phase5ChickById(Number(action.slice(7))));
+  else if(action.startsWith('recall:')){
+    const chick=phase5ChickById(Number(action.slice(7)));
+    if(phase5RecallChick(chick)){
+      phase5Arsenal.selectedId=chick.id;
+      focusAction='select:'+chick.id;
+    }
+  }
   else if(action.startsWith('care:'))phase10FieldCare(phase5ChickById(Number(action.slice(5))));
   else if(action.startsWith('sell:'))phase5SellGear(Number(action.slice(5)));
   else if(action.startsWith('upgrade:'))phase5UpgradeGear(Number(action.slice(8)));
@@ -672,7 +685,7 @@ phase5ShopPanel.addEventListener('click',ev=>{
   else if(action==='level')phase5UpgradeChick(selected);
   else if(action==='heal')phase5HealChick(selected);
   if(action.startsWith('tab:')||action.startsWith('equip:')||action.startsWith('sell:'))phase5Arsenal.detailId=null;
-  phase5ShopRender(action.startsWith('detail:')||action.startsWith('preview:'));
+  phase5ShopRender(action.startsWith('detail:')||action.startsWith('preview:'),focusAction);
 });
 const phase5ArsenalResetBase=resetGame;
 resetGame=function resetPhase5Arsenal(){
