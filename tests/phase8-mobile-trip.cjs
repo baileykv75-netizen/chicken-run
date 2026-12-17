@@ -67,6 +67,11 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   const got=await page.evaluate(()=>({safe:phase5SafeCount(),touch:joystick.active,x:joystick.x,y:joystick.y,
     gear:phase5ChickItems(chicks[0])[0]?.id}));
   assert.deepEqual(got,{safe:2,touch:false,x:0,y:0,gear:'frost'});
+
+  // Start fresh so a late trip reward cannot open the upgrade UI mid-gesture.
+  await page.locator('#pauseButton').tap();
+  await page.locator('#restartFromPauseButton').tap();
+  assert.equal(await page.evaluate(()=>state==='playing'&&phase5.runs===0),true);
   // A second finger on empty ground must not steal the moving thumb's stick.
   const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
   const stick=()=>page.evaluate(()=>[joystick.pointerId,joystick.x,joystick.y,joystick.active]);

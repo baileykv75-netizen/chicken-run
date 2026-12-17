@@ -31,9 +31,10 @@
   #hud .timer {position:static;transform:none;margin:0 12px}
   #hud .phase4i-pill {display:none}
   #hud .xp-track {margin-top:7px}
-  #phase5Map {width:146px!important;height:108px!important}
-  #phase5Status {top:184px!important}
-  #phase6Legend {top:212px}
+  #phase5Map {top:72px!important;width:146px!important;height:108px!important}
+  #phase5Status {top:187px!important;padding:4px 8px!important;font:700 11px/1.35 sans-serif!important}
+  #waveNotice {top:213px;right:14px;left:auto;max-width:min(185px,35vw);text-wrap:balance}
+  #phase6Legend {top:213px;max-width:min(185px,35vw);text-align:right;word-break:keep-all;overflow-wrap:anywhere}
   #startPanel .hero-chick {display:none}
 }
 #hud .phase4i-pill {display:none}
@@ -83,14 +84,30 @@
   }
   #phase5Status {top:calc(var(--farm-top) + 94px)!important}
   #phase6Legend {top:calc(var(--farm-top) + 121px);text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+  #waveNotice {top:calc(var(--farm-top) + 121px)}
+  #phase5Map.under-attack,#phase6Legend.under-attack,
+  #phase6Legend.under-attack~#phase5Status,#phase6Legend.under-attack~#waveNotice,
+  #phase6Direction.under-attack {opacity:.20}
+}
+@media (max-width:430px) and (orientation:portrait),
+       (orientation:landscape) and (max-height:460px) and (pointer:coarse) {
   #waveNotice {
-    top:calc(var(--farm-top) + 121px);font-size:11px;letter-spacing:0;
+    font-size:11px;letter-spacing:0;line-height:1.35;padding:4px 7px;border-radius:7px;
     min-width:0;white-space:normal;border-width:2px;box-shadow:0 2px 0 #8a5b39;
     animation:none;transform:none;
   }
   #waveNotice::before,#waveNotice::after {display:none}
   #phase6Legend:has(~#waveNotice:not(.hidden)) {visibility:hidden}
-  #phase5Map.under-attack,#phase6Legend.under-attack,
-  #phase6Legend.under-attack~#phase5Status,#phase6Legend.under-attack~#waveNotice,
-  #phase6Direction.under-attack {opacity:.20}
+}
+
+@media (orientation:landscape) and (max-height:460px) and (max-width:844px) and (pointer:coarse) {
+  #hud .hud-left {flex-wrap:nowrap;gap:3px}
+  #hud .pill {border-width:2px;padding:4px 5px;font-size:12px;white-space:nowrap}
+  #phase6Direction {top:82px;font-size:11px}
+}
+@media (orientation:landscape) and (max-height:460px) and (max-width:549px) and (pointer:coarse) {
+  #hud .phase4f-pill,#hud .weapon-pill {display:none}
+}
+@media (orientation:portrait) and (min-width:431px) and (max-width:699px) {
+  #phase6Legend {top:250px}
 }

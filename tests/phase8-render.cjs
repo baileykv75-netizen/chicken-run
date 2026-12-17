@@ -13,6 +13,8 @@ const assert=require('node:assert/strict');
     const errors=[];
     page.on('pageerror',e=>errors.push(String(e)));
     await page.addInitScript(()=>{
+      window.idleArtProbe=[];
+      window.requestIdleCallback=fn=>window.idleArtProbe.push(fn);
       const frame=window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame=fn=>fn.name==='gameLoop'?0:frame(fn);
     });
@@ -20,6 +22,14 @@ const assert=require('node:assert/strict');
     const report=await page.evaluate(async()=>{
       soundEnabled=false;
       await Promise.all([...Object.values(stage4d2Sprites),...Object.values(stage4eSceneImages)].map(im=>im.decode()));
+      const cacheCount=()=>[...Object.values(stage4d2Sprites),...Object.values(stage4eSceneImages)]
+        .filter(image=>stage4d2RasterCache.has(image)).length;
+      const runIdle=budget=>window.idleArtProbe.shift()?.({timeRemaining:()=>budget});
+      const idleBefore=cacheCount();
+      runIdle(2);
+      const atSmallBudget=cacheCount()-idleBefore;
+      runIdle(20);runIdle(20);
+      const warmedTwo=cacheCount()-idleBefore;
       let calls=0;
       const paint=draw;
       draw=()=>{calls++;paint()};
@@ -28,6 +38,9 @@ const assert=require('node:assert/strict');
       const menu=calls;
       phase6Input.value='FARM-BENCH-31';
       document.querySelector('#startButton').click();
+      const beforePlayingIdle=cacheCount();
+      runIdle(20);
+      const neverWarmsDuringPlay=cacheCount()===beforePlayingIdle && window.idleArtProbe.length===0;
       calls=0;
       for(let i=0;i<5;i++)gameLoop(frameStart+1000+i*16);
       const active=calls;
@@ -78,10 +91,13 @@ const assert=require('node:assert/strict');
       const old=stage4eGround;
       stage4ePaintGround(.8,550,1640,1370,2200);
       const paletteChanged=old!==stage4eGround;
-      return {menu,active,paused,resized,resumed,frozen,sameRaster,paletteChanged,
+      return {atSmallBudget,warmedTwo,neverWarmsDuringPlay,menu,active,paused,resized,resumed,frozen,sameRaster,paletteChanged,
         cacheReused:rebuilt,holes,maxDrift,maxPixels};
     });
     assert.deepEqual(errors,[]);
+    assert.equal(report.atSmallBudget,0);
+    assert.equal(report.warmedTwo,2);
+    assert(report.neverWarmsDuringPlay);
     assert.equal(report.menu,4);
     assert.equal(report.active,5);
     assert.equal(report.paused,4);

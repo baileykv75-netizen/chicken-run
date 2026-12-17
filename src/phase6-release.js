@@ -82,23 +82,31 @@ finishGame=function finishHomecoming(){
 function phase6UIFrame(){
   const playing=state==='playing';
   if(!playing)phase5ShopButton.style.display='none';
+  let rescue=null,min=Infinity;
+  if(playing&&!phase5.carried&&!phase5.dropped&&player){
+    for(const chick of chicks){
+      if(chick.lost||!chick.carriedBy||chick.carriedBy.dead)continue;
+      const d=distanceSquared(chick.carriedBy,player);
+      if(d<min){min=d;rescue=chick.carriedBy;}
+    }
+  }
   const label=playing&&phase5SafeCount()===9&&!phase5.carried&&!phase5.dropped
-    ? phase6FinalEscortHint()||phase6RouteLegend() : phase6RouteLegend();
+    ? phase6FinalEscortHint()||phase6RouteLegend(rescue) : phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   const incoming=playing&&elapsed<phase6.directionUntil;
   const mark=playing&&!incoming&&typeof phase7SelectedEgg==='function'?phase7SelectedEgg():null;
   const dropped=playing&&!incoming&&phase5.dropped;
   const home=playing&&!incoming&&phase5.carried?phase5Coop():null;
-  const target=dropped||home||mark;
+  const target=dropped||home||(!incoming&&rescue)||mark;
   const route=target&&player&&!phase4jVisible(target,9)?target:null;
   const hideDirection=!incoming&&!route;
   if(phase6Directions.hidden!==hideDirection)phase6Directions.hidden=hideDirection;
   if(hideDirection)return;
-  const copy=incoming?'来袭方向':(dropped?'遗落的蛋':home?'回鸡棚':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
+  const copy=incoming?'来袭方向':(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援小鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
   if(phase6DirectionCopy.textContent!==copy)phase6DirectionCopy.textContent=copy;
   phase6Directions.classList.toggle('is-route',!incoming);
-  phase6Directions.classList.toggle('is-dropped',!!dropped);
+  phase6Directions.classList.toggle('is-dropped',!!dropped||!incoming&&!!rescue);
   const bearing=incoming?phase6.direction:Math.atan2(route.y-player.y,route.x-player.x);
   const step=Math.PI/16;
   const dir=Math.round(bearing/step)*step+'rad';
@@ -124,12 +132,13 @@ function phase6FinalEscortHint(){
 
 // Only foxes assigned to an egg ambush use these roles. The world, chick
 // following, capture escape, decoys and the regular director remain independent.
-function phase6RouteLegend(){
+function phase6RouteLegend(rescue){
   if(!player || phase5.dropped)return '① 近径 · ② 林隙 · ③ 险滩';
   if(phase5.carried){
     if(elapsed<phase6.tacticUntil)return phase6.tacticMessage;
     return phase5.carried.hint||'背蛋回鸡棚';
   }
+  if(rescue)return '追上叼鸡狐 · 重击或打倒';
   const nearby=phase5.eggs.find(e=>Math.hypot(player.x-e.x,player.y-e.y)<285);
   if(nearby)return (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+nearby.hint;
   const caption=typeof phase7RouteCaption==='function'&&phase7RouteCaption();

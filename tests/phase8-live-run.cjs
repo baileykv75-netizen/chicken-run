@@ -1,4 +1,6 @@
-// Slow end-to-end keyboard QA on the standalone build. Observes the simulation
+// Slow end-to-end keyboard or CDP touch QA on the standalone build.
+// TOUCH_MODE=1 enables touch; optional CPU_RATE=4 throttles Chromium.
+// Observes the simulation
 // to steer real input. It never writes player data or the clock, grants XP/gold,
 // adjusts foes, or advances the loop itself. Run manually with a few minutes free.
 'use strict';
@@ -10,28 +12,48 @@ const source=pathToFileURL(resolve(process.argv[2]||'index.html')).href;
 const seed=process.env.SEED||'FARM-MEADOW';
 const weapon=process.env.WEAPON||'spear';
 const target=Number(process.env.TRIPS||9);
+const touch=process.env.TOUCH_MODE==='1',rate=Number(process.env.CPU_RATE||1);
 const kit={hammer:'armor',sword:'rotary',spear:'frost'}[weapon];
 const wait=n=>new Promise(r=>setTimeout(r,n));
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  try{
-  const page=await browser.newPage({viewport:{width:1000,height:710},offline:true});
+  const page=await browser.newPage(touch?
+    {viewport:{width:390,height:844},offline:true,deviceScaleFactor:3,isMobile:true,hasTouch:true}:
+    {viewport:{width:1000,height:710},offline:true});
+  const cdp=touch||rate>1?await page.context().newCDPSession(page):null;
+  if(rate>1)await cdp.send('Emulation.setCPUThrottlingRate',{rate});
+  const press=locator=>touch?locator.tap():locator.click();
   const faults=[],network=[];
   page.on('pageerror',e=>faults.push(e.message));
   page.on('request',r=>{if(r.url().startsWith('http'))network.push(r.url());});
   await page.goto(source);
   await page.locator('#phase6Seed').fill(seed);
-  await page.locator('[data-weapon="'+weapon+'"]').click();
-  await page.locator('#startButton').click();
+  await press(page.locator('[data-weapon="'+weapon+'"]'));
+  await press(page.locator('#startButton'));
   const action=a=>page.locator('[data-action="'+a+'"]:enabled').first();
-  const click=async a=>{const b=action(a);if(await b.count()){await b.click();return true;}return false;};
+  const click=async a=>{const b=action(a);if(await b.count()){await press(b);return true;}return false;};
   const shop=page.locator('#phase5ShopButton');
-  await shop.click();
+  await press(shop);
   assert(await click('starter:'+kit));
   assert(await click('deploy:0'));
   assert(await click('close'));
   const held=new Set();
+  const vectors={a:[-1,0],d:[1,0],w:[0,-1],s:[0,1]};
+  let finger=false,direction='';
+  const contact=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',
+    {type,touchPoints:type==='touchEnd'?[]:[{x,y,id:101}]});
   async function keys(desired=[]){
+   if(touch){
+    const next=desired.join('');
+    if(next===direction)return;
+    direction=next;
+    if(!desired.length){if(finger){await contact('touchEnd');finger=false;}return;}
+    if(!finger){await contact('touchStart',180,680);finger=true;}
+    const [x,y]=desired.map(k=>vectors[k]).reduce(([a,b],[c,d])=>[a+c,b+d],[0,0]);
+    await contact('touchMove',180+x*56,680+y*56);
+    return;
+   }
    for(const key of [...held])if(!desired.includes(key)){await page.keyboard.up(key);held.delete(key);}
    for(const key of desired)if(!held.has(key)){await page.keyboard.down(key);held.add(key);}
   }
@@ -74,20 +96,25 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     const choices=await cards.evaluateAll(e=>e.map(x=>x.getAttribute('data-upgrade')));
     const priority=[...(summary.hp<55?['health']:[]),'brucie','knife-shield','spear-sun','sword-ring','hammer-sky','damage','armor','rate'];
     const i=priority.map(v=>choices.indexOf(v)).find(i=>i>=0);
-    await cards.nth(i??0).click();
+    await press(cards.nth(i??0));
     continue;
    }
    if(summary.state!=='playing')throw Error('Unexpected transient screen '+summary.state);
    if(summary.n===1&&!pauseDone){
-    pauseDone=true;await keys();await page.keyboard.press('Escape');await wait(160);
+    pauseDone=true;await keys();
+    await (touch?press(page.locator('#pauseButton')):page.keyboard.press('Escape'));
+    await wait(160);
     assert.equal(await page.evaluate(()=>state),'paused');
-    await page.keyboard.press('Escape');continue;
+    await (touch?press(page.locator('#resumeButton')):page.keyboard.press('Escape'));
+    continue;
    }
    if(summary.needRation&&summary.near){
-    rested=summary.n;await keys();await shop.click();await click('ration');await click('close');continue;
+    rested=summary.n;await keys();await press(shop);await click('ration');await click('close');continue;
    }
    if(summary.route&&summary.n!==announced){
-    announced=summary.n;await page.keyboard.press({short:'1',cover:'2',risk:'3'}[summary.route]); 
+    announced=summary.n;
+    if(touch){await keys();await press(page.locator('[data-route="'+summary.route+'"]:visible').first());}
+    else await page.keyboard.press({short:'1',cover:'2',risk:'3'}[summary.route]);
    }
    const v=summary.v||{x:0,y:0};
    const want=[...(v.x<-.33?['a']:v.x>.33?['d']:[]),...(v.y<-.33?['w']:v.y>.33?['s']:[])];
@@ -96,13 +123,13 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
   }
   await keys();
   if(summary.state==='playing'&&summary.n>=target&&summary.near&&summary.canRecall){
-   await shop.click();const b=page.locator('[data-action^="recall:"]:enabled').first();
-   if(await b.count()){await b.click();recalled=true;}
+   await press(shop);const b=page.locator('[data-action^="recall:"]:enabled').first();
+   if(await b.count()){await press(b);recalled=true;}
    await click('close');
    await wait(250);
   }
   const endState=await page.evaluate(()=>({state,safe:phase5SafeCount(),hp:Math.round(player.health)}));
-  console.log('Live result',JSON.stringify({seed,weapon,summary,recalled,endState}));
+  console.log('Live result',JSON.stringify({seed,weapon,touch,rate,summary,recalled,endState}));
   assert(summary.n>=target||endState.safe>=10,'did not complete expected trips');
   assert.deepEqual(faults,[]);
   assert.deepEqual(network,[]);

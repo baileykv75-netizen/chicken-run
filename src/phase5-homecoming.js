@@ -1,6 +1,7 @@
 // Phase 5A/B: a single objective, player-carried eggs, safe coop and map.
 // Builds on the existing combat/director, without changing weapon growth.
 const PHASE5_GOAL = 10;
+const PHASE8_DROP_PATTERNS=new Set(['重撞','冲锋','扑击']);
 const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, eggDrops:0, revives:0, rescued:0, lost:0, gearLost:0, ralliedPacks:0, brokenPacks:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
 let phase5RunStats=phase5FreshStats();
 let phase5DebriefEntry=null;
@@ -29,6 +30,7 @@ function phase5Debrief(won){
     hit==='重撞'?'最后一击是重撞：别贴着蛮力狐，看到赭色扇面就从侧边绕开。':
     phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':
     phase5RunStats.eggDrops?'下局先绕开重击，再拾回蛋。重拾不会引来第二轮。':
+    hit==='近身'&&safe>=3?'最后一击是近身：先退到开阔地，再穿过狐狸拦截线。':
     '下一趟可先走近径，留补给应对后半程。';
   return [stage,route,recovery,gear,tactic,hint].filter(Boolean).join('\n');
 }
@@ -405,12 +407,15 @@ updateDirector = function updatePhase5Director(dt) {
 };
 const phase5UpdateBase = update;
 update = function updatePhase5(dt) {
-  const oldHp=player?.health;
+  const oldHp=player?.health,priorImpact=phase5RunStats.lastImpact;
   phase5UpdateBase(dt);
   if(oldHp>player?.health)phase5RunStats.heaviestHit=Math.max(phase5RunStats.heaviestHit,oldHp-player.health);
   if (state!=='playing') return;
-  if (phase5.carried && phase5.deliveries>=2 && oldHp-player.health>=16 && !phase5NearCoop()
-        && elapsed>=phase6.dropReady) {
+  // A damaging strike with a readable heavy tell can dislodge the egg;
+  // late-game ordinary contact still hurts, but doesn't create a pickup loop.
+  const impact=phase5RunStats.lastImpact;
+  if (phase5.carried && phase5.deliveries>=2 && impact!==priorImpact&&PHASE8_DROP_PATTERNS.has(impact?.pattern)&&
+        oldHp-player.health>=16&&!phase5NearCoop()&&elapsed>=phase6.dropReady) {
     phase5.dropped={...phase5.carried,x:player.x,y:player.y};
     phase5.carried=null;phase5RunStats.eggDrops++;
     phase6.dropReady=elapsed+6;

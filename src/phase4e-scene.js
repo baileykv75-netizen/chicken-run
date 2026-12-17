@@ -295,3 +295,25 @@ updateHud = function updateStage4eHud() {
   document.documentElement.style.setProperty('--danger-pressure', String(clamp((danger - 1) / 10, 0, 1)));
   if (ui.waveNotice) ui.waveNotice.dataset.danger = String(danger);
 };
+// Prime only the bounded sprite cache while the start screen is idle. Loading
+// or starting immediately still uses the normal lazy path; no timer competes
+// with live input, and no part of the world or its RNG is touched here.
+if (typeof window.requestIdleCallback === 'function') {
+  const queue = [
+    stage4d2Sprites.guardian, stage4d2Sprites.chick, stage4eSceneImages.coop,
+    stage4d2Sprites.sword, stage4d2Sprites.spear, stage4d2Sprites.hammer,
+    stage4eSceneImages.bush, stage4eSceneImages.hay, stage4eSceneImages.pond,
+    stage4eSceneImages.fence, stage4d2Sprites.egg,
+  ];
+  const warmRanchArt = deadline => {
+    if (state !== 'menu' || document.hidden || !queue.length) return;
+    if (deadline.timeRemaining() >= 7) {
+      const image = queue.shift();
+      if (image.complete && image.naturalWidth) stage4d2Raster(image);
+    }
+    if (queue.length) window.requestIdleCallback(warmRanchArt);
+  };
+  window.addEventListener('load', () => {
+    if (state === 'menu' && !document.hidden) window.requestIdleCallback(warmRanchArt);
+  }, {once:true});
+}
