@@ -12,9 +12,11 @@ const phase6Progress=()=>Math.min(8,Math.max(phase5.deliveries,phase5SafeCount()
 function phase6SeedText(value) {
   return String(value||'').trim().toUpperCase().replace(/[^\w-]/g,'').slice(0,24);
 }
-function phase6ReadRecords() {
+const PHASE6_LEGACY_RECORDS='chicken-run-v11-records';
+const PHASE6_STYLE_RECORDS='chicken-run-style-records-v1';
+function phase6ReadRecords(storage=PHASE6_LEGACY_RECORDS) {
   try {
-    const data=JSON.parse(localStorage.getItem('chicken-run-v11-records')||'{}');
+    const data=JSON.parse(localStorage.getItem(storage)||'{}');
     return data&&typeof data==='object'&&!Array.isArray(data)?data:{};
   } catch (_) { return {}; }
 }
@@ -35,19 +37,35 @@ function phase6Reset(){
   phase6.tacticMessage='';
   world.width=4200;world.height=3300;
 }
-function phase6RecordVictory(){
-  const key=(phase6.challenge?phase6.seed:'normal')+':'+phase6.weapon;
-  const r=phase6ReadRecords();
-  const seconds=Math.max(1,Math.round(elapsed));
-  const previous=r[key];
-  const isRecord=!Number.isFinite(previous)||seconds<previous;
-  if(isRecord){
-    delete r[key];
-    r[key]=seconds;
-    try{localStorage.setItem('chicken-run-v11-records',JSON.stringify(Object.fromEntries(Object.entries(r).slice(-64))));}catch(_){}
+function phase6SaveBest(storage,key,seconds){
+  const records=phase6ReadRecords(storage);
+  const previous=records[key],known=Number.isFinite(previous)&&previous>0;
+  if(known&&seconds>=previous)return {saved:true,improved:false,best:previous};
+  delete records[key];
+  records[key]=seconds;
+  try{
+    const limit=storage===PHASE6_STYLE_RECORDS?72:64;
+    localStorage.setItem(storage,JSON.stringify(Object.fromEntries(Object.entries(records).slice(-limit))));
+    return {saved:true,improved:true,best:seconds};
+  }catch(_){
+    return {saved:false,improved:false,best:seconds};
   }
+}
+function phase6RecordVictory(){
+  const seconds=Math.max(1,Math.round(elapsed));
+  // Keep the original ordinary/challenge fastest records. This second view
+  // compares the same map, starting weapon and committed build, even if
+  // the first attempt was entered through a random map.
+  const legacyKey=(phase6.challenge?phase6.seed:'normal')+':'+phase6.weapon;
+  phase6SaveBest(PHASE6_LEGACY_RECORDS,legacyKey,seconds);
+  const style=player.gunMode?'gun':player.phase10ColdPledge?'cold':'base';
+  const styleLabel={gun:'转枪',cold:'冷兵器专精',base:'未选分支'}[style];
+  const key=phase6.seed+':'+phase6.weapon+':'+style;
+  const same=phase6SaveBest(PHASE6_STYLE_RECORDS,key,seconds);
+  const score=same.saved?(same.improved?'同地图新纪录':'同地图最佳 '+formatEndlessTime(same.best)):
+    '本局纪录未保存';
   updateBestText();
-  ui.resultBest.textContent='用时 '+formatEndlessTime(seconds)+' · '+(isRecord?'个人新纪录':'当前最佳 '+formatEndlessTime(previous))+' · 种子 '+phase6.seed;
+  ui.resultBest.textContent=styleLabel+' · 用时 '+formatEndlessTime(seconds)+' · '+score+' · 种子 '+phase6.seed;
   document.querySelector('#phase6Replay').classList.remove('hidden');
 }
 const phase6StartButton=document.querySelector('#startButton');
