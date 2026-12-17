@@ -276,14 +276,20 @@ drawWorld=function drawRouteAmbush(){
   for(const fox of foxes){
     if(fox.dead||fox.carrying)continue;
     const shove=fox.phase8BruteTell;
-    if(shove&&phase4jVisible(fox,PHASE8_BRUTE.reach)){
+    const profile=shove?.profile||PHASE8_BRUTE;
+    if(shove&&phase4jVisible(fox,profile.reach)){
       const a=Math.atan2(shove.dy,shove.dx);
-      const started=Math.max(0,1-shove.left/PHASE8_BRUTE.warning);
+      const started=Math.max(0,1-shove.left/profile.warning);
       context.beginPath();context.moveTo(fox.x,fox.y);
-      context.arc(fox.x,fox.y,PHASE8_BRUTE.reach,a-PHASE8_BRUTE.arc,a+PHASE8_BRUTE.arc);
+      context.arc(fox.x,fox.y,profile.reach,a-profile.arc,a+profile.arc);
       context.closePath();
       context.fillStyle='rgba(155,71,37,'+(.11+started*.18)+')';context.fill();
       context.strokeStyle='#90472e';context.lineWidth=3;context.stroke();
+      if(profile===PHASE12_BRUTE_HEAD){
+        context.beginPath();
+        context.arc(fox.x,fox.y,profile.reach*.68,a-profile.arc,a+profile.arc);
+        context.strokeStyle='#b36d42';context.lineWidth=2;context.stroke();
+      }
     }
     if(!fox.phase6Order)continue;
     const post=fox.phase6Post;

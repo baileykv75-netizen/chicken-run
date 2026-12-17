@@ -70,6 +70,7 @@ updateChicks = function updateFollowerOnlyChicks(deltaTime) {
 };
 
 const PHASE8_BRUTE = Object.freeze({reach:79, arc:.83, warning:.42, recovery:1.12});
+const PHASE12_BRUTE_HEAD = Object.freeze({reach:112, arc:.74, warning:.56, recovery:1.12});
 function phase8ApplyContact(fox,heavy){
   const baseDamage=heavy?18:12;
   const reduction=player.damageReductionFor>0?.4:1;
@@ -88,24 +89,30 @@ function phase8BruteThreat(fox,dt){
   if(fox.phase4gKind||fox.carrying||fox.type!=='brute')return false;
   if(fox.phase8BruteTell){
     const attack=fox.phase8BruteTell;
+    const profile=attack.profile||PHASE8_BRUTE;
     attack.left-=dt;
     if(attack.left>0)return true;
     fox.phase8BruteTell=null;
-    fox.phase8BruteReady=elapsed+PHASE8_BRUTE.recovery;
+    fox.phase8BruteReady=elapsed+profile.recovery;
     const dx=player.x-fox.x,dy=player.y-fox.y;
     const d=Math.hypot(dx,dy);
-    const toward=d<1||dx*attack.dx+dy*attack.dy>=d*Math.cos(PHASE8_BRUTE.arc);
-    const swept=d<=PHASE8_BRUTE.reach&&toward&&phase4jLineClear(fox.x,fox.y,player.x,player.y,3);
+    const toward=d<1||dx*attack.dx+dy*attack.dy>=d*Math.cos(profile.arc);
+    const swept=d<=profile.reach&&toward&&phase4jLineClear(fox.x,fox.y,player.x,player.y,3);
     if(swept&&player.invulnerableFor<=0)phase8ApplyContact(fox,true);
     else if(!swept&&typeof phase12MissedRush==='function')phase12MissedRush(fox);
     return true;
   }
+  // A marked brute can contest a lane before it bumps the guardian. Its
+  // longer windup and narrower committed arc still leave a clear way around.
+  const head=typeof phase12RiskLeader==='function'&&phase12RiskLeader(fox);
+  const profile=head?PHASE12_BRUTE_HEAD:PHASE8_BRUTE;
   if((fox.phase8BruteReady||0)>elapsed||
-     distanceSquared(fox,player)>(PHASE8_BRUTE.reach-17)**2||
+     distanceSquared(fox,player)>(profile.reach-17)**2||
      !phase4jLineClear(fox.x,fox.y,player.x,player.y,3))return false;
   const d=normalized(player.x-fox.x,player.y-fox.y);
   const dx=d.x||d.y?d.x:1,dy=d.y||0;
-  fox.phase8BruteTell={x:fox.x,y:fox.y,dx,dy,left:PHASE8_BRUTE.warning};
+  fox.phase8BruteTell={x:fox.x,y:fox.y,dx,dy,left:profile.warning,profile};
+  if(head)phase6Tactic('头狐蓄力 · 横移躲开扇面',profile.warning+.1);
   playTone(135,.12,.032,'triangle');
   return true;
 }

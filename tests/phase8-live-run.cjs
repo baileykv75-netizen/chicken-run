@@ -70,11 +70,18 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
   let summary={};
   while(Date.now()<end){
    summary=await page.evaluate(({target,rested,itinerary,payCare,tactical,hunt})=>{
+    const headTrace=window.liveHeadTrace||={seen:new WeakSet(),tells:new WeakSet(),opened:new WeakSet(),heads:0,warned:0,opens:0};
+    for(const f of foxes){
+      if(f.dead||f.type!=='brute'||!phase12RiskLeader(f)||!phase4jVisible(f,0))continue;
+      if(!headTrace.seen.has(f)){headTrace.seen.add(f);headTrace.heads++;}
+      if(f.phase8BruteTell&&!headTrace.tells.has(f)){headTrace.tells.add(f);headTrace.warned++;}
+      if(f.phase12MissUntil>elapsed&&!headTrace.opened.has(f)){headTrace.opened.add(f);headTrace.opens++;}
+    }
     const report={state,elapsed:Math.round(elapsed*100)/100,hp:Math.round(player.health),near:phase5NearCoop(),
       n:phase5.deliveries,safe:phase5SafeCount(),worldline:player.gunMode?'gun':player.phase10ColdPledge?'cold':'uncommitted',technique:player.phase11Technique||'',
       squad:{...phase5RoleStats},escorts:chicks.filter(c=>!c.atCoop&&(c.equipment?.length||c.lost)).map(c=>({id:c.id,hp:Math.ceil(c.health||0),
         range:Math.round(Math.hypot(player.x-c.x,player.y-c.y)),grabbed:!!c.carriedBy,lost:!!c.lost})),saves:phase5RunStats.rescued+phase5RunStats.revives,broken:phase5RunStats.brokenPacks,marks:foxes.filter(f=>f.phase12MissUntil>elapsed).length,hits:{...phase5RunStats.hits},pressure:phase4f.pressure,active:phase5.carried?.route||'',drops:phase5RunStats.eggDrops,
-      routes:{...phase5RunStats.routes},gold:phase5.gold,canRecall:chicks.some(c=>c.equipment?.length&&!c.atCoop&&!c.lost&&!c.carriedBy&&phase5WithinRecallRange(c))};
+      routes:{...phase5RunStats.routes},headTrace:[headTrace.heads,headTrace.warned,headTrace.opens],gold:phase5.gold,canRecall:chicks.some(c=>c.equipment?.length&&!c.atCoop&&!c.lost&&!c.carriedBy&&phase5WithinRecallRange(c))};
     if(state!=='playing'||report.n>=target)return report;
    if(payCare&&report.near&&!phase5.carried&&!phase5.dropped){
     const patient=chicks.find(c=>c.health<c.maxHealth*.64&&phase10FieldCareCost(c)>0&&phase5.gold>=phase10FieldCareCost(c));
@@ -101,7 +108,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     if(tactical){
       for(const f of foxes){
         const wide=f.phase8BruteTell;
-        if(!f.dead&&wide&&phase12RiskLeader(f)&&distanceSquared(f,player)<99**2){
+        if(!f.dead&&wide&&phase12RiskLeader(f)&&distanceSquared(f,player)<(wide.profile?.reach||99)**2){
           const side=(player.x-wide.x)*-wide.dy+(player.y-wide.y)*wide.dx>=0?1:-1;
           for(const sign of [side,-side]){
             const x=-wide.dy*sign,y=wide.dx*sign;
@@ -123,7 +130,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
       }
     }
     let duel=null;
-    if(hunt&&!rescue&&phase5.carried?.route==='risk'&&!phase5.carried.phase10Bounty&&
+    if(hunt&&!rescue&&phase5.carried?.route==='risk'&&
        player.health>player.maxHealth*.56){
       if(mover.huntRun!==phase5.runs){
         const f=foxes.filter(f=>!f.dead&&f.type==='brute'&&phase12RiskLeader(f)&&
