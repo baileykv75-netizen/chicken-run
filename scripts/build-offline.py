@@ -13,7 +13,8 @@ def read(ref):
 
 def embed_asset(match):
     rel = match.group().split("?")[0]
-    path = root / rel
+    # External CSS uses ../assets from styles/; HTML and JS use ./assets.
+    path = root / "assets" / rel.split("/assets/", 1)[1]
     return "data:image/svg+xml;base64," + b64encode(path.read_bytes()).decode("ascii")
 
 def inline_script(match):
@@ -22,7 +23,7 @@ def inline_script(match):
 page = read("index.html")
 page = re.sub(r'<link rel="stylesheet" href="([^"]+)"\s*/>', lambda m: "<style>\n"+read(m[1])+"\n</style>", page)
 page = re.sub(r'<script src="([^"]+)"></script>', inline_script, page)
-page = re.sub(r'\./assets/[\w/.-]+\.svg(?:\?v=[\w.-]+)?', embed_asset, page)
+page = re.sub(r'\.\.?/assets/[\w/.-]+\.svg(?:\?v=[\w.-]+)?', embed_asset, page)
 for forbidden in ('<script src=', 'rel="stylesheet"', './assets/'):
     if forbidden in page:
         raise SystemExit(f"Unpackaged resource: {forbidden}")

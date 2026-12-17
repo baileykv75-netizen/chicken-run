@@ -112,6 +112,56 @@
   #phase6Legend {top:250px}
 }
 
+/* The expedition ends back in the same painted world, not with a generic
+   system emoji. The ten marks complement the written, accessible count. */
+#resultPanel[data-outcome] .result-emoji {
+  position:relative;
+  width:136px;
+  height:76px;
+  margin:0 auto 4px;
+  background:radial-gradient(ellipse at 50% 82%,rgba(140,130,87,.16),transparent 65%);
+}
+#resultPanel[data-outcome] .result-emoji::before,
+#resultPanel[data-outcome] .result-emoji::after {
+  content:"";
+  position:absolute;
+  background:center / contain no-repeat;
+  bottom:0;
+}
+#resultPanel[data-outcome="home"] .result-emoji::before {
+  width:99px;height:76px;left:10px;
+  background-image:url("../assets/scenery/coop.svg");
+}
+#resultPanel[data-outcome="home"] .result-emoji::after {
+  width:35px;height:38px;right:7px;bottom:1px;
+  background-image:url("../assets/sprites/chick.svg");
+}
+#resultPanel[data-outcome="field"] .result-emoji::before {
+  width:88px;height:48px;left:4px;
+  background-image:url("../assets/scenery/bush.svg");
+}
+#resultPanel[data-outcome="field"] .result-emoji::after {
+  width:85px;height:64px;right:7px;
+  background-image:url("../assets/sprites/fox-normal.svg");
+}
+.result-flock {
+  display:flex;justify-content:center;gap:4px;
+  margin:0 0 12px;
+}
+.result-flock:empty { display:none; }
+.result-flock > span {
+  background:#efe3c1;border:1px solid #c6ab84;
+  border-radius:50% 50% 43% 43% / 56% 56% 44% 44%;
+  width:9px;height:12px;
+}
+.result-flock > .is-home {background:#aac27c;border-color:#768953;}
+@media (max-height:550px) {
+  #resultPanel[data-outcome] .result-emoji { height:54px; }
+  #resultPanel[data-outcome] .result-emoji::before,
+  #resultPanel[data-outcome] .result-emoji::after { transform:scale(.77);transform-origin:center bottom; }
+  .result-flock {margin-bottom:7px;}
+}
+
 /* Leave the replay controls within reach on a small portrait screen even
    with a full squad report and a long seed. Scroll remains available. */
 @media (max-width:430px) and (orientation:portrait) {

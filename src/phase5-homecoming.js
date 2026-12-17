@@ -9,8 +9,18 @@ function phase8RecordHit(amount,pattern,fox){
   phase5RunStats.lastImpact={pattern,route:fox.phase6Route||'野地'};
   phase5RunStats.hits[pattern]=(phase5RunStats.hits[pattern]||0)+1;
 }
+function phase13PaintDebrief(won,safe){
+  const meter=document.querySelector('#resultFlock');
+  ui.resultPanel.dataset.outcome=won?'home':'field';
+  ui.resultEmoji.textContent='';
+  if(meter.children.length!==PHASE5_GOAL){
+    meter.replaceChildren(...Array.from({length:PHASE5_GOAL},()=>document.createElement('span')));
+  }
+  for(let i=0;i<PHASE5_GOAL;i++)meter.children[i].classList.toggle('is-home',i<safe);
+}
 function phase5Debrief(won){
   const safe=phase5SafeCount();
+  phase13PaintDebrief(won,safe);
   phase5DebriefEntry={
     won, safe, routes:{...phase5RunStats.routes}, eggDrops:phase5RunStats.eggDrops,
     saves:phase5RunStats.revives+phase5RunStats.rescued,
