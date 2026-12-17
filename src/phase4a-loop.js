@@ -139,6 +139,7 @@ updateFoxes = function updateBalancedFoxes(deltaTime) {
     }
     fox.stunnedFor = Math.max(0, fox.stunnedFor - deltaTime);
     if (fox.stunnedFor > 0) continue;
+    if(Number.isFinite(fox.phase15BraceYaw))phase15TurnBrace(fox,deltaTime);
     if(phase8BruteThreat(fox,deltaTime)){
       if(state==='result')return;
       continue;

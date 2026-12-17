@@ -373,6 +373,34 @@ phase4jSteer=function steerRouteFox(fox,tx,ty){
   }
   return phase6OriginalSteer(fox,tx,ty);
 };
+// One late, high-pressure ford leader can cover its front. Its facing turns
+// slowly, and committing to a shove exposes it. Other leaders stay unchanged.
+const PHASE15_BRACE = Object.freeze({halfArc:.73,turnRate:1.35,damage:.65,minPressure:66});
+function phase15PrepBrace(fox,outing,progress,pressure){
+  if(!outing||outing.route!=='risk'||outing.braceUsed||progress<4||pressure<PHASE15_BRACE.minPressure||
+     fox.type!=='brute'||fox.phase4gKind||!fox.phase6Order?.first||!phase12RiskLeader(fox))return false;
+  outing.braceUsed=true;
+  fox.phase15BraceYaw=Math.atan2(player.y-fox.y,player.x-fox.x);
+  phase6Tactic('头狐护住正面 · 绕侧或等它蓄力',1.55);
+  return true;
+}
+function phase15BraceLive(fox){
+  return Number.isFinite(fox.phase15BraceYaw)&&!fox.dead&&!fox.carrying&&
+    !fox.phase8BruteTell&&!(fox.stunnedFor>0)&&!(fox.phase8BruteReady>elapsed)&&
+    !(fox.phase5OpeningUntil>elapsed)&&phase12RiskLeader(fox);
+}
+function phase15TurnBrace(fox,dt){
+  if(!phase15BraceLive(fox))return;
+  const desired=Math.atan2(player.y-fox.y,player.x-fox.x),delta=desired-fox.phase15BraceYaw;
+  const limit=PHASE15_BRACE.turnRate*dt;
+  fox.phase15BraceYaw+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-limit,limit);
+}
+function phase15BraceAbsorbs(fox,source){
+  if(!source||!phase15BraceLive(fox))return false;
+  const dx=source.x-fox.x,dy=source.y-fox.y,d=Math.hypot(dx,dy),a=fox.phase15BraceYaw;
+  return d>=1&&dx*Math.cos(a)+dy*Math.sin(a)>=d*Math.cos(PHASE15_BRACE.halfArc);
+}
+
 function phase12RiskLeader(fox){
   const egg=phase5.carried||phase5.dropped;
   return egg?.route==='risk'&&fox.phase5Ambush&&fox.phase6Run===phase5.runs&&
@@ -456,6 +484,12 @@ drawWorld=function drawRouteAmbush(){
     }
     const leader=phase12RiskLeader(fox);
     const missed=leader&&fox.phase12MissUntil>elapsed;
+    if(leader&&phase15BraceLive(fox)&&phase4jVisible(fox,20)){
+      const a=fox.phase15BraceYaw,r=(fox.radius||14)+9,arc=PHASE15_BRACE.halfArc;
+      context.beginPath();context.arc(fox.x,fox.y,r,a-arc,a+arc);
+      context.strokeStyle='#f1dbab';context.lineWidth=6;context.stroke();
+      context.strokeStyle=fox.phase15BraceFlash>elapsed?'#c58b4f':'#895e42';context.lineWidth=3;context.stroke();
+    }
     const blind=fox.phase6BlindUntil>elapsed;
     if((leader||blind) && phase4jVisible(fox)){
       const y=fox.y-(fox.radius||14)-21;

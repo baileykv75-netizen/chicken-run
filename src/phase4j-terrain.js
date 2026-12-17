@@ -462,7 +462,9 @@ const phase4jDamageFoxBase=damageFox;
 damageFox=function damagePhase4jFox(fox,damage,direction,knockback,stun=0,source=player) {
   if (source && !phase4jLineClear(source.x,source.y,fox.x,fox.y,5))return;
   const startX=fox.x,startY=fox.y,priorHealth=fox.health;
-  phase4jDamageFoxBase(fox,damage,direction,knockback,stun);
+  const braced=damage>0&&Number.isFinite(fox.phase15BraceYaw)&&phase15BraceAbsorbs(fox,source);
+  phase4jDamageFoxBase(fox,braced?damage*PHASE15_BRACE.damage:damage,direction,knockback,stun);
+  if(braced&&fox.health<priorHealth)fox.phase15BraceFlash=elapsed+.18;
   if(fox.dead)return;
   const nx=fox.x,ny=fox.y;
   fox.x=startX;fox.y=startY;

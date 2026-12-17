@@ -519,6 +519,7 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
       const scripted=phase8PackSpecial(order,progress+(phase4f.pressure>=64?1:0),fox.phase6Route);
       if(scripted&&phase13PackHasEliteRoom(fox,progress))phase4gMakeElite(fox,scripted);
     }
+    if(isAmbush)phase15PrepBrace(fox,phase5.encounter,progress,phase4f.pressure);
   }
   return true;
 }
