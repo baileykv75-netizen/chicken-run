@@ -96,7 +96,7 @@ function stage4cOverlimitDefinitions() {
       {
         id: 'sword-ring', icon: '⭕', rarity: '超限', maxLevel: 1,
         name: '无死角',
-        description: () => '长剑第三击的剑气变为 360° 环斩；左轮额外锁定目标',
+        description: () => {const ring=stage4bRingPreview();return ring.text+'。'+ring.effect;},
         apply: () => stage4cApplyOverlimit('sword-ring'),
       },
       {

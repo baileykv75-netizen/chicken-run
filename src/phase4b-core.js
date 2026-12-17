@@ -333,6 +333,21 @@ function buildUpgradeChoices(excludedIds = new Set()) {
   return chosen;
 }
 
+// One copy source for the draft and codex. The preset worldline has a
+// different sword cadence, and revolver locks never exceed the real cap.
+function stage4bRingPreview(p=player){
+  const beat=p.gunMode||!p.phase10ColdPledge?3:2;
+  if(p.gunMode){
+    const from=p.revolverTargets||3,to=Math.min(7,from+2);
+    const range=Math.round(Math.max(230,p.attackRange*3.2)),next=Math.round(Math.max(230,p.attackRange*3.2*1.12));
+    return {text:to===from?'每 '+beat+' 轮环斩 · 锁定已满':'锁定 '+from+' → '+to+' 只',
+      effect:'每 '+beat+' 轮放出一圈剑气；索敌 '+range+' → '+next+' 步，锁定最多 7 只。'};
+  }
+  const future=p.phase10ColdPledge?'':' 若之后转左轮，最多额外锁定 2 只。';
+  return {text:'每 '+beat+' 击环斩 · 剑长 +12%',
+    effect:'剑气改为 360° 环斩；普通挥剑距离 +12%。'+future};
+}
+
 // Preview the effective, capped change. No clone-and-apply: upgrading may
 // spend a level, mutate live projectiles or unlock a one-way worldline.
 function stage4bCardInfo(card) {
@@ -391,7 +406,7 @@ function stage4bCardInfo(card) {
     case 'shotgun-caliber': return stat('强攻', '伤害 +18% · 击退 +20%', '贴近时爆发更强，击退包围的狐狸。');
     case 'shotgun-spread': return stat('范围', '覆盖半径 +20%', '向更远处延伸扇形火力。');
     case 'shotgun-stun': return stat('控场', delta('眩晕', p.stunDuration * 0.55, (p.stunDuration + 0.32) * 0.55, ' 秒'), '延长近身控制，方便护送小鸡。');
-    case 'sword-ring': return stat('超限 · 群攻', '第三击环斩 · 范围 +12%', '环形剑气。左轮额外锁定 2 只，上限 7 只。');
+    case 'sword-ring': {const ring=stage4bRingPreview(p);return stat('超限 · 群攻',ring.text,ring.effect);}
     case 'sword-chase': return stat('超限 · 连击', '追击伤害 58%', '击败后自动追击附近目标，适合追杀残血狐狸。');
     case 'spear-sun': return p.gunMode
       ? stat('超限 · 穿透', '齐射 +1 · 穿透 +3', '单发伤害提高 12%，并强化侧翼。')
