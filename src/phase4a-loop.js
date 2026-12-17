@@ -54,10 +54,11 @@ updateChicks = function updateFollowerOnlyChicks(deltaTime) {
       velocityY = (velocityY / speed) * maxSpeed;
     }
 
-    // Choose a nearby tangent when the follow direction is blocked.
+    // Check the whole look-ahead segment: its endpoint can already be
+    // past a thin log while the chick is still stuck against the near side.
     const chickStep = Math.hypot(velocityX, velocityY);
     if (playerDistance > followRadius && chickStep > 0.1
-        && !phase4jClear(chick.x + velocityX / chickStep * 55,
+        && !phase4jLineClear(chick.x,chick.y,chick.x + velocityX / chickStep * 55,
           chick.y + velocityY / chickStep * 55, chick.radius || 10)) {
       const route = phase4jSteer(chick, player.x, player.y);
       velocityX = route.x * chickStep;
