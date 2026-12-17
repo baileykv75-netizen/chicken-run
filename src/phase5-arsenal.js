@@ -2,7 +2,8 @@
 const phase5Arsenal={items:[],serial:1,selectedId:null,category:'火力',tab:'equip',detailId:null,shopOpen:false,chest:null,chestSeed:0};
 const phase5ShopButton=document.createElement('button');
 phase5ShopButton.id='phase5ShopButton';phase5ShopButton.type='button';
-phase5ShopButton.textContent='鸡棚 · 出战与装备';
+phase5ShopButton.innerHTML='鸡棚 · 出战与装备<kbd class="p5-coop-key" aria-hidden="true">E</kbd>';
+phase5ShopButton.setAttribute('aria-keyshortcuts','E');
 phase5ShopButton.style.cssText='position:fixed;bottom:40px;left:50%;transform:translateX(-50%);z-index:12;background:#e0bb77;border:2px solid #92724e;color:#352c20;border-radius:12px;padding:10px 15px;font-weight:bold;display:none';
 document.querySelector('#app').append(phase5ShopButton);
 const phase5ShopPanel=document.createElement('div');
@@ -659,7 +660,15 @@ function phase5ShopClose(){
 }
 // Escape closes this modal instead of inadvertently resuming the game behind it.
 window.addEventListener('keydown',ev=>{
-  if(!phase5Arsenal.shopOpen)return;
+  if(!phase5Arsenal.shopOpen){
+    if(ev.key.toLowerCase()!=='e'||ev.repeat||ev.defaultPrevented||ev.isComposing||
+        ev.altKey||ev.ctrlKey||ev.metaKey||ev.target?.closest?.('input,textarea,select,[contenteditable]')||
+        state!=='playing'||!phase5NearCoop())return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    // Use the same open action, distance check, and focus as the touch control.
+    phase5ShopButton.click();
+    return;
+  }
   if(ev.key==='Escape'){
     ev.preventDefault();ev.stopImmediatePropagation();
     if(phase5ShopPanel.querySelector('.p5-detail')){phase5Arsenal.detailId=null;phase5PreviewId=null;phase5ShopRender(true);return;}

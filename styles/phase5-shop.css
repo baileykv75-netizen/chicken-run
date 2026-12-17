@@ -12,6 +12,14 @@
   border-color: #67442d !important;
   box-shadow: 0 3px #865836, inset 0 2px #ffefc0;
 }
+#phase5ShopButton .p5-coop-key { display:none }
+@media (hover:hover) and (pointer:fine) {
+  #phase5ShopButton .p5-coop-key {
+    display:inline-block; margin-left:7px; min-width:1.35em;
+    color:#62432d; background:#fff1bd; border:1px solid #9e724c;
+    border-radius:4px; font:700 .78em/1.25 ui-monospace,monospace;
+  }
+}
 .p5-shade {position:fixed;inset:0;z-index:69;touch-action:none}
 .p5-shop-panel {
   --green:#4d6941;

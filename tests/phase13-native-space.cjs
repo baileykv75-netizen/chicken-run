@@ -19,9 +19,26 @@ const {resolve}=require('node:path');
     await press('[data-weapon="spear"]');
     assert(await page.locator('[data-weapon="spear"]').evaluate(node=>node.classList.contains('selected')),
       'Space should select focused spear on the title menu');
+    await page.locator('#phase6Seed').focus();
+    await page.keyboard.press('e');
+    assert.equal(await page.locator('#phase6Seed').inputValue(),'e');
     await page.locator('#phase6Seed').fill('FARM-MEADOW');
     await press('#startButton');
     assert.equal(await current(),'playing','Space should start from the title menu');
+    await page.keyboard.press('Alt+e');
+    assert.equal(await current(),'playing','do not hijack browser combos');
+    await page.keyboard.press('e');
+    assert.equal(await current(),'paused','E opens the existing coop while in range');
+    assert(await page.locator('#phase5ShopPanel').isVisible());
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),'close');
+    await page.keyboard.press('Escape');
+    assert.equal(await current(),'playing');
+    // Start safely with actual input. A field reader may open the coop only in its interaction radius.
+    await page.keyboard.down('w');
+    await page.waitForFunction(()=>!phase5NearCoop(),null,{timeout:2500});
+    await page.keyboard.up('w');
+    await page.keyboard.press('e');
+    assert.equal(await current(),'playing','E does not open the coop while away');
     await page.evaluate(()=>document.activeElement.blur());
     await page.keyboard.down('Space');
     assert.equal(await current(),'paused','Space on the field still pauses');
