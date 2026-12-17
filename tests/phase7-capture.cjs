@@ -59,8 +59,10 @@ const url = process.env.GAME_URL || pathToFileURL(resolve(__dirname, '../index.h
       target.atCoop=true;
       Object.assign(charger,{x:700,y:500,speed:140,phase4gKind:'charger',phase4gMode:'pursue',
         phase4gClock:0,phase4gCooldown:0,phase4gFacing:{x:1,y:0}});
-      player.x=920;player.y=500;
+      player.x=795;player.y=500;
       // Sight clears the rock edge, but the fox's wider body cannot.
+      // The guardian is within reach of the clipped lane at commitment.
+      // The reach-specific fixture separately checks too-distant rejection.
       phase4j.solids=[{kind:'rock',x:790,y:539,r:35}];
       phase4gUpdateElite(charger,.016);
       const corridor=charger.phase4gTelegraph;

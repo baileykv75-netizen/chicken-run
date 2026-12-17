@@ -173,12 +173,31 @@ function phase4gLockCharge(fox,target,speed,duration) {
   fox.phase8ContactedPlayer=false;
   fox.phase4gTelegraph={dir:{...dir},length,speed,duration};
 }
+// Warn when the locked body path can reach the guardian or an approaching
+// target. Otherwise keep pursuing rather than spending a windup on empty land.
+function phase15ChargeCanThreaten(fox,target,lock){
+  const from=fox.phase4gChargeStart,dir=lock.dir;
+  const reach=(fox.radius||15)+(target.radius||10)+7;
+  const close=(x,y)=>{
+    const dx=x-from.x,dy=y-from.y;
+    const along=clamp(dx*dir.x+dy*dir.y,0,lock.length);
+    return (dx-dir.x*along)**2+(dy-dir.y*along)**2<=reach**2;
+  };
+  if(close(target.x,target.y))return true;
+  const vx=target.phase8Vx||0,vy=target.phase8Vy||0;
+  const factor=Math.min(.45,92/(Math.hypot(vx,vy)||1));
+  return close(target.x+vx*factor,target.y+vy*factor);
+}
 function phase8StartCommittedTell(fox, target, lead, speed, duration, mode) {
   phase4gLockCharge(fox,phase8ThreatAim(fox,target,lead),speed,duration);
   // A thin sightline can clear a tree trunk while the fox's full hitbox
   // wouldn't fit. Don't raise a tiny, harmless attack tell at that edge.
   if(fox.phase4gTelegraph.length<Math.max(32,fox.radius*1.6)){
     fox.phase4gTelegraph=null;fox.phase4gChargeStart=null;fox.phase4gCooldown=.28;
+    return false;
+  }
+  if(mode==='windup'&&fox.phase4gKind==='charger'&&!phase15ChargeCanThreaten(fox,target,fox.phase4gTelegraph)){
+    fox.phase4gTelegraph=null;fox.phase4gChargeStart=null;fox.phase4gCooldown=.14;
     return false;
   }
   fox.phase4gMode=mode;fox.phase4gClock=0;phase8Tell(fox);

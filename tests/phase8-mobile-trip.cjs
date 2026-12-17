@@ -63,21 +63,39 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   assert.ok(summary.tick>8);assert.ok(summary.health>0);
   // Combat/arrival XP can open a draft after the escort crosses the gate.
   // Dismiss it with an actual tap, then verify the same physical recall rule.
-  const escortReady=()=>page.evaluate(()=>({state,eligible:!chicks[0].lost&&!chicks[0].carriedBy&&
-    (typeof phase13CoopCanGather==='function'?phase13CoopCanGather(chicks[0]):phase5WithinRecallRange(chicks[0])),
-    hp:chicks[0].health,gap:Math.round(Math.hypot(chicks[0].x-player.x,chicks[0].y-player.y))}));
-  let status,ready=false;
-  for(let i=0;i<60;i++){
+  const escortReady=()=>page.evaluate(()=>{
+    const home=phase5Coop(),distance=Math.hypot(player.x-home.x,player.y-home.y);
+    const traveler=window.mobileTrip;Object.assign(traveler,{x:player.x,y:player.y});
+    return {state,opened:phase5Arsenal.shopOpen,distance,vector:phase4jSteer(traveler,home.x,home.y),
+      eligible:!chicks[0].lost&&!chicks[0].carriedBy&&phase13CoopCanGather(chicks[0]),
+      hp:chicks[0].health,gap:Math.round(Math.hypot(chicks[0].x-player.x,chicks[0].y-player.y))};
+  });
+  let status,opened=false;
+  for(let i=0;i<100;i++){
     status=await escortReady();
+    if(status.opened){opened=true;break;}
     if(status.state==='upgrading'){
+      await release();
       await page.locator('#upgradeChoices button').first().tap({timeout:2500});
-    }else if(status.state==='playing'&&status.eligible){
-      ready=true;break;
-    }else if(status.state!=='playing')break;
-    await new Promise(r=>setTimeout(r,100));
+    }else if(status.state==='playing'){
+      // The run does not end at the visible bank ring. Old pursuing foxes
+      // can knock the guardian back out; walk farther in before trying to tap.
+      if(status.distance>66){
+        if(!started){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[mid]});started=true;}
+        const v=status.vector;
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,x:mid.x+v.x*52,y:mid.y+v.y*52}]});
+      }else{
+        await release();
+        if(status.eligible){
+          try{await page.locator('#phase5ShopButton').tap({timeout:850});}
+          catch(e){if(e.name!=='TimeoutError')throw e;}
+        }
+      }
+    }else break;
+    await new Promise(r=>setTimeout(r,85));
   }
-  assert.ok(ready,'Returning escort state '+JSON.stringify(status));
-  await page.locator('#phase5ShopButton').tap();
+  await release();
+  assert.ok(opened,'Returning escort state '+JSON.stringify(status));
   await page.locator('[data-action^="recall:"]:enabled').first().tap();
   await page.locator('[data-action="close"]').tap();
   const got=await page.evaluate(()=>({safe:phase5SafeCount(),touch:joystick.active,x:joystick.x,y:joystick.y,
