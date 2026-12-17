@@ -25,7 +25,9 @@
   background:radial-gradient(ellipse at 15% 30%,#fff8df,#f6e8bf 87%);
   box-shadow:0 0 0 100vmax #30271797,0 7px 0 #734e32,0 14px 24px #30271755,inset 0 0 0 4px #d1a15e;
 
-  grid-template-rows:auto auto minmax(0,1fr);
+}
+.p5-pages {
+  height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr);
 }
 .p5-shop-panel button {font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .p5-shop-panel button:focus-visible {outline:3px solid #165e87;outline-offset:2px}
@@ -142,7 +144,7 @@
 .p5-placeholder {font-size:12px;color:#836538}
 .p5-slot-buttons {gap:6px}
 .p5-slot-buttons .p5-action {flex:1;padding:4px 3px;font-size:12px;min-height:31px}
-.p5-inventory {max-height:clamp(148px,27vh,230px);padding-right:3px}
+.p5-inventory {max-height:clamp(148px,34vh,291px);padding-right:3px}
 .p5-gear-preview {border:none;padding:0;background:none;text-align:left;flex:1}
 .p5-gear-image {
   position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;
@@ -294,5 +296,19 @@
 }
 @media(prefers-reduced-motion:no-preference) {
   .p5-detail {animation:p5-unfold .14s ease-out}
-  @keyframes p5-unfold {from{opacity:.4;transform:translateY(6px)}}
+  @keyframes p5-unfold {from{transform:translateY(6px)}}
+}
+
+/* Hit circles share the canvas's content box. Outside the three seals the
+   overlay does not eat joystick events, and it disappears with the HUD. */
+#phase7MapChoices {position:fixed;z-index:9;pointer-events:none;border:2px solid transparent}
+#phase6Legend[hidden]~#phase7MapChoices {display:none}
+#phase7MapChoices button {
+  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;
+  cursor:pointer;background:transparent;border:none;border-radius:50%;
+  width:21px;height:23px;padding:0;touch-action:manipulation;
+}
+#phase7MapChoices button:focus-visible {outline:2px solid #254f72;outline-offset:1px}
+@media(hover:hover) {
+  #phase7MapChoices button:hover {box-shadow:0 0 0 2px #fff1a8}
 }

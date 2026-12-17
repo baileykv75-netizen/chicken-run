@@ -299,6 +299,11 @@ function buildUpgradeChoices(excludedIds = new Set()) {
       take(card);
     }
   }
+  // Surface immediate ways out first, but retain a predictable hand order
+  // otherwise. Never move the two mutually exclusive overlimit routes.
+  const urgent = context.hurt ? 'health' : context.rescue ? 'brucie' : context.returnTrip ? 'armor' : null;
+  const index = chosen.findIndex(card => card.id === urgent);
+  if (index > 0) chosen.unshift(chosen.splice(index, 1)[0]);
   return chosen;
 }
 
@@ -391,7 +396,7 @@ function renderUpgradeChoices(choices) {
   title.textContent = overlimit ? '鼎火已满' : '选择本次强化';
   const heading = ui.upgradePanel.querySelector('.upgrade-star');
   heading.textContent = '守卫者 · 等级 ' + player.level + (stage4e2PendingUpgrades ? '　余 ' + (stage4e2PendingUpgrades + 1) + ' 次' : '');
-  const line = context.rescue ? '有小鸡被叼走' : context.hurt ? '守卫者负伤' : context.returnTrip ? '护蛋归巢' : context.escort ? '小队出征' : '外出寻蛋';
+  const line = context.rescue ? '有小鸡被叼走' : context.hurt ? '守卫者负伤' : phase5.dropped ? '拾回落蛋' : context.returnTrip ? '护蛋归巢' : context.escort ? '小队出征' : '外出寻蛋';
   caption.textContent = overlimit ? '两条超限路线只能选一条。选第三项可留到下次升级。'
     : line + ' · 生命 ' + Math.ceil(player.health) + '/' + player.maxHealth + ' · 选一项，本局生效';
   ui.rerollButton.replaceChildren(overlimit ? '只换第三项　' : '换一批　', ui.rerollCount);
@@ -437,7 +442,10 @@ showUpgradeChoices = function showStage4bUpgradeChoices() {
   ui.rerollButton.disabled = false;
   ui.rerollCount.textContent = '1/1';
   renderUpgradeChoices(buildUpgradeChoices());
+  keys.clear();
   ui.upgradePanel.classList.remove('hidden');
+  ui.upgradePanel.scrollTop = 0;
+  ui.upgradePanel.focus({preventScroll:true});
   playTone(940, 0.12, 0.045);
 };
 
@@ -447,6 +455,7 @@ function rerollUpgradeChoices() {
   ui.rerollButton.disabled = true;
   ui.rerollCount.textContent = '0/1';
   renderUpgradeChoices(buildUpgradeChoices(new Set(stage4bLastChoices)));
+  ui.upgradePanel.focus({preventScroll:true});
   playTone(610, 0.08, 0.035, 'triangle');
 }
 

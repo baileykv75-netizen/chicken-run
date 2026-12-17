@@ -24,7 +24,8 @@ function phase4gMakeElite(fox, kind) {
   fox.phase4gKind = kind;
   fox.phase4gMode = 'pursue';
   fox.phase4gClock = 0;
-  fox.phase4gCooldown = kind === 'stalker' ? 3.4 : kind === 'charger' ? 3 : 5;
+  fox.phase4gCooldown = fox.phase5Ambush?(kind==='caller'?1.45:.9):
+    kind==='stalker'?3.4:kind==='charger'?3:5;
   fox.phase4gTelegraph = null;
   fox.phase4gFacing = { x: 1, y: 0 };
   fox.speed *= data.speed;
@@ -57,23 +58,31 @@ spawnFox = function spawnPhase4gFox(forcedType = null) {
 };
 
 function phase4gSpawnMinions(count, center) {
-  if (!phase4g) return;
+  if (!phase4g) return 0;
+  const suppress=phase4g.suppressElite;
   phase4g.suppressElite = true;
+  let spawned=0;
   try {
     for (let i = 0; i < count && foxes.length < currentFoxLimit(); i++) {
       if (!spawnFox(i % 3 === 0 ? 'swift' : 'normal')) break;
       const fox = foxes[foxes.length - 1];
-      const angle = (i / Math.max(1, count)) * Math.PI * 2;
+      const back = center.phase4gKind==='caller'?Math.atan2(center.y-player.y,center.x-player.x):0;
+      const angle = back+(i / Math.max(1, count)) * Math.PI * 2;
       const clear = phase4jFindObjective(center.x + Math.cos(angle) * 105,
         center.y + Math.sin(angle) * 105, fox.radius || 20);
+      if(center.phase4gKind==='caller'&&(clear.x-player.x)**2+(clear.y-player.y)**2<155**2){
+        foxes.pop();continue;
+      }
       fox.x = clear.x; fox.y = clear.y;
+      spawned++;
       if(center.phase5Ambush){
         fox.phase5Ambush=true;
         fox.phase6Route=center.phase6Route;
         fox.phase6Run=center.phase6Run;
       }
     }
-  } finally { phase4g.suppressElite = false; }
+  } finally { phase4g.suppressElite = suppress; }
+  return spawned;
 }
 function phase4gSpawnBoss() {
   if (phase4gAlive(phase4g.boss)) return;
@@ -117,7 +126,13 @@ function phase4gDamagePlayer(amount, fox) {
   // A solid obstacle also blocks close-range boss and elite hits.
   if (!phase4jLineClear(fox.x, fox.y, player.x, player.y, 3)) return;
   const reduction = player.damageReductionFor > 0 ? 0.4 : 1;
-  const damage = Math.max(2, amount * (1 - player.armor) * reduction);
+  const roles={charger:['dash','冲锋'],stalker:['pounce','扑击'],caller:['callTell','号令']};
+  const pattern=roles[fox.phase4gKind];
+  const signature=pattern&&fox.phase4gMode===pattern[0];
+  const pursuit=fox.phase6Route==='short'?.84:fox.phase6Route==='cover'?.95:1;
+  const pressure=fox.phase5DamageScale?Math.min(signature?1.55:1.30,fox.phase5DamageScale):1;
+  const damage = Math.max(2, amount * (1 - player.armor) * reduction*pressure*pursuit);
+  if(typeof phase8RecordHit==='function')phase8RecordHit(damage,signature?pattern[1]:'近身',fox);
   player.health -= damage;
   player.invulnerableFor = 0.72;
   cameraShake = Math.max(cameraShake, 6);
@@ -130,7 +145,7 @@ function phase4gGrabChick(fox) {
   if (fox.carrying || fox.phase4gKind === 'boss') return;
   const chick = phase4gChickTarget(fox);
   if (chick === player || chick.protectedFor > 0 || chick.carriedBy || chick.lost) return;
-  if (!circlesOverlap(fox, chick, 3)) return;
+  if (!circlesOverlap(fox, chick, 3)||!phase4jLineClear(fox.x,fox.y,chick.x,chick.y,3)) return;
   phase5TryAttackChick(fox, chick);
 }
 function phase4gMove(fox, x, y, seconds, speedScale = 1) {
@@ -225,6 +240,18 @@ function phase4gKnockChicks(fox){
       chick.protectedFor = 0.45;
     }
 }
+function phase8ThreatAim(fox,target,lead){
+  const dx=(target.phase8Vx||0)*lead,dy=(target.phase8Vy||0)*lead;
+  const far=Math.hypot(dx,dy),factor=far>48?48/far:1;
+  const point={x:target.x+dx*factor,y:target.y+dy*factor};
+  return phase4jLineClear(fox.x,fox.y,point.x,point.y,5)?point:target;
+}
+function phase8Tell(fox){
+  if(typeof phase5RunStats!=='undefined'){
+    const key=fox.phase4gKind;
+    phase5RunStats.foxTells[key]=(phase5RunStats.foxTells[key]||0)+1;
+  }
+}
 function phase4gUpdateElite(fox, dt) {
   fox.hitFlash = Math.max(0, fox.hitFlash - dt);
   const oldStun = fox.stunnedFor || 0;
@@ -236,7 +263,10 @@ function phase4gUpdateElite(fox, dt) {
   }
   fox.phase4gCooldown -= dt;
   fox.phase4gClock += dt;
-  const target = phase4gChickTarget(fox);
+  // Charges cut off the guardian carrying an egg. Pounces threaten a
+  // follower, while the caller's success depends on having a pack nearby.
+  const target = fox.phase4gKind==='charger'&&fox.phase5Ambush&&phase5.carried
+    ? player : phase4gChickTarget(fox);
   if (fox.phase4gKind === 'stalker') {
     const dist=Math.hypot(target.x-fox.x,target.y-fox.y);
     if(fox.phase4gMode==='recover'){
@@ -254,9 +284,9 @@ function phase4gUpdateElite(fox, dt) {
     const pounceSpeed=fox.speed*2.85;
     if(fox.phase4gCooldown<=0&&dist<=pounceSpeed*.36+(target.radius||10)+fox.radius&&dist>=70&&
        phase4jLineClear(fox.x,fox.y,target.x,target.y,fox.radius||17)){
-      fox.phase4gMode='stalkTell';fox.phase4gClock=0;
+      fox.phase4gMode='stalkTell';fox.phase4gClock=0;phase8Tell(fox);
       fox.phase8PounceTarget=target===player?null:target;fox.phase8PounceLanded=false;
-      phase4gLockCharge(fox,target,pounceSpeed,.36);
+      phase4gLockCharge(fox,phase8ThreatAim(fox,target,.22),pounceSpeed,.36);
       addParticles(fox.x,fox.y,'◇',2);
       playTone(267,.10,.025,'triangle');
       return;
@@ -264,9 +294,12 @@ function phase4gUpdateElite(fox, dt) {
     fox.phase4gMode=(dist>145&&fox.phase4gCooldown<=.4)?'sneak':'pursue';
     phase4gMove(fox,target.x,target.y,dt,fox.phase4gMode==='sneak'?1.08:1);
   } else if (fox.phase4gKind === 'charger') {
-    if (fox.phase4gMode === 'pursue' && fox.phase4gCooldown <= 0) {
-      fox.phase4gMode = 'windup'; fox.phase4gClock = 0;
-      phase4gLockCharge(fox,target,fox.speed*3.1,.44);
+    const range=distanceSquared(fox,target);
+    if(fox.phase4gMode==='pursue'&&fox.phase4gCooldown<=0&&
+       range<=315**2&&range>=55**2&&phase4jLineClear(fox.x,fox.y,target.x,target.y,3)) {
+      fox.phase4gMode = 'windup'; fox.phase4gClock = 0;phase8Tell(fox);
+      phase4gLockCharge(fox,phase8ThreatAim(fox,target,.27),fox.speed*3.1,.44);
+      if(range<260**2)playTone(196,.12,.025,'triangle');
     }
     if (fox.phase4gMode === 'windup' && fox.phase4gClock >= 0.9) {
       fox.phase4gMode = 'dash'; fox.phase4gClock = 0;
@@ -294,7 +327,7 @@ function phase4gUpdateElite(fox, dt) {
           }
         }
         if(!fox.phase8Called&&Math.hypot(player.x-fox.x,player.y-fox.y)>115){
-          phase4gSpawnMinions(1,fox);fox.phase8Called=true;
+          fox.phase8Called=phase4gSpawnMinions(1,fox)>0;
         }
         addParticles(fox.x,fox.y,'♪',4);
         playTone(520,.11,.035,'triangle');
@@ -302,8 +335,9 @@ function phase4gUpdateElite(fox, dt) {
       }
       return;
     }
-    if(fox.phase4gCooldown<=0&&Math.hypot(player.x-fox.x,player.y-fox.y)<=350){
-      fox.phase4gMode='callTell';fox.phase4gClock=0;
+    if(fox.phase4gCooldown<=0&&distanceSquared(player,fox)<=520**2&&
+       foxes.some(f=>f!==fox&&!f.phase4gKind&&!f.carrying&&phase4gAlive(f)&&distanceSquared(f,fox)<205**2)){
+      fox.phase4gMode='callTell';fox.phase4gClock=0;phase8Tell(fox);
       playTone(341,.17,.03,'triangle');
       return;
     }

@@ -1,0 +1,69 @@
+// One full offline real-time trip on emulated touch. No state/clock overrides.
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const {resolve}=require('node:path');
+const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
+ (process.env.GAME_URL||'http://127.0.0.1:8765');
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+ try{
+  const page=await b.newPage({viewport:{width:390,height:844},
+    deviceScaleFactor:3,hasTouch:true,isMobile:true,offline:source.startsWith('file:')});
+  const cdp=await page.context().newCDPSession(page);
+  if(process.env.CPU_RATE)await cdp.send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.CPU_RATE)});
+  const errors=[],net=[];page.on('pageerror',e=>errors.push(String(e)));
+  page.on('request',r=>{if(source.startsWith('file:')&&/^https?:/.test(r.url()))net.push(r.url())});
+  await page.goto(source);
+  await page.locator('#phase6Seed').fill(process.env.SEED||'FARM-PR-02');
+  await page.locator('[data-weapon="spear"]').tap();
+  await page.locator('#startButton').tap();
+  await page.locator('#phase5ShopButton').tap();
+  const starter=page.locator('[data-action="starter:frost"]');
+  if(await starter.count()){
+   await starter.tap();
+   await page.locator('[data-action^="deploy:"]').first().tap();
+  }
+  await page.locator('[data-action="close"]').tap();
+  const mid={x:190,y:438,id:1};
+  let started=false;
+  async function release(){
+   if(started){await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});started=false;}
+  }
+  let summary={};
+  for(let i=0;i<500;i++){
+   summary=await page.evaluate(()=>{
+    const report={tick:Math.round(elapsed*10)/10,state,health:Math.round(player.health),
+      safe:phase5SafeCount(),deliveries:phase5.deliveries,runs:phase5.runs};
+    if(state!=='playing'||phase5.deliveries>0)return report;
+    const egg=phase5.eggs.find(e=>e.route==='short');
+    const goal=phase5.dropped||(phase5.carried?phase5Coop():egg);
+    const traveler=window.mobileTrip ||= {radius:player.radius};
+    Object.assign(traveler,{x:player.x,y:player.y});
+    return {...report, vector:phase4jSteer(traveler,goal.x,goal.y)};
+   });
+   if(summary.deliveries>0||summary.state==='result')break;
+   if(summary.state==='upgrading'){
+    await release();
+    await page.locator('#upgradeChoices button').first().tap();
+    continue;
+   }
+   if(!started){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[mid]});started=true;}
+   const v=summary.vector||{x:0,y:0};
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,x:mid.x+v.x*52,y:mid.y+v.y*52}]});
+   await new Promise(r=>setTimeout(r,66));
+  }
+  await release();
+  console.log('Real mobile touch:',summary);
+  assert.equal(summary.state,'playing');assert.equal(summary.deliveries,1);assert.equal(summary.runs,1);
+  assert.ok(summary.tick>8);assert.ok(summary.health>0);
+  await page.locator('#phase5ShopButton').tap();
+  await page.locator('[data-action^="recall:"]:enabled').first().tap();
+  await page.locator('[data-action="close"]').tap();
+  const got=await page.evaluate(()=>({safe:phase5SafeCount(),touch:joystick.active,x:joystick.x,y:joystick.y,
+    gear:phase5ChickItems(chicks[0])[0]?.id}));
+  assert.deepEqual(got,{safe:2,touch:false,x:0,y:0,gear:'frost'});
+  assert.deepEqual(errors,[]);assert.deepEqual(net,[]);
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

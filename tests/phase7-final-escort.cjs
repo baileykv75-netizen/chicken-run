@@ -26,6 +26,7 @@ const {resolve}=require('node:path');
       const label=()=>{phase6UIFrame();return phase6Legend.textContent};
       escort.x=player.x+310;escort.y=player.y;
       const labels=[label()], choices=[];
+      escort.health=0;const downHint=label();escort.health=100;
       const recall=()=>document.querySelector('[data-action="recall:'+escort.id+'"]');
       take('#phase5ShopButton');choices.push(recall()?.disabled);take('[data-action="close"]');
       const prev=phase5.carried;phase5.carried={route:'short',hint:'先避开正面的狐狸'};
@@ -34,7 +35,7 @@ const {resolve}=require('node:path');
       escort.x=player.x+255;labels.push(label());
       take('#phase5ShopButton');choices.push(recall()?.disabled);recall()?.click();take('[data-action="close"]');
       phase5Deliver();
-      return {labels,choices,safe:phase5SafeCount(),state,equipped:phase5ChickItems(escort)[0]?.id};
+      return {labels,choices,downHint,safe:phase5SafeCount(),state,equipped:phase5ChickItems(escort)[0]?.id};
     });
     assert.deepEqual(got.labels,[
       '还差一只：出战小鸡还没到棚，先让它跟上。',
@@ -43,6 +44,7 @@ const {resolve}=require('node:path');
       '还差一只：打开鸡棚，在出战栏选「留守」。',
     ]);
     assert.deepEqual(got.choices,[true,false]);
+    assert.match(got.downHint,/倒在→ 310 步；扶起它/);
     assert.deepEqual([got.safe,got.state,got.equipped],[10,'result','rotary']);
     assert.deepEqual(errors,[]);
     console.log('Final escort: out-of-range, route priority, captured, enabled recall, equipped victory passed.');

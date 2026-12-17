@@ -469,7 +469,7 @@ function phase5ShopRender(){
   const scrolls=[...phase5ShopPanel.querySelectorAll('.p5-body,.p5-chicks,.p5-inventory,.p5-detail')].map(el=>el.scrollTop);
   const sameTab=phase5ShopPanel.querySelector('.p5-body')?.dataset.page===tab;
   const focus=document.activeElement?.dataset.action;
-  phase5ShopPanel.innerHTML=html;
+  phase5ShopPanel.innerHTML='<div class="p5-pages">'+html+'</div>';
   if(sameTab)phase5ShopPanel.querySelectorAll('.p5-body,.p5-chicks,.p5-inventory,.p5-detail').forEach((el,i)=>{el.scrollTop=scrolls[i]||0;});
   if(detail){
     phase5ShopPanel.querySelector('.p5-body').inert=true;
@@ -499,7 +499,7 @@ window.addEventListener('keydown',ev=>{
 phase5ShopButton.addEventListener('click',()=>{
   if(state!=='playing'||!phase5NearCoop())return;
   phase5Arsenal.shopOpen=true;state='paused';
-  phase5ShopPanel.style.display='grid';resetJoystick();keys.clear();phase5ShopRender();
+  phase5ShopPanel.style.display='block';resetJoystick();keys.clear();phase5ShopRender();
   phase5ShopPanel.querySelector('.p5-close')?.focus();
 });
 // Mouse drag on desktop; click buttons remain the fallback on touch screens.

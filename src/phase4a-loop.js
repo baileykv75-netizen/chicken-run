@@ -55,7 +55,9 @@ updateChicks = function updateFollowerOnlyChicks(deltaTime) {
       velocityX = route.x * chickStep;
       velocityY = route.y * chickStep;
     }
+    const beforeX=chick.x,beforeY=chick.y;
     phase4jMoveEntity(chick, chick.x + velocityX * deltaTime, chick.y + velocityY * deltaTime, chick.radius || 10);
+    if(deltaTime>0){chick.phase8Vx=(chick.x-beforeX)/deltaTime;chick.phase8Vy=(chick.y-beforeY)/deltaTime;}
   }
 };
 
@@ -103,17 +105,20 @@ updateFoxes = function updateBalancedFoxes(deltaTime) {
       fox.target &&
       !fox.target.phase5Dummy &&
       (fox.target.protectedFor || 0) <= 0 &&
-      circlesOverlap(fox, fox.target, 2)
+      circlesOverlap(fox, fox.target, 2) &&
+      phase4jLineClear(fox.x,fox.y,fox.target.x,fox.target.y,3)
     ) {
       phase5TryAttackChick(fox, fox.target);
     }
 
-    if (circlesOverlap(fox, player) && player.invulnerableFor <= 0) {
+    if (circlesOverlap(fox, player) && player.invulnerableFor <= 0 &&
+        phase4jLineClear(fox.x,fox.y,player.x,player.y,3)) {
       const baseDamage = fox.type === 'brute' ? 18 : 12;
       const dashReduction = player.damageReductionFor > 0 ? 0.4 : 1;
       const routeFactor=fox.phase6Route==='short'?.78:fox.phase6Route==='cover'?.90:1;
       const threatDamage=baseDamage*(fox.phase5DamageScale||1)*routeFactor;
       const damage = Math.max(2, threatDamage * (1 - player.armor) * dashReduction);
+      if(typeof phase8RecordHit==='function')phase8RecordHit(damage,fox.type==='brute'?'重撞':'近身',fox);
       player.health -= damage;
       player.invulnerableFor = 0.72;
       cameraShake = fox.type === 'brute' ? 10 : 7;
@@ -140,10 +145,12 @@ update = function updateEndlessGame(deltaTime) {
 
   const movement = getMovementInput();
   const hammerMoveMultiplier = player.hammerWindup > 0 ? 0.55 : 1;
+  const beforeX=player.x,beforeY=player.y;
   phase4jMoveEntity(player,
     player.x + movement.x * player.speed * hammerMoveMultiplier * deltaTime,
     player.y + movement.y * player.speed * hammerMoveMultiplier * deltaTime,
     player.radius || 18);
+  if(deltaTime>0){player.phase8Vx=(player.x-beforeX)/deltaTime;player.phase8Vy=(player.y-beforeY)/deltaTime;}
 
   if (player.hammerWindup > 0) {
     player.hammerWindup -= deltaTime;

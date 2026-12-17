@@ -1,22 +1,29 @@
 // Phase 5A/B: a single objective, player-carried eggs, safe coop and map.
 // Builds on the existing combat/director, without changing weapon growth.
 const PHASE5_GOAL = 10;
-const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, eggDrops:0, revives:0, rescued:0, lost:0, heaviestHit:0 });
+const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, eggDrops:0, revives:0, rescued:0, lost:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
 let phase5RunStats=phase5FreshStats();
 let phase5DebriefEntry=null;
+function phase8RecordHit(amount,pattern,fox){
+  phase5RunStats.lastImpact={pattern,route:fox.phase6Route||'野地'};
+  phase5RunStats.hits[pattern]=(phase5RunStats.hits[pattern]||0)+1;
+}
 function phase5Debrief(won){
   const safe=phase5SafeCount();
   phase5DebriefEntry={
     won, safe, routes:{...phase5RunStats.routes}, eggDrops:phase5RunStats.eggDrops,
     saves:phase5RunStats.revives+phase5RunStats.rescued,
-    lost:chicks.filter(c=>c.lost).length,
+    lost:chicks.filter(c=>c.lost).length, lastImpact:phase5RunStats.lastImpact,
   };
   const stage='归巢 '+safe+'/10 · 狐狸击退 '+foxesDefeated+' 只';
   const route='路线完成：近径 '+phase5RunStats.routes.short+' · 林隙 '+phase5RunStats.routes.cover+' · 险滩 '+phase5RunStats.routes.risk;
   const gear=typeof phase5RoleStats!=='undefined'&&Object.values(phase5RoleStats).some(n=>n>0)
     ? '小队贡献：打断 '+phase5RoleStats.interrupts+' · 掩护 '+phase5RoleStats.guards+' · 追击 '+phase5RoleStats.punishes : '';
-  const recovery='救回 '+phase5DebriefEntry.saves+' 只 · 落蛋 '+phase5RunStats.eggDrops+' 次';
-  const hint=won?'':phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':
+  const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次';
+  const hit=phase5DebriefEntry.lastImpact?.pattern;
+  const hint=won?'':hit==='冲锋'?'最后一击是冲锋：看到地上的长线时横向撤开，别沿线往后跑。':
+    hit==='扑击'?'最后一击是扑击：狐狸伏低后只扑向原位置，换侧即可躲开。':
+    phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':
     phase5RunStats.eggDrops?'下局先绕开重击，再拾回蛋。重拾不会引来第二轮。':
     '下一趟可先走近径，留补给应对后半程。';
   return [stage,route,recovery,gear,hint].filter(Boolean).join('\n');
@@ -78,6 +85,7 @@ function phase5TryAttackChick(fox, chick) {
     const baseDamage=fox.type==='brute'?34:fox.phase4gKind?30:22;
     const armor=typeof phase5GearDamageReduction==='function'?phase5GearDamageReduction(chick):0;
     const threatScale=fox.phase5DamageScale||1;
+    phase5RunStats.chickStrikes[fox.phase4gMode==='pounce'?'pounce':'contact']++;
     chick.health=Math.max(0,chick.health-Math.max(2,Math.round(baseDamage*threatScale*(1-armor))));
     chick.invulnerableFor=.8;
     addParticles(chick.x,chick.y,'!',2);
@@ -251,14 +259,15 @@ updateChicks = function updatePhase5Chicks(dt) {
     c.downedFor=Math.max(0,(c.downedFor||0)-dt);
     if (c.health<=0 && !c.carriedBy) {
       // Hold position near a downed chick without an adjacent fox to revive it.
-      const nearPlayer=Math.hypot(player.x-c.x,player.y-c.y)<57;
-      const threatened=foxes.some(f=>!f.dead&&f.health>0&&Math.hypot(f.x-c.x,f.y-c.y)<68);
+      const nearPlayer=distanceSquared(player,c)<57**2&&phase4jLineClear(player.x,player.y,c.x,c.y,3);
+      const threatened=nearPlayer&&foxes.some(f=>!f.dead&&f.health>0&&distanceSquared(f,c)<68**2&&
+        phase4jLineClear(f.x,f.y,c.x,c.y,3));
       c.reviveProgress=nearPlayer&&!threatened
         ? (c.reviveProgress||0)+dt : 0;
       if(c.reviveProgress>=1.5){
         c.health=15;c.reviveProgress=0;c.downedFor=0;c.invulnerableFor=1.5;phase5RunStats.revives++;
         addParticles(c.x,c.y,'+',5);
-        phase4iMessage('小鸡已被扶起，仅恢复15点生命');
+        phase4iMessage('小鸡已被扶起，仅恢复 15 点生命；借掩护撤回鸡棚');
       }
     }
   }

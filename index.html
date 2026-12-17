@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="./styles/phase4g.css" />
   <link rel="stylesheet" href="./styles/phase4h.css" />
   <link rel="stylesheet" href="./styles/phase5-shop.css?v=112" />
-  <link rel="stylesheet" href="./styles/phase6-release.css?v=110p1" />
+  <link rel="stylesheet" href="./styles/phase6-release.css?v=112" />
 </head>
 <body>
   <main id="app">
@@ -44,16 +44,16 @@
     </section>
 
     <div id="phase6Legend" hidden></div>
-    <div id="phase6Direction" aria-hidden="true" hidden><span>➜</span> 来袭方向</div>
+    <div id="phase6Direction" aria-hidden="true" hidden><span>➜</span><b>来袭方向</b></div>
     <div id="waveNotice" class="wave-notice hidden" aria-live="assertive">⚠ 狐狸潮来袭</div>
 
     <section id="startPanel" class="panel start-panel">
       <div class="hero-chick" aria-hidden="true">
         <img class="hero-chick-image" src="./assets/sprites/chick.svg?v=100" alt="" />
       </div>
-      <div class="phase6-kicker">牧场护送生存 · 打磨试玩</div>
+      <div class="phase6-kicker">牧场护送生存</div>
       <h1>小鸡快跑<span>归巢之战</span></h1>
-      <p class="subtitle">选路线、取蛋、带小队突围。把十只小鸡送回家。</p>
+      <p class="subtitle">背蛋回棚就能孵化。十只小鸡平安归巢，才算赢。</p>
 
       <div class="weapon-select" id="weaponSelect" aria-label="选择初始武器">
         <button class="weapon-card selected" data-weapon="sword" type="button">
@@ -74,12 +74,10 @@
       </div>
 
       <div class="instructions">
-        <span>电脑：WASD / 方向键移动</span>
-        <span>手机：按住画面任意位置生成摇杆</span>
-        <span>① 近径绕截击　② 林隙借地形甩敌　③ 险滩优先处理头狐</span>
-        <span>带蛋回鸡棚孵化；出战小鸡能用装备护送你</span>
-        <span>没有通关时限；十只安全归巢即可获胜</span>
-        <span>攻击自动进行。小鸡被叼走时追击携带者，别让它出界。</span>
+        <span>走位即可自动攻击。电脑用 WASD / 方向键；手机按住牧场拖动。</span>
+        <span>第一趟可走 ① 近径；② 林隙借地形脱身，③ 险滩更危险、回报更高。</span>
+        <span>出发前可在鸡棚派装备鸡。被叼走就追击携带者，别让它出界。</span>
+        <span>没有倒计时，受伤先撤回鸡棚补给。</span>
       </div>
       <div class="phase6-seed"><label for="phase6Seed">挑战种子</label><input id="phase6Seed" maxlength="24" placeholder="留空随机" autocomplete="off" /><button id="phase6Daily" type="button">今日地图</button></div>
       <button id="startButton" class="primary-button" type="button">开始归巢之旅</button>
@@ -153,7 +151,7 @@
   <script src="./src/game.js?v=112"></script>
   <script src="./src/phase4a-core.js?v=112"></script>
   <script src="./src/phase4a-combat.js?v=112"></script>
-  <script src="./src/phase4a-loop.js?v=110p1"></script>
+  <script src="./src/phase4a-loop.js?v=112"></script>
   <script src="./src/phase4b-core.js?v=112"></script>
   <script src="./src/phase4b-systems.js"></script>
   <script src="./src/phase4b-guns.js"></script>
@@ -170,7 +168,7 @@
   <script src="./src/phase4e2-progression.js?v=112"></script>
   <script src="./src/phase4e3-cauldron-feedback.js?v=112"></script>
   <script src="./src/phase4f-director.js"></script>
-  <script src="./src/phase4g-enemies-boss.js?v=110p1"></script>
+  <script src="./src/phase4g-enemies-boss.js?v=112"></script>
   <script src="./src/phase4h-events.js"></script>
   <script src="./src/phase4i-growth.js?v=112"></script>
   <script src="./src/phase4j-terrain.js?v=112"></script>

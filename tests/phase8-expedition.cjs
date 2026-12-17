@@ -89,7 +89,22 @@ const assert=require('node:assert/strict');
    const remoteStayed=!chick.atCoop;
    chick.x=player.x+40;phase5Deliver();
    const physicalDelivery=remoteStayed&&chick.atCoop;
-   return {counts,networks,anchored,tell,dodged,singleHit,blocked,callWarn,canceled,rally,cap,routes,followup,rapid,recharge,physicalDelivery};
+   // Friendly gear uses its owner's line of sight, not the guardian's.
+   player.x=1010;player.y=1000;player.health=100;player.invulnerableFor=0;player.armor=0;
+   Object.assign(chick,{x:1170,y:1000,atCoop:false});
+   const target=elite('charger',1220,1000);foxes=[target];
+   phase4j.solids=[{kind:'rock',x:1090,y:1000,r:34}];
+   const beforeGear=target.health;
+   phase5GearActive(chick,rotary);
+   const sourceLos=target.health<beforeGear;
+   // The same solid prevents even a point-blank attack on the guardian.
+   target.phase6Route='risk';target.phase5DamageScale=1.6;target.phase4gMode='dash';
+   phase4gDamagePlayer(13,target);
+   const behindRock=player.health===100;
+   phase4j.solids=[];
+   phase4gDamagePlayer(13,target);
+   const impact=behindRock&&player.health<81&&phase5RunStats.lastImpact?.pattern==='冲锋';
+   return {impact,sourceLos,counts,networks,anchored,tell,dodged,singleHit,blocked,callWarn,canceled,rally,cap,routes,followup,rapid,recharge,physicalDelivery};
   });
   console.log('Expedition:',result);
   const {counts,networks,routes,anchored,...checks}=result;

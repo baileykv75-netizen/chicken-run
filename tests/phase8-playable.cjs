@@ -34,7 +34,7 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   let summary={};
   for(let attempt=0;attempt<350;attempt++){
    summary=await page.evaluate(()=>{
-    const base={status:state,safe:phase5SafeCount(),time:elapsed,hp:player.health,runs:phase5.runs,warn:!!phase5.encounter?.warning};
+    const base={status:state,safe:phase5SafeCount(),deliveries:phase5.deliveries,time:elapsed,hp:player.health,runs:phase5.runs,warn:!!phase5.encounter?.warning};
     if(state!=='playing'||phase5.deliveries>=1)return base;
     const goal=phase5.dropped||(phase5.carried?phase5Coop():phase5.eggs.find(e=>e.route==='short'));
     const travel=window.realTimeRoute ||= {radius:player.radius};
@@ -42,7 +42,7 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
     const v=phase4jSteer(travel,goal.x,goal.y);
     return {...base,x:v.x,y:v.y};
    });
-   if(summary.safe>=2||summary.status==='result')break;
+   if(summary.deliveries>=1||summary.status==='result')break;
    const wanted=new Set(direction(summary.x,summary.y));
    for(const old of down)if(!wanted.has(old)){await page.keyboard.up(old);down.delete(old);}
    if(summary.status==='upgrading'){
@@ -54,7 +54,11 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   }
   for(const key of down)await page.keyboard.up(key);
   console.log('Real controls:',summary);
-  assert.equal(summary.status,'playing');assert.equal(summary.safe,2);assert.equal(summary.runs,1);
+  assert.equal(summary.status,'playing');assert.equal(summary.deliveries,1);assert.equal(summary.runs,1);
+  await page.click('#phase5ShopButton');
+  await page.locator('[data-action^="recall:"]:enabled').first().click();
+  await page.click('[data-action="close"]');
+  assert.equal(await page.evaluate(()=>phase5SafeCount()),2);
   assert.ok(summary.time>8);assert.ok(summary.hp>0);
   assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
  }finally{await browser.close();}

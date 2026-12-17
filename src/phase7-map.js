@@ -1,3 +1,76 @@
+// A route pin is only a navigation preference. It never changes the encounter,
+// the egg positions, the player's movement or the route picked up on contact.
+const phase7RouteChoice=(()=>{
+  const routes=['short','cover','risk'], numbers=['①','②','③'];
+  const layer=document.createElement('div');
+  layer.id='phase7MapChoices';
+  layer.setAttribute('role','group');
+  layer.setAttribute('aria-label','点击鸡蛋或按 1、2、3 标记路线，再选一次取消');
+  document.querySelector('#app').append(layer);
+  let selectedId=null, field=null;
+  const buttons=routes.map((key,index)=>{
+    const button=document.createElement('button');
+    button.type='button';button.dataset.route=key;button.hidden=true;
+    button.setAttribute('aria-keyshortcuts',String(index+1));
+    button.addEventListener('click',e=>{toggle(key);if(e.detail>0)button.blur();});
+    layer.append(button);
+    return button;
+  });
+  function ready(){
+    return state==='playing'&&player&&!phase5.carried&&!phase5.dropped;
+  }
+  function selected(){
+    if(!selectedId||field!==phase4j||!ready())return null;
+    for(const egg of phase5.eggs)if(egg.id===selectedId)return egg;
+    return null;
+  }
+  function toggle(route){
+    if(!ready()||field!==phase4j)return;
+    const egg=phase5.eggs.find(e=>e.route===route);
+    if(!egg?.id)return;
+    selectedId=selectedId===egg.id?null:egg.id;
+    phase7DrawMap();
+  }
+  window.addEventListener('keydown',event=>{
+    if(!ready()||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||
+        event.shiftKey||event.isComposing||event.target?.isContentEditable||
+        event.target?.matches?.('input,textarea,select'))return;
+    if(event.key===' '&&layer.contains(event.target)){
+      // Native button activation rather than a pause behind the button.
+      event.stopImmediatePropagation();return;
+    }
+    if(!['1','2','3'].includes(event.key))return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(!event.repeat)toggle(routes[Number(event.key)-1]);
+  },true);
+  function sync(px,py){
+    if(field!==phase4j||!phase5.eggs.some(e=>e.id===selectedId))selectedId=null;
+    field=phase4j;
+    layer.hidden=!ready();
+    if(layer.hidden)return;
+    // One geometry measurement on objective change or window resize only.
+    const box=phase5Map.getBoundingClientRect();
+    layer.style.cssText='left:'+box.x+'px;top:'+box.y+'px;width:'+box.width+'px;height:'+box.height+'px';
+    routes.forEach((route,index)=>{
+      const button=buttons[index], egg=phase5.eggs.find(e=>e.route===route);
+      button.hidden=!egg;
+      if(!egg)return;
+      button.style.left=px(egg.x)/222*100+'%';
+      button.style.top=py(egg.y)/162*100+'%';
+      button.title=numbers[index]+' '+egg.label+' · 归巢 +'+egg.bonus+' 金'+(egg.landmark?' · '+egg.landmark:'');
+      button.setAttribute('aria-label',button.title);
+      button.setAttribute('aria-pressed',String(egg.id===selectedId));
+    });
+  }
+  function caption(){
+    const egg=selected();
+    return egg?'已选 '+numbers[routes.indexOf(egg.route)]+' '+egg.label+' · +'+egg.bonus+' 金'+(egg.landmark?' · '+egg.landmark:''):'';
+  }
+  return {selected,sync,caption};
+})();
+function phase7SelectedEgg(){return phase7RouteChoice.selected();}
+function phase7RouteCaption(){return phase7RouteChoice.caption();}
+
 // Pocket field sketch. The cached paint layer uses actual terrain only:
 // no loot, chests, enemies, gameplay RNG calls or invented obstacles.
 const phase7DrawMap = (() => {
@@ -9,7 +82,11 @@ const phase7DrawMap = (() => {
   const ink='#554434', paper='#fff0c7';
   const numbers={short:'1',cover:'2',risk:'3'};
   let terrain, mapW, mapH, stamp=-Infinity, egg0, egg1, egg2, lost, carrying;
-  let lastX, lastY, lastHeading;
+  let lastX, lastY, lastHeading, labels, choice=null, resized=false;
+  const washes={
+    stone:['#f8f1cfa8','#96895d8a'], hedge:['#89ac68a8','#598454aa'],
+    mud:['#d7af7c90','#ad774c99'], logs:['#e9c38688','#aa824f99'],
+  };
   function oval(c,x,y,rx,ry,fill,line,weight=.85){
     c.beginPath(); c.ellipse(x,y,rx,ry,0,0,Math.PI*2);
     c.fillStyle=fill; c.fill();
@@ -33,10 +110,23 @@ const phase7DrawMap = (() => {
       stroke(c,x-1,y-1,x,y+.5,'#79935755',.8);
       stroke(c,x+1,y+.5,x+2,y-1.5,'#6e84564d',.8);
     }
+    if(typeof phase8Trails==='function'){
+      for(const trail of phase8Trails()){
+        if(trail.length<2)continue;
+        c.beginPath();c.moveTo(px(trail[0].x),py(trail[0].y));
+        for(let i=1;i<trail.length;i++)c.lineTo(px(trail[i].x),py(trail[i].y));
+        c.lineWidth=3.3;c.strokeStyle='#b3945560';c.stroke();
+        c.lineWidth=2;c.strokeStyle='#fff0c1db';c.stroke();
+      }
+    }
+    labels=[];
     if(typeof phase8Landmarks==='function'){
       for(const point of phase8Landmarks()){
-        const r=point.radius||190;
-        oval(c,px(point.x),py(point.y),scaleX(r),scaleY(r),'#f2d48060','#ac84544d',.85);
+        const r=(point.radius||190)*(point.scale||1);
+        const x=px(point.x),y=py(point.y),rx=scaleX(r),ry=scaleY(r);
+        const palette=washes[point.kind]||washes.logs;
+        oval(c,x,y,rx,ry,palette[0],palette[1],.85);
+        if(point.label)labels.push({x,y:y+ry+5,above:{x,y:y-ry-5},label:point.label});
       }
     }
     for(const o of terrain.mud){
@@ -72,6 +162,26 @@ const phase7DrawMap = (() => {
     stroke(c,0,1,0,5,ink,4);
     c.restore();
   }
+  // The three route seals and the player's bearing take priority over type.
+  function nameNear(name,point){
+    return point&&Math.abs(px(point.x)-name.x)<24&&Math.abs(py(point.y)-name.y)<15;
+  }
+  function blocked(name){
+    return nameNear(name,player)||nameNear(name,lost)||nameNear(name,egg0)||
+      nameNear(name,egg1)||nameNear(name,egg2);
+  }
+  function drawLabels(c){
+    if(!labels.length||window.innerWidth<700||window.innerHeight<=460)return;
+    c.font='bold 9.5px "Microsoft YaHei",sans-serif';
+    c.textBaseline='middle';c.textAlign='center';c.lineJoin='round';
+    c.lineWidth=3.4;c.strokeStyle='#fff6cef0';c.fillStyle='#605238';
+    for(const name of labels){
+      let pos=name;
+      if(blocked(pos))pos=name.above;
+      if(pos.y<9||blocked(pos))continue;
+      c.strokeText(name.label,pos.x,pos.y);c.fillText(name.label,pos.x,pos.y);
+    }
+  }
   function markEgg(c,egg,dropped){
     if(!egg)return;
     const x=px(egg.x),y=py(egg.y);
@@ -88,11 +198,13 @@ const phase7DrawMap = (() => {
     c.fillText(dropped?'!':numbers[egg.route]||'',0,1.5);
     c.restore();
   }
+  window.addEventListener('resize',()=>{resized=true;});
   return function phase7DrawMap(){
     const now=performance.now();
     const dirty=terrain!==phase4j||mapW!==world.width||mapH!==world.height;
     const eggs=phase5.eggs;
-    const changed=dirty||eggs[0]!==egg0||eggs[1]!==egg1||eggs[2]!==egg2||
+    const target=phase7SelectedEgg();
+    const changed=dirty||resized||target!==choice||eggs[0]!==egg0||eggs[1]!==egg1||eggs[2]!==egg2||
       phase5.dropped!==lost||phase5.carried!==carrying;
     if(!changed && now-stamp<50)return;
     stamp=now;
@@ -108,13 +220,23 @@ const phase7DrawMap = (() => {
       const paperCtx=sheet.getContext('2d');
       paperCtx.scale(2,2);drawTerrain(paperCtx,coop);
     }
+    if(changed){
+      choice=target;resized=false;
+      phase7RouteChoice.sync(px,py);
+    }
     const c=phase5Map.getContext('2d');
     c.save();c.setTransform(2,0,0,2,0,0);c.drawImage(sheet,0,0,width,height);
+    drawLabels(c);
     if(carrying){
       c.setLineDash([2.5,3]);c.lineCap='round';
       stroke(c,x,y,px(coop.x),py(coop.y),'#85512d',2.6);
       stroke(c,x,y,px(coop.x),py(coop.y),'#ffdc78',1.25);
       c.setLineDash([]);
+    }
+    if(choice){
+      const u=px(choice.x),v=py(choice.y);
+      oval(c,u,v,11.6,12.6,'#ffcf53','#684521',1.8);
+      oval(c,u,v,10.7,11.7,'#ffc047','#fff5ca',1.25);
     }
     for(const egg of eggs)markEgg(c,egg,false);
     markEgg(c,lost,true);

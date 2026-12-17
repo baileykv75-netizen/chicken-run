@@ -10,6 +10,7 @@ const {chromium} = require('playwright');
     const page = await browser.newPage({viewport:{width:1280,height:800}});
     page.on('pageerror', error => errors.push(String(error)));
     await page.goto(process.env.GAME_URL || 'http://127.0.0.1:8765/');
+    await page.fill('#phase6Seed','SKILL-08');
     await page.click('#startButton');
     const report = await page.evaluate(() => {
       const check = (condition, info) => { if (!condition) throw Error(info); };
@@ -17,6 +18,8 @@ const {chromium} = require('playwright');
         selectedWeapon = weapon;
         resetGame();
         state = 'playing';
+        phase4j.solids = [];
+        phase4j.mud = [];
         foxes = [];
         player.level = 8;
       };
@@ -162,8 +165,51 @@ const {chromium} = require('playwright');
     }
     await page.locator('[data-upgrade="health"]').click();
     assert.deepEqual(await page.evaluate(()=>[state,player.health,player.maxHealth]),['playing',60,125]);
+    // A kill and a heavy hit in the same simulation step: XP cannot suppress
+    // the egg drop or show a health prediction from before the collision.
+    const sameTick = await page.evaluate(() => {
+      selectedWeapon='sword';resetGame();state='playing';phase4j.solids=[];phase4j.mud=[];
+      player.x+=389;player.invulnerableFor=0;attackTimer=0;
+      phase5.deliveries=3;phase5.carried={route:'short'};
+      const fox={x:player.x+15,y:player.y,radius:12,speed:0,health:1,maxHealth:10,stunnedFor:0,
+        hitFlash:0,type:'normal',xp:5,dead:false,carrying:null};
+      foxes=[fox,{...fox,x:player.x-23,type:'brute',health:200,maxHealth:200}];
+      update(.012);
+      return {state,drop:!!phase5.dropped,hit:player.health<100,
+        preview:ui.upgradePanel.querySelector('p').textContent.includes(Math.ceil(player.health)+'/')};
+    });
+    assert.deepEqual(sameTick,{state:'upgrading',drop:true,hit:true,preview:true});
+    const modalState = () => page.evaluate(()=>[
+      state,...['upgradePanel','pausePanel','buildPanel','resultPanel'].filter(id=>!ui[id].classList.contains('hidden'))
+    ]);
+    await page.evaluate(()=>{
+      const stale = {'chick-awaken':{id:'chick-awaken',name:'不可被抓',rarity:'旧版'}, 'chicken-hill':null};
+      localStorage.setItem(STAGE4D_SEEN_KEY,JSON.stringify({...stage4dReadSeen(),...stale}));
+    });
+    await page.click('#buildButton');
+    assert.deepEqual(await modalState(),['upgrading','buildPanel']);
+    assert.ok(!/不可被抓|历练|觉醒/.test(await page.locator('#codexList').innerText()));
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Space');
+    assert.deepEqual(await modalState(),['upgrading','upgradePanel']);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight');
+    assert.ok(await page.evaluate(()=>document.activeElement===ui.upgradeChoices.children[1]));
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await modalState(),['playing']);
+    await page.click('#pauseButton');
+    await page.click('#pauseCodexButton');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await modalState(),['paused','pausePanel']);
+    await page.click('#restartFromPauseButton');
+    assert.deepEqual(await page.evaluate(()=>[
+      stage4e2PendingUpgrades,stage4dCurrentRecords().length,stage4bRerollUsed,player.gunMode,player.overlimitChosen
+    ]),[0,0,false,false,false]);
+    await page.click('#buildButton');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await modalState(),['playing']);
     assert.deepEqual(errors,[]);
-    console.log('skill layouts and health choice passed');
+    console.log('skill layouts, hit/drop timing, codex, focus and restart passed');
   } finally {
     await browser.close();
   }

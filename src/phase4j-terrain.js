@@ -322,9 +322,24 @@ function phase4jDrawTerrain(){
     const c=o.kind==='rock'?o:{x:(o.ax+o.bx)/2,y:(o.ay+o.by)/2};
     if(!phase4jVisible(c,150))continue;
     if(o.kind==='rock'){
-      context.fillStyle='#8f9c92';context.strokeStyle='#657b76';context.lineWidth=3;
-      context.beginPath();context.ellipse(o.x,o.y,o.r,o.r*.77,-.18,0,Math.PI*2);context.fill();context.stroke();
-      context.fillStyle='#bdc9b7';context.beginPath();context.ellipse(o.x-o.r*.22,o.y-o.r*.24,o.r*.45,o.r*.25,-.3,0,Math.PI*2);context.fill();
+      const r=o.r;
+      context.fillStyle='rgba(72,77,55,.19)';
+      context.beginPath();context.ellipse(o.x+3,o.y+r*.54,r*1.01,r*.34,0,0,Math.PI*2);context.fill();
+      context.fillStyle='#919e91';context.strokeStyle='#627469';context.lineWidth=3;
+      context.beginPath();context.moveTo(o.x-r*.97,o.y+r*.15);
+      context.quadraticCurveTo(o.x-r*.73,o.y-r*.71,o.x-r*.20,o.y-r*.80);
+      context.quadraticCurveTo(o.x+r*.61,o.y-r*.91,o.x+r*.88,o.y-r*.25);
+      context.quadraticCurveTo(o.x+r*1.03,o.y+r*.53,o.x+r*.39,o.y+r*.66);
+      context.quadraticCurveTo(o.x-r*.56,o.y+r*.73,o.x-r*.97,o.y+r*.15);
+      context.fill();context.stroke();
+      context.fillStyle='#b7c3b1';
+      context.beginPath();context.moveTo(o.x-r*.69,o.y-r*.06);
+      context.quadraticCurveTo(o.x-r*.20,o.y-r*.79,o.x+r*.27,o.y-r*.57);
+      context.quadraticCurveTo(o.x+r*.08,o.y-r*.25,o.x-r*.19,o.y-r*.15);
+      context.closePath();context.fill();
+      context.strokeStyle='rgba(77,107,88,.46)';context.lineWidth=1.4;
+      context.beginPath();context.moveTo(o.x+r*.45,o.y-r*.48);
+      context.lineTo(o.x+r*.29,o.y+r*.03);context.lineTo(o.x+r*.50,o.y+r*.33);context.stroke();
     }else{
       context.lineCap='round';context.lineWidth=o.r*2+5;context.strokeStyle='#745f4d';
       context.beginPath();context.moveTo(o.ax,o.ay);context.lineTo(o.bx,o.by);context.stroke();

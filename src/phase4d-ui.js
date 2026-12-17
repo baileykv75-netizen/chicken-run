@@ -17,10 +17,6 @@ let stage4dPanelReturnState = 'menu';
 let stage4dToastTimer = 0;
 
 const STAGE4D_COMBOS = {
-  'chicken-prodigy': {
-    icon: '🐥✨', name: '鸡中龙凤',
-    description: '觉醒与邪修合流：重点培养的小鸡同时获得觉醒保护与额外战斗力。',
-  },
   'watch-partners': {
     icon: '🐕🛡️', name: '守望相助',
     description: '布鲁斯负责控场，刀盾负责兜底；召唤更勤快，并立即补充一次盾反。',
@@ -29,15 +25,17 @@ const STAGE4D_COMBOS = {
     icon: '🔫🏺', name: '技术跃迁',
     description: '枪械世界线接入鼎火体系：立即获得鼎火，并缩短枪械攻击间隔。',
   },
-  'return-trained': {
-    icon: '⛰️🥋', name: '学成归来',
-    description: '历练归来的小鸡直接觉醒，真正把见过的世面带回鸡群。',
-  },
 };
 
+const stage4dRetired = new Set(['chick-awaken','rogue-cultivation','chicken-hill','rally','chicken-prodigy','return-trained']);
 function stage4dReadSeen() {
   try {
-    return JSON.parse(window.localStorage.getItem(STAGE4D_SEEN_KEY) || '{}');
+    const seen = JSON.parse(window.localStorage.getItem(STAGE4D_SEEN_KEY) || '{}');
+    // Older saves can contain permanent protection, scouting and other cards
+    // no longer offered in the homecoming game. Leave valid discoveries intact.
+    return Object.fromEntries(Object.entries(seen).filter(([id, card]) =>
+      !stage4dRetired.has(id) && card?.id === id &&
+      typeof card.name === 'string' && typeof card.rarity === 'string'));
   } catch {
     return {};
   }
@@ -115,16 +113,6 @@ function stage4dUnlockCombo(comboId, applyEffect) {
 
 function stage4dDetectCombos() {
   if (!player?.skillLevels) return;
-  if (skillLevel('chick-awaken') > 0 && skillLevel('rogue-cultivation') > 0) {
-    stage4dUnlockCombo('chicken-prodigy', () => {
-      const target = chicks.find((chick) => !chick.lost && chick.cultivated) || ensureCultivatedChick();
-      if (target) {
-        target.awakened = true;
-        target.protectedFor = Math.max(target.protectedFor || 0, 2.5);
-        target.cultivationPower = Math.max(1.35, (target.cultivationPower || 1) * 1.2);
-      }
-    });
-  }
   if (skillLevel('brucie') > 0 && skillLevel('knife-shield') > 0) {
     stage4dUnlockCombo('watch-partners', () => {
       player.stage4dWatchPartners = true;
@@ -139,17 +127,13 @@ function stage4dDetectCombos() {
       stage4cChargeCauldron(5);
     });
   }
-  if (skillLevel('chicken-hill') > 0 && skillLevel('chick-awaken') > 0) {
-    stage4dUnlockCombo('return-trained', () => {
-      player.stage4dReturnTrained = true;
-      player.scoutCooldown = Math.min(player.scoutCooldown, 6);
-    });
-  }
 }
 
 function stage4dSkillCard(record, count = 1) {
+  // Codex text may come from an older local save, not just live definitions.
+  const plain = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const level = count > 1 ? `<b>×${count}</b>` : '';
-  return `<article class="build-skill-card"><span class="build-skill-icon">${record.icon || '✦'}</span><div><strong>${record.name || record.id}${level}</strong><small>${record.rarity || '技能'} · ${record.description || '本局已获得'}</small></div></article>`;
+  return `<article class="build-skill-card"><span class="build-skill-icon">${plain(record.icon || '✦')}</span><div><strong>${plain(record.name || record.id)}${level}</strong><small>${plain(record.rarity || '技能')} · ${plain(record.description || '本局已获得')}</small></div></article>`;
 }
 
 function stage4dCurrentRecords() {
@@ -193,7 +177,7 @@ function stage4dRenderBuildPanel() {
     : '<p class="empty-build">本局尚未获得技能；升级后会在这里形成你的构筑。</p>';
 
   const activeCombos = player?.stage4dCombos || {};
-  const comboIds = Object.keys(activeCombos).filter((id) => activeCombos[id]);
+  const comboIds = Object.keys(activeCombos).filter((id) => activeCombos[id] && STAGE4D_COMBOS[id]);
   ui.comboList.innerHTML = comboIds.length
     ? comboIds.map((id) => stage4dSkillCard({ ...STAGE4D_COMBOS[id], rarity: '组合' })).join('')
     : '<p class="empty-build">组合尚未触发。机制技能之间存在隐藏联动。</p>';
@@ -205,39 +189,90 @@ function stage4dRenderBuildPanel() {
     : '<p class="empty-build">升级界面见过的技能会自动记录在这里。</p>';
 }
 
+// The skill ledger can be consulted while choosing a card. It must always
+// return to its caller, never resume a hidden simulation beneath either panel.
 function stage4dOpenBuildPanel(source = 'menu') {
+  if (!ui.buildPanel.classList.contains('hidden')) return;
+  if (source === 'paused' && ui.pausePanel.classList.contains('hidden')) return;
   stage4dPanelReturnState = source;
-  if (source === 'playing') {
-    pauseGame();
-    ui.pausePanel.classList.add('hidden');
-  } else if (source === 'paused') {
-    ui.pausePanel.classList.add('hidden');
-  } else {
-    ui.startPanel.classList.add('hidden');
-  }
+  keys.clear();
+  if (source === 'playing') pauseGame();
+  if (source === 'playing' || source === 'paused') ui.pausePanel.classList.add('hidden');
+  if (source === 'upgrading') ui.upgradePanel.classList.add('hidden');
+  if (source === 'menu') ui.startPanel.classList.add('hidden');
   stage4dRenderBuildPanel();
   ui.buildPanel.classList.remove('hidden');
+  ui.buildPanel.scrollTop = 0;
+  ui.closeBuildButton.focus({preventScroll:true});
   playStage4dSound('panel');
 }
 
 function stage4dCloseBuildPanel() {
+  if (ui.buildPanel.classList.contains('hidden')) return;
   ui.buildPanel.classList.add('hidden');
-  if (stage4dPanelReturnState === 'playing') {
-    state = 'playing';
+  state = stage4dPanelReturnState;
+  if (state === 'playing') {
     previousTime = performance.now();
-  } else if (stage4dPanelReturnState === 'paused') {
-    state = 'paused';
+  } else if (state === 'upgrading') {
+    ui.upgradePanel.classList.remove('hidden');
+    ui.upgradePanel.focus({preventScroll:true});
+  } else if (state === 'paused') {
     stage4dRenderPauseSummary();
     ui.pausePanel.classList.remove('hidden');
+    ui.pauseCodexButton.focus({preventScroll:true});
   } else {
-    state = 'menu';
     ui.startPanel.classList.remove('hidden');
+    ui.codexButton.focus({preventScroll:true});
   }
   playStage4dSound('panel');
 }
 
+ui.upgradePanel.tabIndex = -1;
+ui.upgradePanel.setAttribute('role','dialog');
+ui.upgradePanel.setAttribute('aria-label','选择本次强化');
+ui.buildPanel.setAttribute('role','dialog');
+ui.buildPanel.setAttribute('aria-label','构筑与技能图鉴');
+ui.buildPanel.setAttribute('aria-modal','true');
+window.addEventListener('keydown', event => {
+  const reading = !ui.buildPanel.classList.contains('hidden');
+  if (!reading && state !== 'upgrading') return;
+  const key = event.key;
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  const confirm = key === ' ' || key === 'Enter';
+  const move = ['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(key);
+  if (!confirm && !move && key !== 'Escape' && key !== 'Tab' && !['w','a','s','d'].includes(key.toLowerCase())) return;
+  event.stopImmediatePropagation();
+  if (reading && move) return; // native vertical scrolling in the ledger
+  event.preventDefault();
+  if (reading) {
+    if ((key === 'Escape' || confirm) && !event.repeat) stage4dCloseBuildPanel();
+    return;
+  }
+  // A mid-fight Space/Escape or held movement key must not spend a level.
+  if (key === 'Escape') return;
+  if (confirm) {
+    if (event.repeat) return;
+    const target = document.activeElement;
+    if (target === ui.buildButton || (ui.upgradePanel.contains(target) && target.matches('button'))) target.click();
+    return;
+  }
+  if (!move && key !== 'Tab') return;
+  const controls = [...ui.upgradePanel.querySelectorAll('button:not(:disabled)')];
+  if (key === 'Tab') controls.push(ui.buildButton);
+  const previous = controls.indexOf(document.activeElement);
+  const back = key === 'ArrowLeft' || key === 'ArrowUp' || (key === 'Tab' && event.shiftKey);
+  const index = previous < 0 ? (back ? controls.length-1 : 0) : (previous+(back?-1:1)+controls.length)%controls.length;
+  controls[index]?.focus();
+}, true);
+
 const stage4dResetBase = resetGame;
 resetGame = function resetStage4dBuildState() {
+  window.clearTimeout(stage4dToastTimer);
+  ui.comboToast?.classList.add('hidden');
+  ui.comboToast?.classList.remove('show');
+  ui.buildPanel.classList.add('hidden');
+  ui.upgradePanel.classList.add('hidden');
+  keys.clear();
   stage4dResetBase();
   player.stage4dAcquired = Object.create(null);
   player.stage4dAcquiredMeta = Object.create(null);
@@ -279,23 +314,9 @@ updateBrucie = function updateStage4dBrucie(deltaTime) {
   if (player?.stage4dWatchPartners) player.brucieCooldown = Math.min(player.brucieCooldown, 8);
 };
 
-const stage4dExpeditionBase = updateExpeditions;
-updateExpeditions = function updateStage4dExpeditions(deltaTime) {
-  const scoutingBefore = new Set(chicks.filter((chick) => chick.scouting));
-  stage4dExpeditionBase(deltaTime);
-  if (!player?.stage4dReturnTrained) return;
-  for (const chick of scoutingBefore) {
-    if (!chick.scouting && !chick.lost) {
-      chick.awakened = true;
-      chick.guardCooldown = Math.min(chick.guardCooldown || 0.3, 0.3);
-      chick.protectedFor = Math.max(chick.protectedFor || 0, 1.8);
-      addParticles(chick.x, chick.y, '🥋', 4);
-    }
-  }
-  player.scoutCooldown = Math.min(player.scoutCooldown, 20);
-};
-
-ui.buildButton.addEventListener('click', () => stage4dOpenBuildPanel(state === 'playing' ? 'playing' : 'paused'));
+ui.buildButton.addEventListener('click', () => {
+  if (['playing','paused','upgrading'].includes(state)) stage4dOpenBuildPanel(state);
+});
 ui.codexButton.addEventListener('click', () => stage4dOpenBuildPanel('menu'));
 ui.pauseCodexButton.addEventListener('click', () => stage4dOpenBuildPanel('paused'));
 ui.closeBuildButton.addEventListener('click', stage4dCloseBuildPanel);

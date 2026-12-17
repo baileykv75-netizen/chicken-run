@@ -5,6 +5,7 @@ const phase6 = {
 };
 const phase6Input=document.querySelector('#phase6Seed');
 const phase6Directions=document.querySelector('#phase6Direction');
+const phase6DirectionCopy=phase6Directions.querySelector('b');
 const phase6Legend=document.querySelector('#phase6Legend');
 const phase6Progress=()=>Math.min(8,Math.max(phase5.deliveries,phase5SafeCount()-1,0));
 
@@ -85,9 +86,19 @@ function phase6UIFrame(){
     ? phase6FinalEscortHint()||phase6RouteLegend() : phase6RouteLegend();
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
-  const hideDirection=!playing||elapsed>=phase6.directionUntil;
+  const incoming=playing&&elapsed<phase6.directionUntil;
+  const mark=playing&&!incoming&&typeof phase7SelectedEgg==='function'?phase7SelectedEgg():null;
+  const route=mark&&player&&!phase4jVisible(mark,9)?mark:null;
+  const hideDirection=!incoming&&!route;
   if(phase6Directions.hidden!==hideDirection)phase6Directions.hidden=hideDirection;
-  if(!phase6Directions.hidden)phase6Directions.style.setProperty('--direction',phase6.direction+'rad');
+  if(hideDirection)return;
+  const copy=incoming?'来袭方向':route.label+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
+  if(phase6DirectionCopy.textContent!==copy)phase6DirectionCopy.textContent=copy;
+  phase6Directions.classList.toggle('is-route',!incoming);
+  const bearing=incoming?phase6.direction:Math.atan2(route.y-player.y,route.x-player.x);
+  const step=Math.PI/16;
+  const dir=Math.round(bearing/step)*step+'rad';
+  if(phase6Directions.style.getPropertyValue('--direction')!==dir)phase6Directions.style.setProperty('--direction',dir);
 }
 
 // Keep the last-chick note consistent with the roster's actual recall range.
@@ -96,6 +107,11 @@ function phase6FinalEscortHint(){
   const free=escorts.filter(c=>!c.carriedBy);
   if(!free.length)return escorts.some(c=>c.carriedBy)?
     '还差一只：小鸡被叼走了，抢回它，或另寻鸡蛋。':'';
+  const down=free.find(c=>c.health<=0);
+  if(down&&!free.some(c=>c.health>0)&&( !phase5NearCoop()||!phase5WithinRecallRange(down) )){
+    const steps=Math.round(Math.hypot(down.x-player.x,down.y-player.y));
+    return '还差一只：小鸡倒在'+phase4iCompass(down.x,down.y)+' '+steps+' 步；扶起它，或另寻蛋。';
+  }
   if(!phase5NearCoop())return '还差一只：带出战小鸡一起回鸡棚。';
   if(free.some(c=>phase5WithinRecallRange(c)))
     return '还差一只：打开鸡棚，在出战栏选「留守」。';
@@ -110,9 +126,11 @@ function phase6RouteLegend(){
     if(elapsed<phase6.tacticUntil)return phase6.tacticMessage;
     return phase5.carried.hint||'背蛋回鸡棚';
   }
+  const caption=typeof phase7RouteCaption==='function'&&phase7RouteCaption();
+  if(caption)return caption;
   const nearby=phase5.eggs.find(e=>Math.hypot(player.x-e.x,player.y-e.y)<285);
   return nearby ? (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+nearby.hint :
-    '① 近径 · ② 林隙 · ③ 险滩';
+    '点蛋标记 · ①近径 ②林隙 ③险滩';
 }
 function phase6Tactic(message,seconds){
   phase6.tacticMessage=message;

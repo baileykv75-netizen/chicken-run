@@ -10,10 +10,13 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
  try{
-  const profiles=[
-   {seed:'FARM-PR-01',name:'稳护',weapon:'hammer',gear:'armor',high:false},
+  const matrix=process.argv.includes('--matrix');
+  const profiles=matrix?['FARM-PR-01','FARM-PR-02','FARM-WEEKEND'].flatMap(seed=>
+   [['sword','rotary'],['spear','frost'],['hammer','armor']].flatMap(([weapon,gear])=>
+    ['short','cover','risk'].map(route=>({seed,name:route,weapon,gear,route,high:route==='risk',tactical:true})))):[
+   {seed:'FARM-PR-01',name:'稳护',weapon:'hammer',gear:'armor',high:false,tactical:true},
    {seed:'FARM-PR-01',name:'快攻',weapon:'sword',gear:'rotary',high:true},
-   {seed:'FARM-PR-02',name:'稳护',weapon:'spear',gear:'frost',high:false},
+   {seed:'FARM-PR-02',name:'稳护',weapon:'spear',gear:'frost',high:false,tactical:true},
    {seed:'FARM-PR-02',name:'快攻',weapon:'sword',gear:'rotary',high:true},
   ];
   const results=[];
@@ -44,11 +47,17 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
       const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
       let count=0,relative,prevGoal='',last=elapsed,lastX=player.x,lastY=player.y,stuck=0,
           move={x:player.x,y:player.y,radius:player.radius, phase4jTurn:1},captures=0,wasTaken=0;
+      let finalWait=-Infinity;
       help('starter');
       function readGoal(){
-        if(phase5SafeCount()===9&&chicks.some(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&c.equipment?.length)){
-          if(phase5NearCoop()){help('recall');if(state!=='playing')return null}
-          return phase5Coop();
+        const escort=chicks.find(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&c.equipment?.length);
+        if(phase5SafeCount()===9&&escort&&!phase5.carried&&!phase5.dropped){
+          if(phase5NearCoop()){
+            if(phase5WithinRecallRange(escort)){
+              help('recall');if(phase5SafeCount()===10)return phase5Coop();
+            }else if(!Number.isFinite(finalWait))finalWait=elapsed;
+          }
+          if(!opt.tactical||(!Number.isFinite(finalWait)&&escort.health>0)||elapsed-finalWait<3)return phase5Coop();
         }
         if(phase5.dropped)return phase5.dropped;
         if(phase5.carried)return phase5Coop();
@@ -56,14 +65,24 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
         if(!opt.high&&phase5NearCoop()&&player.health<player.maxHealth*.52&&elapsed-last>1){
           help('ration');last=elapsed;
         }
-        const routes=opt.high?(phase5.deliveries<2?['short','cover','risk']:['risk','cover','short']):
+        const routes=opt.route&&phase5.deliveries>=2?
+          (opt.tactical&&player.health<.52*player.maxHealth?['short','cover','risk']:[opt.route,'cover','short','risk']):
+          opt.high?(phase5.deliveries<2?['short','cover','risk']:['risk','cover','short']):
           (phase5.deliveries<2?['short','cover','risk']:['cover','short','risk']);
         return routes.map(r=>phase5.eggs.find(e=>e.route===r)).find(Boolean);
       }
       try {
         for(let i=0;i<13000&&state!=='result';i++){
           if(state==='upgrading'){
-            const choice=document.querySelector('#upgradeChoices button, #upgradeChoices [role="button"]');
+            const cards=[...ui.upgradeChoices.querySelectorAll('.upgrade-choice')];
+            const focus=[
+              ...(player.health<player.maxHealth*.50?['health']:[]),
+              ...(foxes.some(f=>f.carrying)?['brucie']:[]),
+              'sword-ring','hammer-sky','spear-sun','knife-shield','brucie',
+              ...(player.armor<.25?['armor']:[]),'break-cauldron','end-cold-weapons',
+              'rate','spear-volley','sword-double','hammer-force','damage','armor','health'
+            ];
+            const choice=(opt.tactical?focus.map(id=>cards.find(c=>c.dataset.upgrade===id)).find(Boolean):null)||cards[0];
             if(!choice)break;choice.click();continue;
           }
           if(state!=='playing')break;
@@ -96,7 +115,8 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
           safe:phase5SafeCount(),taken:captures, damage:phase5RunStats.heaviestHit,
           dropped:phase5RunStats.eggDrops,routes:phase5RunStats.routes,
           rescues:phase5RunStats.rescued+phase5RunStats.revives,
-          roles:{...phase5RoleStats},seconds:Math.round(elapsed),ticks:count};
+          roles:{...phase5RoleStats},hits:phase5RunStats.hits||{},tells:phase5RunStats.foxTells||{},escortHits:phase5RunStats.chickStrikes||{},health:Math.round(player.health),
+          seconds:Math.round(elapsed),ticks:count,terminal:[Math.round(player.x),Math.round(player.y)]};
       } finally {Math.random=previousRand;joystick.x=joystick.y=0;}
     },profile);
     assert.deepEqual(errors,[]);
@@ -104,5 +124,8 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
     await page.close();
   }
   assert(results.some(r=>r.result==='win'),'script must complete at least one run');
+  if(matrix){
+   for(const weapon of ['sword','spear','hammer'])assert(results.some(r=>r.weapon===weapon&&r.result==='win'),'matrix needs a completed '+weapon+' run');
+  }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
