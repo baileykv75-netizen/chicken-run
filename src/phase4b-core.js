@@ -394,7 +394,7 @@ function stage4bCardInfo(card) {
     case 'damage': return stat('强攻', current + '伤害 +18%', p.weapon === 'spear' ? '同时提高 12% 突进伤害。' : '提升每击伤害，适合快速击退重型狐狸。');
     case 'brucie': {
       const cd = p.stage4dWatchPartners || dual ? 8 : [14, 10.5, 9][rank];
-      return stat('救援', (rank === 2 ? '双犬' : '牧犬') + ' · 每 ' + cd + ' 秒', ['优先扑向叼鸡的狐狸，每口定身 0.65 秒。','每口伤害 12 → 18，定身延长至 0.9 秒。','两只牧犬分别追敌，每口定身 0.9 秒。'][rank]);
+      return stat('救援', (rank === 2 ? '双犬' : '牧犬') + ' · 每 ' + cd + ' 秒', ['优先追叼鸡狐，会绕开岩石和倒木；咬中定身 0.65 秒。','每口伤害 12 → 18，定身延长至 0.9 秒。','两只牧犬分别追敌，每口定身 0.9 秒。'][rank]);
     }
     case 'knife-shield': return stat('格挡', ['每 3 击蓄 1 盾', '反击伤害 +30%', '每 2 击蓄盾 · 存 2 盾'][rank], ['立即补盾。贴身时挡住碰撞，震退周围狐狸。','贴身触发时按武器反击，短暂无敌。','再次提高反击伤害，可连续应对围攻。'][rank]);
     case 'break-cauldron': return stat('蓄势', '集满 20 鼎火开超限', STAGE4C_CAULDRON_RULES + '。');

@@ -123,9 +123,10 @@ function spawnBrucieDogs() {
       .filter((fox) => !fox.dead && fox.health > 0 && !used.has(fox))
       .sort((a, b) => Number(Boolean(b.carrying)) - Number(Boolean(a.carrying)) || distanceSquared(player, a) - distanceSquared(player, b))[0];
     if (target) used.add(target);
+    const x=player.x+random(-18,18),y=player.y+random(-18,18);
+    const radius=10,clear=phase4jClear(x,y,radius);
     stage4bDogs.push({
-      x: player.x + random(-18, 18),
-      y: player.y + random(-18, 18),
+      x:clear?x:player.x, y:clear?y:player.y, radius,
       target,
       life: level >= 2 ? 5 : 4,
       biteCooldown: 0,
@@ -149,6 +150,7 @@ function updateBrucie(deltaTime) {
     dog.phase += deltaTime * 10;
     dog.biteCooldown -= deltaTime;
     if (!dog.target || dog.target.dead || dog.target.health <= 0) {
+      dog.phase4jWaypoint=dog.phase4jPath=null;
       dog.target = foxes
         .filter((fox) => !fox.dead && fox.health > 0)
         .sort((a, b) => Number(Boolean(b.carrying)) - Number(Boolean(a.carrying)) || (a.x - dog.x) ** 2 + (a.y - dog.y) ** 2 - ((b.x - dog.x) ** 2 + (b.y - dog.y) ** 2))[0] || null;
@@ -158,9 +160,12 @@ function updateBrucie(deltaTime) {
     const dy = dog.target.y - dog.y;
     const distance = Math.hypot(dx, dy);
     const direction = normalized(dx, dy);
-    if (distance > 22) {
-      dog.x += direction.x * 285 * deltaTime;
-      dog.y += direction.y * 285 * deltaTime;
+    const canBite=distance<=22&&phase4jLineClear(dog.x,dog.y,dog.target.x,dog.target.y,3);
+    if(!canBite){
+      // Rescue dogs take the same physical lanes as the flock instead of
+      // biting through a log; top speed, chase window and shock stay intact.
+      const step=285*deltaTime,way=phase4jSteer(dog,dog.target.x,dog.target.y);
+      phase4jMoveEntity(dog,dog.x+way.x*step,dog.y+way.y*step,dog.radius||10);
     } else if (dog.biteCooldown <= 0) {
       const damage = level === 1 ? 12 : level === 2 ? 18 : 17;
       const stun = level === 1 ? 0.65 : 0.9;

@@ -1,3 +1,7 @@
+function phase14CloseCover(chick,equippedCount){
+  return equippedCount>0&&chick.health>0&&chick.health<chick.maxHealth*.4;
+}
+
 updateChicks = function updateFollowerOnlyChicks(deltaTime) {
   const rallySpeedMultiplier = player.rallyPulseFor > 0 ? 1.45 : 1;
 
@@ -26,7 +30,11 @@ updateChicks = function updateFollowerOnlyChicks(deltaTime) {
     const equippedCount = chick.equipment?.length && typeof phase8CombatLoadout === 'function'
       ? phase8CombatLoadout(chick).count : 0;
     const deployedWithGear = equippedCount>0;
-    const followRadius = deployedWithGear ? 58 : player.chickAura;
+    // A wounded equipped chick tries to get back under the guardian's
+    // weapon, not wait at the edge of the ordinary formation. All of the
+    // old dodge, collision, speed, damage and capture rules still apply.
+    const closeCover=phase14CloseCover(chick,equippedCount);
+    const followRadius=deployedWithGear?(closeCover?41:58):player.chickAura;
     if (playerDistance > followRadius) {
       const excess = clamp((playerDistance - followRadius) / 95, 0, 1);
       const followStrength = deployedWithGear ? 185 + excess * 80 : player.chickPull + excess * 95;

@@ -757,12 +757,27 @@ drawWorld = function drawPhase5World() {
   context.save();
   // HP indicators: visible even for non-cultivated chicks in danger.
   for(const chick of chicks) {
-    if(chick.lost || chick.atCoop || chick.carriedBy)continue;
-    const fraction=Math.max(0,(chick.health??100)/(chick.maxHealth||100));
-    context.fillStyle='#4d4539';context.fillRect(chick.x-15,chick.y-23,30,5);
-    context.fillStyle=fraction>.35?'#80b377':'#d87c66';
-    context.fillRect(chick.x-14,chick.y-22,28*fraction,3);
-    if((chick.health||0)<=0 && phase4jVisible(chick,74)) {
+    if(chick.lost||chick.atCoop||chick.carriedBy||chick.scouting||!phase4jVisible(chick,74))continue;
+    const fraction=clamp((chick.health??100)/(chick.maxHealth||100),0,1);
+    // Use a tiny inward chevron rather than a new floating label; the
+    // status is readable without color and takes no motion or audio cue.
+    const covering=fraction<.4&&chick.equipment?.length&&
+      phase14CloseCover(chick,phase8CombatLoadout(chick).count);
+    // A chick directly behind the guardian otherwise places its bar
+    // over the guardian's own HP/reload strip during close formation.
+    const overlaps=player&&chick.health>0&&Math.abs(chick.x-player.x)<42&&
+      chick.y-player.y>=30&&chick.y-player.y<=70;
+    const y=chick.y+(overlaps?16:-23);
+    context.fillStyle='#4d4539';context.fillRect(chick.x-15,y,30,5);
+    context.fillStyle=covering||fraction<=.35?'#d87c66':'#80b377';
+    context.fillRect(chick.x-14,y+1,28*fraction,3);
+    if(covering){
+      context.strokeStyle='#4d4539';context.lineWidth=3.5;
+      context.beginPath();context.moveTo(chick.x-22,y-2);context.lineTo(chick.x-18,y+2.5);
+      context.lineTo(chick.x-22,y+7);context.stroke();
+      context.strokeStyle='#f5d5a6';context.lineWidth=1.5;context.stroke();
+    }
+    if((chick.health||0)<=0) {
       context.font='bold 12px sans-serif';context.textAlign='center';
       const revive=Math.min(1,(chick.reviveProgress||0)/1.5);
       context.lineWidth=3;context.strokeStyle='#f7ebcb';
