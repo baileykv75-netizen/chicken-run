@@ -35,7 +35,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "💣",
     "cost": 33,
     "cooldown": 2.65,
-    "description": "范围爆炸；二级扩大爆炸，三级留下灼烧区域"
+    "description": "优先炸开扎堆的狐狸；叼鸡狐可见时先帮营救"
   },
   {
     "id": "hammer",

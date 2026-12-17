@@ -216,6 +216,40 @@ function phase5ClosestFox(x,y,range=Infinity,preferElite=false){
   }
   return target;
 }
+function phase14GrenadeTarget(chick,range,radius){
+  const anchor=phase5ClosestFox(chick.x,chick.y,range);
+  if(!anchor||anchor.carrying)return anchor; // Don't trade a real rescue for splash.
+  const living=phase5HostileFoxes(chick.x,chick.y,range+radius);
+  if(living.length<2)return anchor;
+  // Probe at most five legal impact centers and four visible hits per center.
+  // Ties keep the nearer, previously legal aim; no aim through a second wall.
+  const limit=range*range,nearby=[];
+  for(const f of living){
+    if(f===anchor)continue;
+    const d=distanceSquared(chick,f);
+    if(d>limit||(nearby.length===4&&d>=nearby[3].d)||
+       !phase4jLineClear(chick.x,chick.y,f.x,f.y,4))continue;
+    const i=nearby.findIndex(it=>it.d>d);
+    if(i<0)nearby.push({f,d});else nearby.splice(i,0,{f,d});
+    if(nearby.length>4)nearby.pop();
+  }
+  const r2=radius*radius;
+  const splash=f=>{
+    let total=1;
+    for(const other of living){
+      if(other!==f&&distanceSquared(other,f)<=r2&&
+         phase4jLineClear(f.x,f.y,other.x,other.y,5)&&++total===4)break;
+    }
+    return total;
+  };
+  let target=anchor,best=splash(anchor);
+  for(const {f} of nearby){
+    if(best===4)break;
+    const score=splash(f);
+    if(score>best){target=f;best=score;}
+  }
+  return target;
+}
 function phase14BannerBoost(chick){
   let sources=null,total=0;
   for(const ally of chicks){
@@ -344,11 +378,11 @@ function phase10ResolveGear(chick,item){
     if(!f)return false;
     phase5Deal(chick,f,damage,knock,stun);return true;
   };
-  const blast=(x,y,radius,damage,knock=8,stun=0)=>{
+  const blast=(x,y,radius,damage,knock=8,stun=0,onHit=null)=>{
     let any=false;
     for(const f of phase5HostileFoxes(x,y,radius)){
       if(!phase4jLineClear(x,y,f.x,f.y,4))continue;
-      if(phase5Deal(chick,f,damage,knock,stun,{x,y})>0)any=true;
+      if(phase5Deal(chick,f,damage,knock,stun,{x,y})>0){any=true;onHit?.();}
     }
     return any;
   };
@@ -467,11 +501,15 @@ function phase10ResolveGear(chick,item){
         470+level*80,8,level>=3?.24:0,true);
     }
     case 'grenade':{
-      const target=pickTarget();
+      const radius=58+level*23;
+      const target=phase14GrenadeTarget(chick,260+level*40,radius);
       if(!target)return false;
-      blast(target.x,target.y,58+level*23,15+level*11,19);
-      if(level>=3)phase5BurnZones.push({x:target.x,y:target.y,r:88,life:2.8,tick:0,owner:chick});
-      addParticles(target.x,target.y,'✦',5);return true;
+      const {x,y}=target;
+      let hits=0;
+      if(!blast(x,y,radius,15+level*11,19,0,()=>hits++))return false;
+      if(level>=3)phase5BurnZones.push({x,y,r:88,life:2.8,tick:0,owner:chick});
+      if(hits>=3)phase5RolePing({x,y},'炸开狐群','#edcf92',item.id);
+      addParticles(x,y,'✦',5);return true;
     }
     case 'hammer':
       return blast(chick.x,chick.y,65+level*20,17+level*13,29+level*11,level>=3?.27:0);
