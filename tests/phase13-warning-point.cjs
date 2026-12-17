@@ -44,11 +44,51 @@ const {pathToFileURL}=require('node:url');
     const noNewPack=plan===phase5.encounter&&phase5.runs===1;
     return {announced,noEarly:!early,waited,same,noNewPack};
    };
-   return {open:scenario(false,false),rockAndDroppedEgg:scenario(true,true)};
+   const camping=(blockTwice=false)=>{
+    resetGame();state='playing';
+    phase4j.solids=[];phase4j.mud=[];foxes=[];elapsed=60;spawnTimer=999;
+    phase5.deliveries=7;phase4f.pressure=78;
+    const home=phase5Coop();
+    Object.assign(player,{x:home.x+610,y:home.y+30});
+    phase5.carried={id:'camp-warning:7:risk',route:'risk'};
+    phase5TriggerAmbush();
+    const run=phase5.encounter;
+    const step=(dt=.019)=>{elapsed+=dt;updateDirector(dt);};
+    step();
+    const old=run.warning.point;
+    const dir=normalized(old.x-player.x,old.y-player.y);
+    // Walk inward but keep enough room between the old anchor and the
+    // guardian to be in normal fighting space rather than touch-spawning.
+    Object.assign(player,{x:old.x-150*dir.x,y:old.y-150*dir.y});
+    for(let i=0;i<80;i++)step();
+    const keepsEarlyMark=run.warning?.point===old&&run.next===0;
+    for(let i=0;i<160&&run.warning?.point===old;i++)step();
+    const redirected=run.warning?.point;
+    const readable=redirected&&redirected!==old&&distanceSquared(redirected,player)>=330**2-1&&
+      distanceSquared(redirected,old)>=250**2&&ui.waveNotice.textContent.includes('追兵转向')&&run.next===0;
+    const fullTell=readable&&run.warning.ready-run.realClock>=.94;
+    let early=false,onlyOnce=true;
+    if(readable&&blockTwice){
+     const pass={x:player.x,y:player.y},line=normalized(redirected.x-pass.x,redirected.y-pass.y);
+     Object.assign(player,{x:redirected.x-150*line.x,y:redirected.y-150*line.y});
+     for(let i=0;i<190;i++){step();if(run.next)early=true;}
+     onlyOnce=run.warning?.point===redirected&&run.next===0;
+     Object.assign(player,pass);
+     step();
+    }else if(readable){
+     for(let i=0;i<48;i++){step();if(run.next)early=true;}
+     for(let i=0;i<4&&!run.next;i++)step();
+    }
+    const next=foxes.find(f=>f.phase5Ambush);
+    const exact=!!next&&next.x===redirected?.x&&next.y===redirected?.y&&run.next===1;
+    return {keepsEarlyMark,readable:!!readable,fullTell:!!fullTell,noEarly:!early,onlyOnce,exact};
+   };
+   return {open:scenario(false,false),rockAndDroppedEgg:scenario(true,true),camping:camping(),twice:camping(true)};
   });
   const expected={announced:true,noEarly:true,waited:true,same:true,noNewPack:true};
-  assert.deepEqual(result,{open:expected,rockAndDroppedEgg:expected});
+  const redirect={keepsEarlyMark:true,readable:true,fullTell:true,noEarly:true,onlyOnce:true,exact:true};
+  assert.deepEqual(result,{open:expected,rockAndDroppedEgg:expected,camping:redirect,twice:redirect});
   assert.deepEqual(errors,[]);
-  console.log('Late pack always appears at its announced point, including a passed rock and a dropped egg',result);
+  console.log('A passed warning stays fixed; camping permits one distant redirect with a full warning',result);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

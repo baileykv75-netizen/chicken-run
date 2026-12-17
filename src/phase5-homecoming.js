@@ -165,7 +165,7 @@ function phase5TriggerAmbush() {
   addParticles(player.x,player.y,'!',6);
   playTone(230,.18,.055,'sawtooth');
 }
-function phase6Incoming(spawn) {
+function phase6Incoming(spawn,awayFrom=null) {
   const home = phase5Coop();
   const toward = Math.atan2(home.y-player.y,home.x-player.x) + spawn.angle;
   const distance = Math.min(460,Math.max(330,Math.hypot(player.x-home.x,player.y-home.y)*.60));
@@ -173,7 +173,8 @@ function phase6Incoming(spawn) {
     const a=toward+(i===0?0:Math.ceil(i/2)*.38*(i%2?1:-1));
     const x=player.x+Math.cos(a)*distance, y=player.y+Math.sin(a)*distance;
     if (x<50||y<50||x>world.width-50||y>world.height-50) continue;
-    if (Math.hypot(x-home.x,y-home.y)<215 || !phase4jReachable(x,y,25)) continue;
+    if (Math.hypot(x-home.x,y-home.y)<215 ||
+        (awayFrom&&(x-awayFrom.x)**2+(y-awayFrom.y)**2<250**2) || !phase4jReachable(x,y,25)) continue;
     return { x,y,angle:a };
   }
   return null;
@@ -548,6 +549,15 @@ function phase10UpdatePatrol() {
   ui.waveNotice.classList.remove('hidden');
   playTone(204,.15,.045,'triangle');
 }
+function phase13AnnouncePack(incoming,point,redirected=false){
+  incoming.warning={point,ready:incoming.realClock+.95,redirected};
+  phase6.directionUntil=elapsed+1.1;
+  phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
+  const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击退星标头狐，打散同队'}[incoming.route];
+  ui.waveNotice.textContent=(redirected?'⚠ 追兵转向｜':'⚠ 狐狸接近｜')+routeName;
+  ui.waveNotice.classList.remove('hidden');
+  waveNoticeTimer=Math.max(waveNoticeTimer,2.1);
+}
 updateDirector = function updatePhase5Director(dt) {
   const progress=phase6Progress(),difficulty=phase5Difficulty();
   const heat=ChickRoutes.pressureBudget(phase4f.pressure);
@@ -568,25 +578,31 @@ updateDirector = function updatePhase5Director(dt) {
     const announces=event&&(event.first??incoming.next===0);
     if (announces&&!incoming.warning&&free&&incoming.clock>=event.at-.95*heat.pace) {
       const point=phase6Incoming(event);
-      if(point){
-        incoming.warning={point,ready:incoming.realClock+.95};
-        phase6.directionUntil=elapsed+1.1;
-        phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
-        const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击退星标头狐，打散同队'}[incoming.route];
-        ui.waveNotice.textContent='⚠ 狐狸接近｜'+routeName;
-        ui.waveNotice.classList.remove('hidden');
-        waveNoticeTimer=Math.max(waveNoticeTimer,2.1);
-      }
+      if(point)phase13AnnouncePack(incoming,point);
     }
     if (incoming.warning) {
+      const warning=incoming.warning;
+      if(!warning.redirected&&free&&incoming.realClock>=warning.ready&&
+         distanceSquared(warning.point,player)<225**2){
+        warning.blockedSince??=incoming.realClock;
+        // Briefly passing the warning is safe and keeps the original point.
+        // Holding it should not cancel all the other packs. One new point is
+        // allowed, never a silent move and never without a fresh full tell.
+        if(incoming.realClock-warning.blockedSince>=2.15&&
+           incoming.realClock>=(warning.probeAt||0)&&incoming.realClock+1.05<incoming.plan.duration+9){
+          warning.probeAt=incoming.realClock+.5;
+          const alternate=phase6Incoming(event,warning.point);
+          if(alternate)phase13AnnouncePack(incoming,alternate,true);
+        }
+      }else warning.blockedSince=null;
       const p=incoming.warning.point;
       phase6.direction=Math.atan2(p.y-player.y,p.x-player.x);
     }
     if (event&&free&&incoming.clock>=event.at&&(!announces||
         (incoming.warning&&incoming.realClock>=incoming.warning.ready))) {
       const point=incoming.warning?.point ?? phase6Incoming(event);
-      // An announced pack keeps its point even if the player cuts toward it.
-      // Wait while they pass nearby; never silently relocate to the escape lane.
+      // An announced pack waits until its latest fixed point is clear,
+      // even when the player cuts through it during the warning.
       // Unannounced wing spawns still use the original terrain-safe generator.
       if(point&&distanceSquared(point,player)>=225**2&&phase5SpawnThreat(event.type,true,point,event)) {
         incoming.next++;incoming.warning=null;
