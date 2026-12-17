@@ -30,6 +30,7 @@ let phase10SquadTrip={...phase5RoleStats};
 let phase14BannerCueAt=new WeakMap();
 let phase10SquadSignals=new WeakMap(),phase13FinisherText=new WeakMap();
 let phase13TeamRelays=0,phase13LastRelay=null;
+let phase14GravityPulls=new WeakMap();
 const PHASE10_TEAM_INK=Object.freeze({
   rotary:'#ffedaa',sniper:'#fff3d1','storm-spear':'#b3daf6',frost:'#c4ecf8',
   pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',timeslow:'#c2dfce',banner:'#edcf92',
@@ -382,7 +383,7 @@ function phase10ResolveGear(chick,item){
     let any=false;
     for(const f of phase5HostileFoxes(x,y,radius)){
       if(!phase4jLineClear(x,y,f.x,f.y,4))continue;
-      if(phase5Deal(chick,f,damage,knock,stun,{x,y})>0){any=true;onHit?.();}
+      if(phase5Deal(chick,f,damage,knock,stun,{x,y})>0){any=true;onHit?.(f);}
     }
     return any;
   };
@@ -505,10 +506,22 @@ function phase10ResolveGear(chick,item){
       const target=phase14GrenadeTarget(chick,260+level*40,radius);
       if(!target)return false;
       const {x,y}=target;
-      let hits=0;
-      if(!blast(x,y,radius,15+level*11,19,0,()=>hits++))return false;
+      let hits=0,linked=false;
+      if(!blast(x,y,radius,15+level*11,19,0,f=>{
+        hits++;
+        const pull=phase14GravityPulls.get(f);
+        // Same simulation tick, actual damage, and a fox that was outside
+        // this blast before the pull. Mere proximity doesn't earn a relay.
+        if(!pull||pull.at!==elapsed||distanceSquared(pull,{x,y})<=radius*radius)return;
+        phase14GravityPulls.delete(f);
+        linked ||= pull.by!==chick&&!pull.by.lost&&!pull.by.atCoop&&!pull.by.carriedBy&&pull.by.health>0;
+      }))return false;
       if(level>=3)phase5BurnZones.push({x,y,r:88,life:2.8,tick:0,owner:chick});
-      if(hits>=3)phase5RolePing({x,y},'炸开狐群','#edcf92',item.id);
+      if(linked&&hits>=2){
+        phase13TeamRelays++;
+        phase13LastRelay={from:'gravity',to:'grenade'};
+        phase5RolePing({x,y},'聚阵接力','#edcf92',item.id,true);
+      }else if(hits>=3)phase5RolePing({x,y},'炸开狐群','#edcf92',item.id);
       addParticles(x,y,'✦',5);return true;
     }
     case 'hammer':
@@ -588,6 +601,10 @@ function phase10ResolveGear(chick,item){
         }
         if(distanceSquared(f,origin)>=35.99){
           pulled++;
+          if(phase14GravityPulls.get(f)?.at!==elapsed){
+            origin.at=elapsed;origin.by=chick;
+            phase14GravityPulls.set(f,origin);
+          }
           phase13Credit(chick,'controls');
         }else{
           f.x=origin.x;f.y=origin.y;
@@ -832,7 +849,7 @@ const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
   Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0,salvaged:0});
-  phase13TeamRelays=0;phase13LastRelay=null;phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase14BannerCueAt=new WeakMap();phase10GearContext=null;
+  phase13TeamRelays=0;phase13LastRelay=null;phase14GravityPulls=new WeakMap();phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase14BannerCueAt=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=0;
   phase5GearResetBase();
 };

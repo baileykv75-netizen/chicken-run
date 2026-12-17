@@ -391,6 +391,11 @@ function phase5ChickMoveSpeed(chick){
   const count=phase5ChickItems(chick).length;
   return count?Math.min(player.speed,170+12*count):ENDLESS_CONFIG.chickSpeed;
 }
+function phase14GearPairHint(id){
+  if(id!=='gravity'&&id!=='grenade')return '';
+  const paired=id==='gravity'?'爆裂榴弹':'引力核心';
+  return '<p><b>小队搭配：</b>把'+paired+'交给另一只出战小鸡；聚拢后炸到原本够不着的狐狸会记一次接力。</p>';
+}
 function phase5GearDetails(item){
   if(!item)return '';
   const gear=PHASE5_GEAR_BY_ID[item.id],owner=chicks.find(c=>(c.equipment||[]).includes(item.uid));
@@ -404,6 +409,7 @@ function phase5GearDetails(item){
     phase5ShopCard('收起','detail:none')+'</div>'+
     '<p><b>当前 Lv.'+item.level+'：</b>'+(effects[item.level-1]||gear.description)+'</p>'+
     (item.level<3?'<p><b>下一级：</b>'+effects[item.level]+'</p>':'')+
+    phase14GearPairHint(item.id)+
     '<div class="p5-detail-stats"><span>'+phase5GearTiming(item,gear)+'</span><span>首件队形移速 182；之后 +12 / 件。掉队时追到守卫移速，不超速</span></div>'+
     phase5GearCompare(item,owner)+
     '<div class="p5-detail-actions">'+phase5ShopCard(label,'upgrade:'+item.uid,item.level>=3||phase5.gold<cost||inField||needsLevel,'p5-primary')+
@@ -568,6 +574,7 @@ function phase5PreviewGear(type){
     '<div class="p5-detail-header">'+phase5GearImage(item)+'<div><b>'+type.name+'</b><p>'+type.category+' · 购买后放入背包</p></div>'+
     phase5ShopCard('收起','detail:none')+'</div>'+
     rows.map((row,i)=>'<p class="p5-tier-effect"><b class="p5-quality-'+(i+1)+'">Lv.'+(i+1)+'</b><span>'+row+'</span></p>').join('')+
+    phase14GearPairHint(type.id)+
     '<div class="p5-detail-stats"><span>'+timing+'</span><span>强化花费 25 / 55 金</span></div>'+
     '<div class="p5-detail-actions">'+phase5ShopCard('购买 '+phase5Coins(type.cost),'buy:'+type.id,shortfall>0,'p5-primary')+
     '<small>'+(shortfall>0?'还差 '+shortfall+' 金':'购买后剩余 '+(phase5.gold-type.cost)+' 金')+'</small></div></section>';
