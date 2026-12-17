@@ -33,9 +33,9 @@ function phase5Debrief(won){
   if(typeof phase13TeamRelays!=='undefined'&&phase13TeamRelays){
     const opener=PHASE5_GEAR_BY_ID[phase13LastRelay?.from]?.name;
     const finisher=PHASE5_GEAR_BY_ID[phase13LastRelay?.to]?.name;
-    relay=' · 小鸡接力 '+phase13TeamRelays+(opener&&finisher?'（最近：'+opener+' → '+finisher+'）':'');
+    relay='小鸡接力 '+phase13TeamRelays+(opener&&finisher?'（最近：'+opener+' → '+finisher+'）':'');
   }
-  const gear=contribution?'小队贡献：'+contribution+relay:'';
+  const gear=contribution?'小队贡献：'+contribution:'';
   const technique=player.phase11Uses&&typeof PHASE11_RIPOSTE!=='undefined'?
     '战技：'+(player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':'';
   const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
@@ -50,7 +50,7 @@ function phase5Debrief(won){
     phase5RunStats.eggDrops?'下局先绕开重击，再拾回蛋。重拾不会引来第二轮。':
     hit==='近身'&&safe>=3?'最后一击是近身：先退到开阔地，再穿过狐狸拦截线。':
     '下一趟可先走近径，留补给应对后半程。';
-  return [stage,route,recovery,gear,technique,tactic,hint].filter(Boolean).join('\n');
+  return [stage,route,recovery,gear,relay,technique,tactic,hint].filter(Boolean).join('\n');
 }
 // One deliberately composed special per selected pack, never an invisible
 // upgrade triggered merely by having left a browser tab open.

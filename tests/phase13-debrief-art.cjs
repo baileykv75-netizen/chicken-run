@@ -56,7 +56,7 @@ const assert=require('node:assert/strict');
      elapsed=238;phase5Victory();
    });
    const win=await summarize();verify(win,'home',10);assert.match(win.text,/小队贡献|险滩节奏/);
-   assert.match(win.text,/小鸡接力 4（最近：铁壁装甲 → 连发机铳）/);
+   assert.match(win.text,/^小鸡接力 4（最近：铁壁装甲 → 连发机铳）$/m);
    if(process.env.DEBRIEF_VISUAL&&width===390)await page.screenshot({path:process.env.DEBRIEF_VISUAL+'win-390.png'});
    await page.keyboard.press('Tab');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'phase6Replay');
