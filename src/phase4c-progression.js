@@ -112,13 +112,13 @@ function stage4cOverlimitDefinitions() {
       {
         id: 'spear-sun', icon: '☀️', rarity: '超限', maxLevel: 1,
         name: '贯日',
-        description: () => '长枪往返伤害与穿透衰减大幅改善；步枪继承穿甲强化',
+        description: () => {const route=stage4bSpearLimitPreview('spear-sun');return route.text+'。'+route.effect;},
         apply: () => stage4cApplyOverlimit('spear-sun'),
       },
       {
         id: 'spear-dragon', icon: '🐉', rarity: '超限', maxLevel: 1,
         name: '游龙',
-        description: () => '突进触发更频繁，并追加第二段穿阵位移',
+        description: () => {const route=stage4bSpearLimitPreview('spear-dragon');return route.text+'。'+route.effect;},
         apply: () => stage4cApplyOverlimit('spear-dragon'),
       },
     ];

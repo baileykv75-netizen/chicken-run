@@ -350,6 +350,24 @@ function stage4bRingPreview(p=player){
 
 // Preview the effective, capped change. No clone-and-apply: upgrading may
 // spend a level, mutate live projectiles or unlock a one-way worldline.
+function stage4bSpearLimitPreview(id, p = player) {
+  if (id === 'spear-sun') {
+    const volley = p.spearCount || 1;
+    const next = Math.min(6, volley + 1);
+    const label = p.gunMode ? '弹道' : '投枪';
+    const count = volley === next ? label + '已满 6 路' : label + ' ' + volley + ' → ' + next;
+    const pierce = p.gunMode ? '单条弹道穿透 +3 只' : '每支长枪穿透 +8 只';
+    return {text: count + ' · ' + pierce, effect: p.gunMode
+      ? '提高每发基础伤害和侧翼伤害；同轮不会重复打中同一只狐狸。'
+      : '强化去程、回程与侧翼，连续穿透时伤害衰减更小。'};
+  }
+  const before = p.dashEvery || 4;
+  const after = Math.min(before, 3);
+  const kind = p.gunMode ? '轮射击' : '次投枪';
+  const beat = before === after ? '仍每 ' + after + ' ' + kind : '每 ' + before + ' → ' + after + ' ' + kind;
+  return {text: beat + ' · 两段位移', effect: '首段距离 +18%。向移动方向穿阵，岩石仍会挡住去路。'};
+}
+
 function stage4bCardInfo(card) {
   const p = player, id = card.id, rank = skillLevel(id);
   const round = n => Math.round(n * 100) / 100;
@@ -408,10 +426,10 @@ function stage4bCardInfo(card) {
     case 'shotgun-stun': return stat('控场', delta('眩晕', p.stunDuration * 0.55, (p.stunDuration + 0.32) * 0.55, ' 秒'), '延长近身控制，方便护送小鸡。');
     case 'sword-ring': {const ring=stage4bRingPreview(p);return stat('超限 · 群攻',ring.text,ring.effect);}
     case 'sword-chase': return stat('超限 · 连击', '追击伤害 58%', '击败后自动追击附近目标，适合追杀残血狐狸。');
-    case 'spear-sun': return p.gunMode
-      ? stat('超限 · 穿透', '齐射 +1 · 穿透 +3', '单发伤害提高 12%，并强化侧翼。')
-      : stat('超限 · 穿透', '投枪 +1 · 穿透 +8', '往返基础伤害提高 12%，另有贯日加成。');
-    case 'spear-dragon': return stat('超限 · 机动', '突进再接一段', '每 3 次攻击即可连续突进两段，首段距离 +18%。');
+    case 'spear-sun': case 'spear-dragon': {
+      const route = stage4bSpearLimitPreview(id, p);
+      return stat('超限 · ' + (id === 'spear-sun' ? '穿透' : '机动'), route.text, route.effect);
+    }
     case 'hammer-sky': return stat('超限 · 爆发', '伤害 +12% · 二次震波', '重击后延迟爆发，在同一片区域再次打击。');
     case 'hammer-control': return stat('超限 · 控场', '连锁眩晕 0.42 秒', '击败眩晕中的狐狸，周围狐狸也会被震晕。');
     default: return stat(card.rarity || '强化', card.name);
