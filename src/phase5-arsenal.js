@@ -665,6 +665,11 @@ function phase5ShopClose(restoreFocus=false){
 }
 // Escape closes this modal instead of inadvertently resuming the game behind it.
 window.addEventListener('keydown',ev=>{
+  if(ev.key==='Enter'&&ev.repeat&&(phase5Arsenal.shopOpen||ev.target===phase5ShopButton)){
+    // Opening and closing move focus between two buttons. A repeated
+    // native Enter from the same press must not activate the next one.
+    ev.preventDefault();ev.stopImmediatePropagation();return;
+  }
   if(!phase5Arsenal.shopOpen){
     if(ev.key.toLowerCase()!=='e'||ev.repeat||ev.defaultPrevented||ev.isComposing||
         ev.altKey||ev.ctrlKey||ev.metaKey||ev.target?.closest?.('input,textarea,select,[contenteditable]')||

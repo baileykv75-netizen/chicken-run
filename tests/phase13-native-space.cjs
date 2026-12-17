@@ -40,6 +40,16 @@ const {resolve}=require('node:path');
       assert.equal(await current(),'paused','the focused opener can reopen the coop');
       assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),'close');
     }
+    await page.keyboard.down('Enter');
+    assert.equal(await current(),'playing','Enter closes the focused coop panel');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    assert.equal(await current(),'playing','holding Enter from the coop panel cannot reopen it');
+    await page.keyboard.down('Enter');
+    assert.equal(await current(),'paused','fresh Enter opens the focused coop again');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    assert.equal(await current(),'paused','holding Enter from the coop opener cannot close it');
     await page.locator('.p5-close').click();
     assert.equal(await current(),'playing');
     assert.notEqual(await page.evaluate(()=>document.activeElement.id),'phase5ShopButton',
@@ -75,6 +85,6 @@ const {resolve}=require('node:path');
     await press('#startButton');
     assert.equal(await current(),'playing','Space should start a new attempt from the menu');
     assert.deepEqual(errors,[]);
-    console.log('PASS: Space selects a starter, starts, pauses, opens codex, resumes, and restarts; held Space cannot unpause.');
+    console.log('PASS: Space selects a starter, starts, pauses, opens codex, resumes, and restarts; held Space cannot unpause and held Enter cannot toggle the coop.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
