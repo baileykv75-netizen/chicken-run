@@ -23,6 +23,7 @@ function phase5Debrief(won){
   const hit=phase5DebriefEntry.lastImpact?.pattern;
   const hint=won?'':hit==='冲锋'?'最后一击是冲锋：看到地上的长线时横向撤开，别沿线往后跑。':
     hit==='扑击'?'最后一击是扑击：狐狸伏低后只扑向原位置，换侧即可躲开。':
+    hit==='重撞'?'最后一击是重撞：别贴着蛮力狐，看到赭色扇面就从侧边绕开。':
     phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':
     phase5RunStats.eggDrops?'下局先绕开重击，再拾回蛋。重拾不会引来第二轮。':
     '下一趟可先走近径，留补给应对后半程。';

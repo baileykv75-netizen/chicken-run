@@ -61,12 +61,61 @@ updateChicks = function updateFollowerOnlyChicks(deltaTime) {
   }
 };
 
+const PHASE8_BRUTE = Object.freeze({reach:79, arc:.83, warning:.42, recovery:1.12});
+function phase8ApplyContact(fox,heavy){
+  const baseDamage=heavy?18:12;
+  const reduction=player.damageReductionFor>0?.4:1;
+  const routeFactor=fox.phase6Route==='short'?.78:fox.phase6Route==='cover'?.90:1;
+  const damage=Math.max(2,baseDamage*(fox.phase5DamageScale||1)*routeFactor*(1-player.armor)*reduction);
+  if(typeof phase8RecordHit==='function')phase8RecordHit(damage,heavy?'重撞':'近身',fox);
+  player.health-=damage;player.invulnerableFor=.72;cameraShake=heavy?10:7;
+  const dir=normalized(player.x-fox.x,player.y-fox.y);
+  const kick=heavy?36:25;
+  phase4jMoveEntity(player,player.x+dir.x*kick,player.y+dir.y*kick,player.radius||18);
+  playTone(heavy?96:120,.1,.055,'sawtooth');
+  if(player.health<=0)finishGame();
+}
+// Brute pressure has a real tell instead of dealing full heavy damage on touch.
+function phase8BruteThreat(fox,dt){
+  if(fox.phase4gKind||fox.carrying||fox.type!=='brute')return false;
+  if(fox.phase8BruteTell){
+    const attack=fox.phase8BruteTell;
+    attack.left-=dt;
+    if(attack.left>0)return true;
+    fox.phase8BruteTell=null;
+    fox.phase8BruteReady=elapsed+PHASE8_BRUTE.recovery;
+    const dx=player.x-fox.x,dy=player.y-fox.y;
+    const d=Math.hypot(dx,dy);
+    const toward=d<1||dx*attack.dx+dy*attack.dy>=d*Math.cos(PHASE8_BRUTE.arc);
+    if(d<=PHASE8_BRUTE.reach&&toward&&player.invulnerableFor<=0&&
+       phase4jLineClear(fox.x,fox.y,player.x,player.y,3))
+      phase8ApplyContact(fox,true);
+    return true;
+  }
+  if((fox.phase8BruteReady||0)>elapsed||
+     distanceSquared(fox,player)>(PHASE8_BRUTE.reach-17)**2||
+     !phase4jLineClear(fox.x,fox.y,player.x,player.y,3))return false;
+  const d=normalized(player.x-fox.x,player.y-fox.y);
+  const dx=d.x||d.y?d.x:1,dy=d.y||0;
+  fox.phase8BruteTell={x:fox.x,y:fox.y,dx,dy,left:PHASE8_BRUTE.warning};
+  playTone(135,.12,.032,'triangle');
+  return true;
+}
+
 updateFoxes = function updateBalancedFoxes(deltaTime) {
   for (const fox of foxes) {
     if (fox.dead || fox.health <= 0) continue;
     fox.hitFlash = Math.max(0, fox.hitFlash - deltaTime);
+    if(fox.phase8BruteTell&&(fox.stunnedFor>=.18||fox.carrying||
+       distanceSquared(fox,fox.phase8BruteTell)>16**2)){
+      fox.phase8BruteTell=null;fox.phase8BruteReady=elapsed+PHASE8_BRUTE.recovery;
+    }
     fox.stunnedFor = Math.max(0, fox.stunnedFor - deltaTime);
     if (fox.stunnedFor > 0) continue;
+    if(phase8BruteThreat(fox,deltaTime)){
+      if(state==='result')return;
+      continue;
+    }
 
     let targetX;
     let targetY;
@@ -111,26 +160,10 @@ updateFoxes = function updateBalancedFoxes(deltaTime) {
       phase5TryAttackChick(fox, fox.target);
     }
 
-    if (circlesOverlap(fox, player) && player.invulnerableFor <= 0 &&
+    if (fox.type!=='brute' && circlesOverlap(fox, player) && player.invulnerableFor <= 0 &&
         phase4jLineClear(fox.x,fox.y,player.x,player.y,3)) {
-      const baseDamage = fox.type === 'brute' ? 18 : 12;
-      const dashReduction = player.damageReductionFor > 0 ? 0.4 : 1;
-      const routeFactor=fox.phase6Route==='short'?.78:fox.phase6Route==='cover'?.90:1;
-      const threatDamage=baseDamage*(fox.phase5DamageScale||1)*routeFactor;
-      const damage = Math.max(2, threatDamage * (1 - player.armor) * dashReduction);
-      if(typeof phase8RecordHit==='function')phase8RecordHit(damage,fox.type==='brute'?'重撞':'近身',fox);
-      player.health -= damage;
-      player.invulnerableFor = 0.72;
-      cameraShake = fox.type === 'brute' ? 10 : 7;
-      const knockback = normalized(player.x - fox.x, player.y - fox.y);
-      const knockDistance = fox.type === 'brute' ? 36 : 25;
-      phase4jMoveEntity(player, player.x + knockback.x * knockDistance,
-        player.y + knockback.y * knockDistance, player.radius || 18);
-      playTone(120, 0.1, 0.055, 'sawtooth');
-      if (player.health <= 0) {
-        finishGame();
-        return;
-      }
+      phase8ApplyContact(fox,false);
+      if(state==='result')return;
     }
   }
   foxes = foxes.filter((fox) => !fox.dead && fox.health > 0);

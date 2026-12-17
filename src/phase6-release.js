@@ -130,11 +130,10 @@ function phase6RouteLegend(){
     if(elapsed<phase6.tacticUntil)return phase6.tacticMessage;
     return phase5.carried.hint||'背蛋回鸡棚';
   }
-  const caption=typeof phase7RouteCaption==='function'&&phase7RouteCaption();
-  if(caption)return caption;
   const nearby=phase5.eggs.find(e=>Math.hypot(player.x-e.x,player.y-e.y)<285);
-  return nearby ? (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+nearby.hint :
-    '点蛋标记 · ①近径 ②林隙 ③险滩';
+  if(nearby)return (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+nearby.hint;
+  const caption=typeof phase7RouteCaption==='function'&&phase7RouteCaption();
+  return caption||'点蛋标记 · ①近径 ②林隙 ③险滩';
 }
 function phase6Tactic(message,seconds){
   phase6.tacticMessage=message;
@@ -214,7 +213,18 @@ drawWorld=function drawRouteAmbush(){
   context.textAlign='center';context.textBaseline='middle';
   context.font='bold 15px system-ui,sans-serif';
   for(const fox of foxes){
-    if(fox.dead||!fox.phase6Order || fox.carrying)continue;
+    if(fox.dead||fox.carrying)continue;
+    const shove=fox.phase8BruteTell;
+    if(shove&&phase4jVisible(fox,PHASE8_BRUTE.reach)){
+      const a=Math.atan2(shove.dy,shove.dx);
+      const started=Math.max(0,1-shove.left/PHASE8_BRUTE.warning);
+      context.beginPath();context.moveTo(fox.x,fox.y);
+      context.arc(fox.x,fox.y,PHASE8_BRUTE.reach,a-PHASE8_BRUTE.arc,a+PHASE8_BRUTE.arc);
+      context.closePath();
+      context.fillStyle='rgba(155,71,37,'+(.11+started*.18)+')';context.fill();
+      context.strokeStyle='#90472e';context.lineWidth=3;context.stroke();
+    }
+    if(!fox.phase6Order)continue;
     const post=fox.phase6Post;
     if(post && elapsed<post.until && phase4jVisible(post)){
       context.strokeStyle='rgba(155,76,44,.72)';

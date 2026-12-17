@@ -1629,8 +1629,9 @@ function chooseWeapon(event) {
 
 window.addEventListener('resize', () => {
   lastPaintState = null;
+  const oldWidth=world.width,oldHeight=world.height;
   resizeCanvas();
-  createDecorations();
+  if(world.width!==oldWidth||world.height!==oldHeight)createDecorations();
 });
 window.addEventListener('keydown', handleKeyDown, { passive: false });
 window.addEventListener('keyup', handleKeyUp);

@@ -35,7 +35,7 @@ else:
     raise SystemExit('Local test server failed to start.')
 PY
 for test in tests/*.test.js tests/*.test.cjs; do node "$test"; done
-for test in browser-start-smoke phase6-release phase7-loadouts phase7-capture phase7-final-escort phase8-expedition phase8-field-map phase8-gear-field phase8-render phase8-skills phase8-layout phase8-light-render; do
+for test in browser-start-smoke phase6-release phase7-loadouts phase7-capture phase7-final-escort phase8-expedition phase8-field-map phase8-fox-brute phase8-gear-field phase8-render phase8-skills phase8-layout phase8-light-render; do
   node "tests/$test.cjs"
 done
 python3 scripts/build-offline.py "$scratch/chicken-run-offline.html"

@@ -252,7 +252,9 @@ const {chromium} = require('playwright');
       phase5.deliveries=3;phase5.carried={route:'short'};
       const fox={x:player.x+15,y:player.y,radius:12,speed:0,health:1,maxHealth:10,stunnedFor:0,
         hitFlash:0,type:'normal',xp:5,dead:false,carrying:null};
-      foxes=[fox,{...fox,x:player.x-23,type:'brute',health:200,maxHealth:200}];
+      const bx=player.x-23;
+      foxes=[fox,{...fox,x:bx,type:'brute',health:200,maxHealth:200,
+        phase8BruteTell:{x:bx,y:player.y,dx:1,dy:0,left:.008}}];
       update(.012);
       return {state,drop:!!phase5.dropped,hit:player.health<100,
         preview:ui.upgradePanel.querySelector('p').textContent.includes(Math.ceil(player.health)+'/')};
