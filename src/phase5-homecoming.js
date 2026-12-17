@@ -21,6 +21,7 @@ function phase13PaintDebrief(won,safe){
 function phase5Debrief(won){
   const safe=phase5SafeCount();
   phase13PaintDebrief(won,safe);
+  phase15PaintFlockReceipt();
   phase5DebriefEntry={
     won, safe, routes:{...phase5RunStats.routes}, eggDrops:phase5RunStats.eggDrops,
     saves:phase5RunStats.revives+phase5RunStats.rescued,

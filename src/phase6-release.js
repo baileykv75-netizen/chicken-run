@@ -59,6 +59,39 @@ const PHASE6_BUILD_LABEL={gun:'转枪','cover-pistol':'护航手铳',cold:'冷�
 const phase15BuildCompare=document.querySelector('#phase15BuildCompare');
 const phase15BuildSummary=document.querySelector('#phase15BuildSummary');
 const phase15BuildTimes=document.querySelector('#phase15BuildTimes');
+const phase15FlockReceipt=document.querySelector('#phase15FlockReceipt');
+const phase15FlockSummary=document.querySelector('#phase15FlockSummary');
+const phase15FlockRows=document.querySelector('#phase15FlockRows');
+function phase15ClearFlockReceipt(){
+  phase15FlockReceipt.open=false;
+  phase15FlockReceipt.classList.add('hidden');
+  phase15FlockSummary.textContent='';
+  phase15FlockRows.replaceChildren();
+}
+function phase15PaintFlockReceipt(){
+  phase15ClearFlockReceipt();
+  // Credit actual effects, not deployments or purchases. Keep lost helpers
+  // on the report: their roster number and battle credit stay with them.
+  let count=0;
+  for(let i=0;i<chicks.length;i++){
+    const chick=chicks[i],stats=phase13EscortCredits.get(chick);
+    const contribution=stats?phase10SquadReport(stats):'';
+    if(!contribution)continue;
+    const row=document.createElement('div'),name=document.createElement('dt'),effect=document.createElement('dd');
+    name.textContent=(i+1)+'号小鸡';
+    if(chick.lost){
+      const status=document.createElement('small');
+      status.textContent='失散';name.append(status);
+    }
+    effect.textContent=contribution;
+    row.append(name,effect);
+    phase15FlockRows.append(row);count++;
+  }
+  if(count){
+    phase15FlockSummary.textContent='查看小鸡战报 · '+count+' 只提供支援';
+    phase15FlockReceipt.classList.remove('hidden');
+  }
+}
 function phase15ClearBuildCompare(){
   phase15BuildCompare.open=false;
   phase15BuildCompare.classList.add('hidden');
@@ -136,6 +169,7 @@ function phase13PresentDebrief(){
 }
 document.querySelector('#restartButton').addEventListener('click',()=>{
   phase15ClearBuildCompare();
+  phase15ClearFlockReceipt();
   if(state==='menu')phase6StartButton.focus({preventScroll:true});
 });
 const phase6OriginalFinish=finishGame;

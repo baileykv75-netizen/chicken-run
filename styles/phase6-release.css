@@ -214,3 +214,8 @@
 @media (max-height:440px) {
  .p5-build-compare { margin:4px auto 7px; }
 }
+
+#phase15FlockReceipt dl > div { grid-template-columns:5em minmax(0,1fr); gap:6px; padding:5px 1px; }
+#phase15FlockReceipt dt { font-weight:700; }
+#phase15FlockReceipt dt small { display:block; margin-top:1px; color:#805d45; font-weight:500; }
+#phase15FlockReceipt dd { overflow-wrap:anywhere; }
