@@ -82,6 +82,11 @@ function phase5SizeNavigation(){
 window.addEventListener('resize',phase5SizeNavigation);
 phase5SizeNavigation();
 
+// Match the number on the coop card, including after earlier arrivals are lost.
+function phase5EscortName(chick,short=false){
+  const number=phase5RosterNumber(chick);
+  return number ? number+'号'+(short?'':'小鸡') : '小鸡';
+}
 // Every deployed chick has its own HP. No awakened/cultivated immunity.
 // Repeated fox contact is throttled, but there is no automatic regeneration.
 function phase5TryAttackChick(fox, chick) {
@@ -101,8 +106,8 @@ function phase5TryAttackChick(fox, chick) {
        && phase5GearPreventFatal(chick))return;
     if(typeof phase5GearOnHit==='function')phase5GearOnHit(chick,fox);
     if(chick.health===0) {
-      chick.downedFor=2.2;chick.reviveProgress=0;
-      phase4iMessage('小鸡倒地：赶走周围狐狸，贴近 1.5 秒扶起');
+      chick.downedFor=2.2;chick.reviveProgress=0;chick.phase5AidHint='倒地';
+      phase4iMessage(phase5EscortName(chick)+'倒地：赶走周围狐狸，贴近 1.5 秒扶起');
     }
     return;
   }
@@ -111,7 +116,7 @@ function phase5TryAttackChick(fox, chick) {
   chick.downedFor=0;chick.reviveProgress=0;
   fox.target=null;
   fox.phase4jEscape=null;fox.phase4jEscapeFacing=null;fox.phase4jPickupFor=.65;fox.phase13SnareUntil=0;
-  phase4iMessage('小鸡被叼走！打倒狐狸，或用强力眩晕救回');
+  phase4iMessage(phase5EscortName(chick)+'被叼走！打倒狐狸，或用强力眩晕救回');
   addParticles(fox.x,fox.y,'!',2);
   playTone(170,.1,.04,'sawtooth');
 }
@@ -299,12 +304,14 @@ updateChicks = function updatePhase5Chicks(dt) {
       const nearPlayer=distanceSquared(player,c)<57**2&&phase4jLineClear(player.x,player.y,c.x,c.y,3);
       const threatened=nearPlayer&&foxes.some(f=>!f.dead&&f.health>0&&distanceSquared(f,c)<68**2&&
         phase4jLineClear(f.x,f.y,c.x,c.y,3));
+      // Reuse the actual revive check rather than inferring danger from the fall timer.
+      c.phase5AidHint=nearPlayer?(threatened?'赶开狐狸':'扶起中'):'靠近扶起';
       c.reviveProgress=nearPlayer&&!threatened
         ? (c.reviveProgress||0)+dt : 0;
       if(c.reviveProgress>=1.5){
         c.health=15;c.reviveProgress=0;c.downedFor=0;c.invulnerableFor=1.5;phase5RunStats.revives++;
         addParticles(c.x,c.y,'+',5);
-        phase4iMessage('小鸡已被扶起，仅恢复 15 点生命；借掩护撤回鸡棚');
+        phase4iMessage(phase5EscortName(c)+'已扶起，仅恢复 15 点生命；借掩护撤回鸡棚');
       }
     }
   }
@@ -617,11 +624,11 @@ drawWorld = function drawPhase5World() {
     context.fillStyle='#4d4539';context.fillRect(chick.x-15,chick.y-23,30,5);
     context.fillStyle=fraction>.35?'#80b377':'#d87c66';
     context.fillRect(chick.x-14,chick.y-22,28*fraction,3);
-    if((chick.health||0)<=0) {
+    if((chick.health||0)<=0 && phase4jVisible(chick,74)) {
       context.font='bold 12px sans-serif';context.textAlign='center';
       const revive=Math.min(1,(chick.reviveProgress||0)/1.5);
       context.lineWidth=3;context.strokeStyle='#f7ebcb';
-      const action=(chick.downedFor||0)>0?'救援：先赶走狐狸':'救援：靠近扶起';
+      const action=phase5EscortName(chick,true)+' · '+(chick.phase5AidHint||'倒地');
       context.strokeText(action,chick.x,chick.y-32);context.fillStyle='#903e30';context.fillText(action,chick.x,chick.y-32);
       if(revive>0){
         context.fillStyle='#5b513e';context.fillRect(chick.x-20,chick.y-26,40,5);
@@ -673,7 +680,7 @@ defeatFox = function defeatPhase5Fox(fox) {
   if (rescued && fox.dead && !rescued.lost) {
     rescued.health=Math.max(18,rescued.health||0);
     rescued.downedFor=0;rescued.reviveProgress=0;rescued.invulnerableFor=1.2;
-    phase5RunStats.rescued++;phase4iMessage('小鸡已抢回！拉开距离，再让队伍跟上');
+    phase5RunStats.rescued++;phase4iMessage(phase5EscortName(rescued)+'已抢回！拉开距离，再让队伍跟上');
   }
   if (wasAlive && fox.dead) phase5.gold+=fox.phase4gKind==='boss'?25:fox.phase4gKind?8:fox.type==='brute'?4:fox.type==='swift'?2:1;
 };

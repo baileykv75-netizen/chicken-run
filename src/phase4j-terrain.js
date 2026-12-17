@@ -403,10 +403,11 @@ drawWorld=function drawPhase4jWorld(){
       context.strokeStyle='#d7e8a0';context.lineWidth=2;
       context.beginPath();context.ellipse(0,10,(fox.radius||14)+6,8,0,0,Math.PI*2);context.stroke();
     }
-    roundedRectangle(-31,-60,62,19,7,snared?'rgba(58,70,42,.96)':'rgba(91,47,37,.94)');
+    roundedRectangle(-40,-60,80,19,7,snared?'rgba(58,70,42,.96)':'rgba(91,47,37,.94)');
     context.font='bold 12px sans-serif';context.textAlign='center';
     context.textBaseline='middle';context.fillStyle='#fff2bc';
-    context.fillText(fox.phase4jPickupFor>0?'截住它':snared?'趁慢救鸡':'追击救鸡',0,-50);
+    const captive=phase5EscortName(fox.carrying,true);
+    context.fillText(captive+' · '+(fox.phase4jPickupFor>0?'截住它':snared?'趁慢救援':'追击救援'),0,-50);
     context.rotate(Math.atan2(facing.y,facing.x));
     context.beginPath();context.moveTo(39,0);context.lineTo(30,-6);
     context.lineTo(30,6);context.closePath();context.fill();
@@ -463,7 +464,7 @@ damageFox=function damagePhase4jFox(fox,damage,direction,knockback,stun=0,source
     chick.health=Math.max(18,chick.health||0);chick.invulnerableFor=1.2;
     addParticles(startX,startY,'+',4);playTone(640,.09,.04,'triangle');
       if(typeof phase5RunStats!=='undefined')phase5RunStats.rescued++;
-    phase4iMessage('重击救回小鸡！带它撤出包围');
+    phase4iMessage('重击救回'+phase5EscortName(chick)+'！带它撤出包围');
   }else{
     fox.carrying.x=fox.x;fox.carrying.y=fox.y+14;
     const node=fox.phase4jEscape?.path[0];
@@ -584,7 +585,7 @@ function phase4jFinishCapture(fox) {
   const lostEquipment=chick.equipment?.length||0;
   if(typeof phase5RunStats!=='undefined'){
     phase5RunStats.gearLost+=lostEquipment;
-    if(lostEquipment)phase4iMessage('小鸡被带出牧场 · 损失装备 '+lostEquipment+' 件');
+    if(lostEquipment)phase4iMessage(phase5EscortName(chick)+'被带出牧场 · 损失装备 '+lostEquipment+' 件');
   }
   fox.dead=true;fox.health=0;fox.phase4jEscape=null;
   addParticles(fox.x,fox.y,'💨',4);

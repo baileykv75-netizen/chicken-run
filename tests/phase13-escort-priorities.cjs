@@ -40,7 +40,7 @@ const {resolve}=require('node:path');
     c.x=home.x+250;phase6UIFrame();
     const inRange=!phase6Legend.textContent.includes('等它跟上再留守');
     c.health=0;c.x=home.x+820;phase6UIFrame();
-    const fallen=phase6Legend.textContent.includes('小鸡倒地')&&phase6DirectionCopy.textContent.includes('小鸡倒地方向');
+    const fallen=phase6Legend.textContent.includes('1号倒地')&&phase6DirectionCopy.textContent.includes('1号倒地方向');
     return {nearby,tactic,incoming,far,egg,lag,outside,inRange,fallen};
    });
    assert.deepEqual(checks,Object.fromEntries(Object.keys(checks).map(k=>[k,true])));

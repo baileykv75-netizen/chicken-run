@@ -21,14 +21,14 @@ const {resolve}=require('node:path');
     phase6UIFrame();const care=phase6Legend.textContent.includes('付费治伤');
     set(0,player.x+704,player.y);phase6UIFrame();
     const down=phase6Legend.textContent.includes('1.5 秒')&&
-      !phase6Directions.hidden&&phase6DirectionCopy.textContent.includes('小鸡倒地方向');
+      !phase6Directions.hidden&&phase6DirectionCopy.textContent.includes('1号倒地方向');
     phase6.directionUntil=elapsed+1;phase6UIFrame();
     const incoming=phase6DirectionCopy.textContent.includes('来袭方向');
     phase6.directionUntil=0;phase5.dropped={x:player.x+805,y:player.y};
     phase6UIFrame();const egg=phase6DirectionCopy.textContent.includes('遗落的蛋');
     phase5.dropped=null;
     c.carriedBy={x:player.x+805,y:player.y};
-    phase6UIFrame();const captured=phase6DirectionCopy.textContent.includes('救援小鸡');
+    phase6UIFrame();const captured=phase6DirectionCopy.textContent.includes('救援 1号');
     set(100);phase6UIFrame();const restored=!phase6Legend.textContent.includes('倒地');
     foxes=[{x:c.x+80,y:c.y,radius:12,speed:0,health:50,maxHealth:50,
       stunnedFor:0,hitFlash:0,type:'normal',xp:1,dead:false}];

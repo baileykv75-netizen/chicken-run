@@ -71,7 +71,7 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
     chick.atCoop=false;
     chick.carriedBy={...phase5Coop(),dead:false};
    });
-   await page.waitForFunction(()=>document.querySelector('#phase6Direction').textContent.includes('救援小鸡'));
+   await page.waitForFunction(()=>document.querySelector('#phase6Direction').textContent.includes('救援 1号'));
    await page.keyboard.press('Escape');
    await cue.waitFor({state:'hidden'});
    assert.deepEqual(errors,[]);

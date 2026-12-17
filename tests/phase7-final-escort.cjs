@@ -40,11 +40,11 @@ const {resolve}=require('node:path');
     assert.deepEqual(got.labels,[
       '还差一只：出战小鸡还没到棚，先让它跟上。',
       '先避开正面的狐狸',
-      '还差一只：小鸡被叼走了，抢回它，或另寻鸡蛋。',
+      '还差一只：1号被叼走，抢回它，或另寻鸡蛋。',
       '还差一只：打开鸡棚，在出战栏选「留守」。',
     ]);
     assert.deepEqual(got.choices,[true,false]);
-    assert.match(got.downHint,/倒在→ 310 步；扶起它/);
+    assert.match(got.downHint,/1号倒在→ 310 步；扶起它/);
     assert.deepEqual([got.safe,got.state,got.equipped],[10,'result','rotary']);
     assert.deepEqual(errors,[]);
     console.log('Final escort: out-of-range, route priority, captured, enabled recall, equipped victory passed.');

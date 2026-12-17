@@ -82,7 +82,7 @@ finishGame=function finishHomecoming(){
 function phase6UIFrame(){
   const playing=state==='playing';
   if(!playing)phase5ShopButton.style.display='none';
-  let rescue=null,fallen=null,patient=null,lagging=null,min=Infinity,downGap=Infinity,lagGap=Infinity,least=1;
+  let rescue=null,rescueChick=null,fallen=null,patient=null,lagging=null,min=Infinity,downGap=Infinity,lagGap=Infinity,least=1;
   const freeTravel=playing&&!phase5.carried&&!phase5.dropped&&player;
   const withEgg=playing&&phase5.carried&&!phase5.dropped&&player;
   if(freeTravel||withEgg){
@@ -93,7 +93,7 @@ function phase6UIFrame(){
         const d=distanceSquared(chick.carriedBy,player);
         // Keep the return arrow for the egg. Only interrupt its text for a
         // nearby capture the player still has a chance to contest.
-        if(d<min&&(freeTravel||d<320**2)){min=d;rescue=chick.carriedBy;}
+        if(d<min&&(freeTravel||d<320**2)){min=d;rescue=chick.carriedBy;rescueChick=chick;}
       }else if(chick.health<=0){
         const d=distanceSquared(chick,player);
         if(freeTravel&&d<downGap){downGap=d;fallen=chick;}
@@ -108,10 +108,12 @@ function phase6UIFrame(){
       }
     }
   }
-  const captureChoice=rescue&&withEgg&&(!phase4jVisible(rescue,12)?
-    '小鸡被叼往'+phase4iCompass(rescue.x,rescue.y)+' · 打倒狐狸救援，或先送蛋':'小鸡被叼走 · 打倒狐狸救援，或先送蛋');
-  const help=rescue?(captureChoice||'追上叼鸡狐 · 重击或打倒'):fallen
-    ? '小鸡倒地 · 赶开狐狸，靠近 1.5 秒扶起' : patient?'装备鸡负伤 · 可在鸡棚付费治伤':'';
+  const rescueName=rescue?phase5EscortName(rescueChick,true):'';
+  const fallenName=fallen?phase5EscortName(fallen,true):'';
+  const captureChoice=rescue&&withEgg&&(rescueName+(!phase4jVisible(rescue,12)?
+    '被叼往'+phase4iCompass(rescue.x,rescue.y):'被叼走')+' · 打倒狐狸救援，或先送蛋');
+  const help=rescue?(captureChoice||'救'+rescueName+' · 追上叼鸡狐，重击或打倒'):fallen
+    ? fallenName+'倒地 · 赶开狐狸，靠近 1.5 秒扶起' : patient?'装备鸡负伤 · 可在鸡棚付费治伤':'';
   const tactic=withEgg&&elapsed<phase6.tacticUntil&&phase6.tacticMessage;
   const finalHint=freeTravel&&phase5SafeCount()===9?phase6FinalEscortHint():'';
   const lagHint=lagging?'装备鸡还在'+phase4iCompass(lagging.x,lagging.y)+' · 等它跟上再留守':'';
@@ -127,7 +129,7 @@ function phase6UIFrame(){
   const hideDirection=!incoming&&!route;
   if(phase6Directions.hidden!==hideDirection)phase6Directions.hidden=hideDirection;
   if(hideDirection)return;
-  const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援小鸡':fallen?'小鸡倒地方向':route===lagging?'掉队装备鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
+  const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援 '+rescueName:fallen?fallenName+'倒地方向':route===lagging?'掉队装备鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
   if(phase6DirectionCopy.textContent!==copy)phase6DirectionCopy.textContent=copy;
   phase6Directions.classList.toggle('is-route',!incoming);
   phase6Directions.classList.toggle('is-dropped',!!dropped||!incoming&&!!(rescue||fallen));
@@ -141,12 +143,14 @@ function phase6UIFrame(){
 function phase6FinalEscortHint(){
   const escorts=chicks.filter(c=>!c.atCoop&&!c.lost&&c.equipment?.length);
   const free=escorts.filter(c=>!c.carriedBy);
-  if(!free.length)return escorts.some(c=>c.carriedBy)?
-    '还差一只：小鸡被叼走了，抢回它，或另寻鸡蛋。':'';
+  if(!free.length){
+    const captured=escorts.find(c=>c.carriedBy);
+    return captured?'还差一只：'+phase5EscortName(captured,true)+'被叼走，抢回它，或另寻鸡蛋。':'';
+  }
   const down=free.find(c=>c.health<=0);
   if(down&&!free.some(c=>c.health>0)&&( !phase5NearCoop()||!phase5WithinRecallRange(down) )){
     const steps=Math.round(Math.hypot(down.x-player.x,down.y-player.y));
-    return '还差一只：小鸡倒在'+phase4iCompass(down.x,down.y)+' '+steps+' 步；扶起它，或另寻蛋。';
+    return '还差一只：'+phase5EscortName(down,true)+'倒在'+phase4iCompass(down.x,down.y)+' '+steps+' 步；扶起它，或另寻蛋。';
   }
   if(!phase5NearCoop())return '还差一只：带出战小鸡一起回鸡棚。';
   if(free.some(c=>phase5WithinRecallRange(c)))

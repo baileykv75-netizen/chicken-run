@@ -62,6 +62,21 @@ playTone = function playStage4dTone(frequency = 440, duration = 0.06, volume = 0
   }
 };
 
+// Short, quiet acoustic cues for decisive teammate actions. Keep the fox
+// tells in the low register and avoid delayed notes or looping combat noise.
+function playStage4dEscortCue(kind){
+  if(kind==='guard'){
+    playTone(438,.045,.016,'triangle');
+    playTone(655,.075,.012,'sine');
+  }else if(kind==='interrupt'){
+    playTone(1120,.06,.018,'triangle');
+    playTone(1660,.04,.009,'sine');
+  }else if(kind==='snare'){
+    playTone(555,.085,.015,'triangle');
+    playTone(848,.04,.01,'sine');
+  }
+}
+
 function playStage4dSound(name) {
   if (!soundEnabled) return;
   const sequences = {

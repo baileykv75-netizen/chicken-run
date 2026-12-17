@@ -97,6 +97,15 @@ function phase10SquadAction(chick,foe,item,ended,source=chick,decisive=false) {
   const cue={fromX:source.x,fromY:source.y-5,toX:foe.x,toY:foe.y-4,until:elapsed+.44,ended,item,priority};
   phase10SquadSignals.set(chick,cue);
 }
+const PHASE13_ESCORT_SOUND_PRIORITY={guard:1,interrupt:2,snare:3};
+let phase13EscortSound=null,phase13EscortSoundReady=0;
+function phase13MarkEscortSound(kind,target){
+  if(!soundEnabled||state!=='playing'||document.hidden||elapsed<phase13EscortSoundReady||
+      distanceSquared(player,target)>300**2||!phase4jVisible(target,24))return;
+  if(!phase13EscortSound||PHASE13_ESCORT_SOUND_PRIORITY[kind]>PHASE13_ESCORT_SOUND_PRIORITY[phase13EscortSound])
+    phase13EscortSound=kind;
+}
+
 function phase10SquadReport(stats,earlier=null) {
   const amount=k=>(stats[k]||0)-(earlier?.[k]||0);
   return [amount('kills')?'击退 '+amount('kills'):'',amount('guards')?'掩护 '+amount('guards'):'',
@@ -128,6 +137,7 @@ function phase5BreakCharge(fox,allowDash,chick){
     fox.phase4gCooldown=4.2;
   }
   phase13Credit(chick,'interrupts');
+  phase13MarkEscortSound('interrupt',fox);
   phase5RolePing(fox,'打断','#d0f2fb',phase10GearContext,true);
   phase10SquadAction(chick,fox,phase10GearContext,false,chick,true);
   return true;
@@ -161,6 +171,7 @@ function phase5ArmorGuard(chick,item){
   foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.95);
   chick.phase5GuardReady=elapsed+6;
   phase13Credit(chick,'guards');
+  phase13MarkEscortSound('guard',ward);
   phase5RolePing(foe,'替队友挡下','#ffdf95',item.id,true);
   phase10SquadAction(chick,ward,item.id,false,chick,true);
   addParticles(ward.x,ward.y,'◇',3);
@@ -294,6 +305,7 @@ function phase10ResolveGear(chick,item){
       if(!foe)return false;
       foe.phase13SnareUntil=elapsed+.78+.27*level;
       phase13Credit(chick,'snares');
+      phase13MarkEscortSound('snare',foe);
       phase5RolePing(foe,'绊慢叼鸡狐','#d7e8a0',item.id,true);
       phase10SquadAction(chick,foe,item.id,false,chick,true);
       return true;
@@ -558,6 +570,7 @@ function phase10ShouldSpendControl(chick,item) {
   return false;
 }
 function phase5UpdateGearCombat(dt){
+  phase13EscortSound=null;
   if(phase10Scythes.length){
     phase10Scythes=phase10Scythes.filter(s=>{
       if(s.owner.lost||s.owner.atCoop||s.owner.carriedBy||s.owner.health<=0)return false;
@@ -617,6 +630,12 @@ function phase5UpdateGearCombat(dt){
       }
     }
   }
+  // Resolve simultaneous cues once, after all chicken slots have acted.
+  if(phase13EscortSound&&soundEnabled&&state==='playing'&&!document.hidden){
+    playStage4dEscortCue(phase13EscortSound);
+    phase13EscortSoundReady=elapsed+.7;
+  }
+  phase13EscortSound=null;
 }
 function phase5GearLootReward(event,choice){
   // This wrapper retains the original event XP/health and adds a useful item.
@@ -642,7 +661,7 @@ resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
   Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0});
   phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase10GearContext=null;
-  phase5RolePings.length=0;
+  phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=0;
   phase5GearResetBase();
 };
 const phase5GearDefeatBase=defeatFox;
