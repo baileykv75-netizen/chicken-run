@@ -783,6 +783,24 @@ defeatFox=function defeatPhase5GearFox(fox){
     }
   }
 };
+function phase13DrawScytheGuide(s){
+  const {point,owner}=s;
+  if(state!=='playing'||owner.lost||owner.atCoop||owner.carriedBy||owner.health<=0||
+     !stage4cVisibleSegment(point.x,point.y,owner.x,owner.y,25))return;
+  // Keep the return route a hint, not a promise through scenery. If the
+  // straight lane is obstructed, leave the returning blade itself visible.
+  if(phase4jLineClear(point.x,point.y,owner.x,owner.y,6)){
+    context.save();
+    context.globalAlpha=.22+.30*clamp(1-(s.at-elapsed)/.48,0,1);
+    context.strokeStyle=PHASE10_TEAM_INK['return-scythe'];
+    context.lineWidth=1.5;
+    context.setLineDash([5,7]);
+    context.beginPath();context.moveTo(point.x,point.y);context.lineTo(owner.x,owner.y);context.stroke();
+    context.restore();
+  }
+  context.strokeStyle='#eae8ce';context.lineWidth=2;
+  context.beginPath();context.arc(point.x,point.y,10,elapsed*14,elapsed*14+Math.PI*1.34);context.stroke();
+}
 const phase5CombatDrawBase=drawWorld;
 drawWorld=function drawPhase5GearFields(){
   phase5CombatDrawBase();
@@ -799,10 +817,7 @@ drawWorld=function drawPhase5GearFields(){
     context.fillStyle='rgba(211,196,233,.5)';
     context.beginPath();context.arc(d.dummy.x,d.dummy.y,11,0,Math.PI*2);context.fill();
   }
-  for(const s of phase10Scythes){
-    context.strokeStyle='#eae8ce';context.lineWidth=2;
-    context.beginPath();context.arc(s.point.x,s.point.y,10,elapsed*14,elapsed*14+Math.PI*1.34);context.stroke();
-  }
+  for(const s of phase10Scythes)phase13DrawScytheGuide(s);
   // Keep the minimap reserved for egg navigation. Radar paints the game world.
   let range=0;
   for(const chick of chicks){

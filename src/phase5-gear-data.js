@@ -243,7 +243,7 @@ function phase8LoadoutAdvice(chick){
   const has=id=>ids.has(id);
   if(has('bramble-line'))return '藤索留给叼走队友的狐狸。守卫得在附近；绊住后要回头追打，或用重锤把小鸡震下来。';
   if(has('hookbow')&&(has('frost')||has('pulse')))return '打断 → 拉回：用冰霜或脉冲留出破绽，牵索弩把狐狸拉回冷兵器反击距离。';
-  if(has('return-scythe'))return '回镰去回都能打。投出后向侧边走，小鸡跟位，回程会换一条刀路。';
+  if(has('return-scythe'))return '回镰去回都能打。投出后横移，小鸡跟位；淡色虚线显示畅通的回程刀路。';
   if(has('hookbow'))return '牵索弩只拉已经扑空、被击晕的目标，不会把正在冲锋的狐狸拖进人堆。';
   const control=has('frost')||has('pulse');
   if(has('rotary')&&control)return has('pulse')?
