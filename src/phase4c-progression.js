@@ -211,9 +211,7 @@ performSpearDash = function performStage4cSpearDash(direction) {
 
 const stage4cProgressionHammerResolveBase = resolveHammerAttack;
 resolveHammerAttack = function resolveStage4cOverlimitHammer() {
-  const direction = player.hammerDirection || player.facing;
-  const centerX = player.x + direction.x * Math.min(44, player.attackRange * 0.38);
-  const centerY = player.y + direction.y * Math.min(44, player.attackRange * 0.38);
+  const {x:centerX,y:centerY}=phase13HammerLanding(player);
   stage4cProgressionHammerResolveBase();
   if (player.secondarySlam) {
     stage4cDelayedSlams.push({

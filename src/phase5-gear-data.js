@@ -219,7 +219,7 @@ const PHASE5_GEAR = Object.freeze([
   },
   {
     id:'hookbow',name:'牵索弩',category:'控制',icon:'↶',cost:34,cooldown:3.1,
-    description:'只钩扑空或被控的普通/精英狐狸，把它拉进冷兵器的反击距离。'
+    description:'只钩扑空或被控的狐狸，把它拉进冷兵器的反击距离；不会拖到队友脚下。'
   },
   {
     id:'return-scythe',name:'回镰',category:'火力',icon:'☾',cost:35,cooldown:2.2,

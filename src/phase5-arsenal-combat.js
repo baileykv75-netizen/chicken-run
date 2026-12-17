@@ -311,26 +311,50 @@ function phase10ResolveGear(chick,item){
       return true;
     }
     case 'hookbow':{
-      let foe=null,best=(245+level*23)**2;
+      const reach=(245+level*23)**2;
+      const openings=[];
       for(const f of foxes){
         if(f.dead||f.health<=0||f.carrying||f.phase4gKind==='boss'||phase5Charging(f)||
            (!phase5Exposed(f)&&(f.stunnedFor||0)<.12))continue;
         const gap=distanceSquared(f,chick);
-        if(gap<75**2||gap>=best||!phase4jLineClear(f.x,f.y,chick.x,chick.y,5))continue;
-        foe=f;best=gap;
+        if(gap<75**2||gap>=reach||!phase4jLineClear(f.x,f.y,chick.x,chick.y,5))continue;
+        openings.push({f,gap});
       }
-      if(!foe)return false;
-      const v=normalized(chick.x-foe.x,chick.y-foe.y);
-      const steps=Math.min(Math.floor((Math.sqrt(best)-55)/6),9+level*3);
-      const origin={x:foe.x,y:foe.y};
-      for(let i=0;i<steps;i++)if(!phase4jMoveEntity(foe,foe.x+v.x*6,foe.y+v.y*6,foe.radius||14))break;
-      if(distanceSquared(foe,origin)<12**2)return false;
-      foe.stunnedFor=Math.max(foe.stunnedFor||0,.13+level*.05);
-      foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.75);
-      phase13Credit(chick,'controls');
-      phase5RolePing(foe,'拉回破绽','#c7ece4');
-      phase10SquadAction(chick,foe,item.id,false,chick,true);
-      return true;
+      if(!openings.length)return false;
+      openings.sort((a,b)=>a.gap-b.gap);
+      const allies=[player,...chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy)];
+      for(const {f:foe,gap} of openings){
+        const v=normalized(chick.x-foe.x,chick.y-foe.y);
+        const steps=Math.min(Math.floor((Math.sqrt(gap)-55)/6),9+level*3);
+        const origin={x:foe.x,y:foe.y};
+        const body=foe.radius||14;
+        for(let i=0;i<steps;i++){
+          const x=foe.x,y=foe.y;
+          const clear=phase4jMoveEntity(foe,x+v.x*6,y+v.y*6,body);
+          // Check the actual collision-resolved step. Pulling an enemy away
+          // from someone it already touches is good; tugging it *toward*
+          // anyone's contact zone (including a downed teammate) is not.
+          const dangerous=allies.some(ally=>{
+            const d=distanceSquared(ally,foe);
+            return d<=(body+(ally.radius||(ally===player?16:10))+2)**2&&
+              d<(ally.x-x)**2+(ally.y-y)**2;
+          });
+          if(dangerous){foe.x=x;foe.y=y;break;}
+          if(!clear)break;
+        }
+        if(distanceSquared(foe,origin)<12**2){
+          // Do not move a target or start cooldown on a failed cast. A
+          // different opening might still be useful to the squad.
+          foe.x=origin.x;foe.y=origin.y;continue;
+        }
+        foe.stunnedFor=Math.max(foe.stunnedFor||0,.13+level*.05);
+        foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.75);
+        phase13Credit(chick,'controls');
+        phase5RolePing(foe,'拉回破绽','#c7ece4');
+        phase10SquadAction(chick,foe,item.id,false,chick,true);
+        return true;
+      }
+      return false;
     }
     case 'return-scythe':{
       const reach=170+level*24;

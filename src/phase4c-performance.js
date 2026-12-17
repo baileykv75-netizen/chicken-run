@@ -21,9 +21,7 @@ addParticles = function addStage4cParticles(x, y, symbol, count = 4) {
 };
 
 resolveHammerAttack = function resolveStage4cHammerAttack() {
-  const direction = player.hammerDirection || player.facing;
-  const centerX = player.x + direction.x * Math.min(44, player.attackRange * 0.38);
-  const centerY = player.y + direction.y * Math.min(44, player.attackRange * 0.38);
+  const {x:centerX,y:centerY}=phase13HammerLanding(player);
 
   hammerSlams.push({
     x: centerX,
@@ -35,7 +33,7 @@ resolveHammerAttack = function resolveStage4cHammerAttack() {
 
   stage4cBatchDamage = true;
   let hitCount = 0;
-  const radiusSquared = (player.slamRadius + 20) ** 2;
+  const radiusSquared = phase13HammerContactRadius(player) ** 2;
   for (const fox of foxes) {
     if (fox.dead || fox.health <= 0) continue;
     const dx = fox.x - centerX;

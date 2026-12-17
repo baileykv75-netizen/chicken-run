@@ -185,10 +185,15 @@ beginHammerWindup = function beginBalancedHammerWindup() {
   return true;
 };
 
+// The render and impact use the same locked direction and current position.
+function phase13HammerLanding(p){
+  const direction=p.hammerDirection||p.facing;
+  const offset=Math.min(44,p.attackRange*.38);
+  return {x:p.x+direction.x*offset,y:p.y+direction.y*offset};
+}
+function phase13HammerContactRadius(p){return p.slamRadius+20;}
 resolveHammerAttack = function resolveBalancedHammerAttack() {
-  const direction = player.hammerDirection || player.facing;
-  const centerX = player.x + direction.x * Math.min(44, player.attackRange * 0.38);
-  const centerY = player.y + direction.y * Math.min(44, player.attackRange * 0.38);
+  const {x:centerX,y:centerY}=phase13HammerLanding(player);
 
   hammerSlams.push({
     x: centerX,

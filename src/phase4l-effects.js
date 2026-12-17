@@ -209,11 +209,34 @@ performWeaponAttack=function phase4lWeaponAttack(){
 };
 const phase4lBaseHammerResolve=resolveHammerAttack;
 resolveHammerAttack=function phase4lHammerImpact(){
-  const d=player?.hammerDirection||player?.facing||{x:1,y:0};
-  const x=player.x+d.x*Math.min(44,player.attackRange*.38);
-  const y=player.y+d.y*Math.min(44,player.attackRange*.38);
+  const {x,y}=phase13HammerLanding(player);
   phase4lBaseHammerResolve();
   phase4lEmit('slam',x,y,{radius:Math.min(135,player.slamRadius||95)});
+};
+function phase13DrawHammerTell(){
+  if(state!=='playing'||!player||player.gunMode||player.weapon!=='hammer'||
+      !(player.hammerWindup>0)||!(player.hammerWindupBase>0))return;
+  const {x,y}=phase13HammerLanding(player);
+  const radius=phase13HammerContactRadius(player);
+  const progress=clamp(1-player.hammerWindup/player.hammerWindupBase,0,1);
+  // A gentle ground mark, beneath actors and red enemy tells. The radius
+  // is the existing hit test's footprint; the moving inside arc is time.
+  context.save();
+  context.strokeStyle='#45563a';context.globalAlpha=.65;context.lineWidth=4;
+  context.setLineDash([13,9]);
+  context.beginPath();context.arc(x,y,radius,0,Math.PI*2);context.stroke();
+  context.strokeStyle='#fff1c1';context.globalAlpha=.84;context.lineWidth=2;
+  context.stroke();
+  context.setLineDash([]);
+  context.lineCap='round';
+  context.beginPath();context.arc(x,y,radius-6,-Math.PI/2,
+    -Math.PI/2+progress*Math.PI*2);context.stroke();
+  context.restore();
+}
+const phase13HammerBackground=drawBackground;
+drawBackground=function drawPhase13HammerGround(){
+  phase13HammerBackground();
+  phase13DrawHammerTell();
 };
 const phase4lBaseDrawWorld=drawWorld;
 drawWorld=function phase4lDrawWorld(){
