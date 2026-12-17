@@ -43,7 +43,7 @@ const {resolve}=require('node:path');
       f.phase5OpeningUntil=elapsed+1;hit(f);
       outcome[weapon+'Counters']=other.health<200&&wrong.health===200&&player.phase11ReadyAt===elapsed+4;
       const hp=other.health;hit(f);
-      outcome[weapon+'Cooldown']=other.health===hp;
+      outcome[weapon+'Cooldown']=other.health===hp&&player.phase11Uses===1;
     }
     fresh('sword','tech-riposte');
     const f=exposed(),other=at(159);foxes=[f,other];
@@ -58,6 +58,7 @@ const {resolve}=require('node:path');
     Object.assign(starter,{x:player.x+125,y:player.y+35,atCoop:false,health:46});
     hit(edge);
     outcome.ward=biter.health<200&&biter.stunnedFor>.3&&starter.health===46&&otherRunner.health===200&&player.phase11ReadyAt===elapsed+6;
+    outcome.debrief=phase5Debrief(true).includes('替队友断后 1 次');
     fresh('sword',undefined);player.health=22;
     outcome.healBeforeTechnique=!buildUpgradeChoices().some(c=>c.id.startsWith('tech-'));
     player.health=100;player.cauldronReady=true;

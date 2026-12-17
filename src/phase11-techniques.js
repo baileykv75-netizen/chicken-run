@@ -9,7 +9,7 @@ function phase11TechniqueCards(){
   const spec=PHASE11_RIPOSTE[player.weapon];
   return [
     {id:'tech-riposte',name:spec[2],icon:'✦',rarity:'战技',tag:'截住追兵',
-      description:'击中有破绽的狐狸后，'+spec[3]+' 每 4 秒最多一次；没有第二个目标不消耗。'},
+      description:'击中有 ✧ 破绽的狐狸后，'+spec[3]+' 每 4 秒最多一次；没有第二个目标不消耗。'},
     {id:'tech-escort',name:'替队友断后',icon:'◇',rarity:'战技',tag:'照看小队',
       description:'击中狐狸的破绽时，如果附近小鸡正被另一只狐狸追上，震退那只狐狸。每 6 秒最多一次。'},
   ].map(tech=>({...tech,apply:()=>{
@@ -29,18 +29,21 @@ buildUpgradeChoices=function phase11Draft(excluded=new Set()){
   return [...phase11TechniqueCards(),optional].filter(Boolean);
 };
 
+function phase11Opening(fox){return phase5Exposed(fox)||fox.stunnedFor>.15;}
+
 const phase11DamageBase=damageFox;
 damageFox=function phase11Damage(fox,amount,direction,knockback,stun=0,source=player){
   const kind=player?.phase11Technique;
   const eligible=!!kind&&state==='playing'&&source===player&&!player.gunMode&&
     !fox.dead&&!fox.carrying&&!(player.phase11ReadyAt>elapsed)&&
-    (phase5Exposed(fox)||fox.stunnedFor>.15)&&!phase5Charging(fox)&&
+    phase11Opening(fox)&&!phase5Charging(fox)&&
     distanceSquared(fox,player)<=290**2;
   const before=fox.health,origin=eligible?{x:fox.x,y:fox.y}:null;
   phase11DamageBase(fox,amount,direction,knockback,stun,source);
   if(!origin||!(fox.health<before))return;
-  if(kind==='tech-riposte')phase11Riposte(fox,origin);
-  else if(kind==='tech-escort')phase11Escort(fox,origin);
+  const used=kind==='tech-riposte'?phase11Riposte(fox,origin):
+    kind==='tech-escort'?phase11Escort(fox,origin):false;
+  if(used)player.phase11Uses=(player.phase11Uses||0)+1;
 };
 
 function phase11Riposte(original,origin){
@@ -63,6 +66,7 @@ function phase11Riposte(original,origin){
   phase4lEmit(radial?'slam':player.weapon==='spear'?'spear':'slash',origin.x,origin.y,
     {radius:radial?71:reach*.54,angle:Math.atan2(d.y,d.x)});
   phase5RolePing(origin,PHASE11_RIPOSTE[player.weapon][2],'#f8dec0',null);
+  return true;
 }
 
 function phase11Escort(original,origin){
@@ -84,6 +88,7 @@ function phase11Escort(original,origin){
   if(!target.dead)target.phase5OpeningUntil=Math.max(target.phase5OpeningUntil||0,elapsed+.75);
   phase4lEmit('spear',ward.x,ward.y,{radius:27,angle:Math.atan2(dir.y,dir.x)});
   phase5RolePing(ward,'替队友断后','#e9e6a5',null);
+  return true;
 }
 
 // A wounded armed escort can duck sideways toward its guardian. This only
@@ -126,4 +131,24 @@ function phase11EscortDodge(chick,gap,follow) {
   chick.phase11Duck={...route,until:elapsed+.28};
   phase5RolePing(chick,'贴向守卫','#e7d7ac',null);
   return chick.phase11Duck;
+}
+
+const phase11FieldDraw=drawWorld;
+drawWorld=function phase11DrawWorld(){
+  phase11FieldDraw();
+  if(!player?.phase11Technique||player.gunMode||(player.phase11ReadyAt||0)>elapsed)return;
+  // The older elite recovery marker is already visible, so don't stamp it
+  // twice. Once a technique is ready, add that same symbol to gear-created openings.
+  let drawn=0;
+  context.save();
+  context.font='bold 16px system-ui,sans-serif';context.textAlign='center';
+  context.lineWidth=2;context.strokeStyle='#342e23';context.fillStyle='#f6d297';
+  for(const f of foxes){
+    if(f.dead||f.carrying||f.phase4gMode==='recover'||!phase11Opening(f)||phase5Charging(f)||
+       distanceSquared(f,player)>290**2||!phase4jVisible(f,20))continue;
+    const y=f.y-(f.radius||13)-17;
+    context.strokeText('✧',f.x,y);context.fillText('✧',f.x,y);
+    if(++drawn>=3)break;
+  }
+  context.restore();
 }

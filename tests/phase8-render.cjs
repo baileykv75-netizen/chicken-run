@@ -58,6 +58,16 @@ const assert=require('node:assert/strict');
       calls=0;
       gameLoop(frameStart+2076);
       const resumed=calls;
+      phase4lEffects=[];
+      const px=player.x,py=player.y;
+      phase4lEmit('warning',px,py);phase4lEmit('hatch',px,py);
+      const first=phase4lEmit('hit',px+30,py);
+      const merge=first&&!phase4lEmit('hit',px+32,py)&&phase4lEffects.length===3;
+      const cap=phase4lQualityCap();
+      for(let i=0;i<cap+20;i++){
+        phase4lEmit('hit',px+(i%9)*22,py+60+Math.floor(i/9)*20);
+      }
+      const priorities=phase4lEffects[0]?.kind==='warning'&&phase4lEffects[1]?.kind==='hatch'&&phase4lEffects.length===cap;
       // Discard the old surface: only the opaque cached floor is tested here.
       canvas.width=321;canvas.height=157;
       let holes=0, maxDrift=0, maxPixels=0, rebuilt=true;
@@ -92,7 +102,7 @@ const assert=require('node:assert/strict');
       stage4ePaintGround(.8,550,1640,1370,2200);
       const paletteChanged=old!==stage4eGround;
       return {atSmallBudget,warmedTwo,neverWarmsDuringPlay,menu,active,paused,resized,resumed,frozen,sameRaster,paletteChanged,
-        cacheReused:rebuilt,holes,maxDrift,maxPixels};
+        cacheReused:rebuilt,holes,maxDrift,maxPixels,merge,priorities};
     });
     assert.deepEqual(errors,[]);
     assert.equal(report.atSmallBudget,0);
@@ -104,6 +114,7 @@ const assert=require('node:assert/strict');
     assert.equal(report.resized,1);
     assert.equal(report.resumed,1);
     assert(report.frozen&&report.sameRaster&&report.paletteChanged&&report.cacheReused);
+    assert(report.merge&&report.priorities,'clumped sparks coalesce and never cost the danger or hatch cue');
     assert.equal(report.holes,0,'no seam cracks allowed at fractional camera offsets');
     assert(report.maxDrift<1,'ground should differ from the direct painter by <1 RGB level on average');
     assert(report.maxPixels<1300000,'bounded to one 96-unit strip at 2x');

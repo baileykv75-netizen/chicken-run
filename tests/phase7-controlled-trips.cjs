@@ -52,6 +52,7 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
       let count=0,relative,prevGoal='',last=elapsed,lastX=player.x,lastY=player.y,stuck=0,
           move={x:player.x,y:player.y,radius:player.radius, phase4jTurn:1},captures=0,wasTaken=0;
       const trail=[];
+      let paidAt=-1,careCount=0;
       let departure=null, previousRun=0, before=false, newCoopState='', lastWarn='', trip3Damage=0, trip3Warnings=0;
       let late={hits:0,coopTicks:0,recallClicks:0, enabled:0,lastDistance:null,states:{}};
       help('starter');
@@ -62,14 +63,28 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
           return phase5Coop();
         }
         if(phase5.dropped)return phase5.dropped;
+        const injured=chicks.find(c=>!c.lost&&!c.atCoop&&phase5ChickItems(c).length);
+        // Common treatment and recovery before choosing a route keep the
+        // paired fixtures comparable without inventing health or gold.
+        if(opt.high&&phase5.deliveries<2&&injured&&player.health>player.maxHealth*.43&&
+           distance(injured,player)<325&&(injured.carriedBy||injured.health<=0))return injured.carriedBy||injured;
         if(phase5.carried)return phase5Coop();
+        if(opt.high&&phase5.deliveries>0&&phase5.deliveries<=2&&paidAt!==phase5.deliveries&&
+           injured&&injured.health>0&&injured.health<injured.maxHealth*.70&&phase5NearCoop()){
+          if(!phase5WithinRecallRange(injured)&&distance(injured,player)<420)return phase5Coop();
+          const cost=phase10FieldCareCost(injured);
+          if(cost&&phase5.gold>=cost){
+            take('#phase5ShopButton');take('[data-action="care:'+injured.id+'"]');take('[data-action="close"]');
+            paidAt=phase5.deliveries;careCount++;
+          }
+        }
         if(!opt.high&&player.health<player.maxHealth*.43&&phase5.gold>=16&&!phase5NearCoop())return phase5Coop();
         if(!opt.high&&phase5NearCoop()&&player.health<player.maxHealth*.52&&elapsed-last>1){
           help('ration');last=elapsed;
         }
         if(phase5.deliveries===2&&!before&&opt.stopAtThree){
           if(!phase5NearCoop())return phase5Coop();
-          const unit=chicks.find(c=>!c.atCoop&&!c.lost&&phase5ChickItems(c).length>0);
+          const unit=injured;
           if(!unit)throw Error('Controlled comparison lost its escort before departure');
           if(unit.carriedBy)return unit.carriedBy;
           if(!phase5RecallChick(unit)){
@@ -114,7 +129,7 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
           move.x=player.x;move.y=player.y;
           let target=relative;
           if(!opt.high&&phase5.carried?.route==='cover'&&relative===phase5Coop())target=relative;
-          let direction=phase4jSteer(move,target.x,target.y);
+          let direction=!target.carriedBy&&target.health===0&&distance(target,player)<45?{x:0,y:0}:phase4jSteer(move,target.x,target.y);
           if(stuck>22){move.phase4jTurn*=-1;move.phase4jPath=move.phase4jWaypoint=null;stuck=0}
           // The joystick accepts a normalized movement vector; no direct position mutation.
           joystick.x=direction.x;joystick.y=direction.y;
@@ -162,7 +177,7 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
           result:opt.stopAtThree&&phase5.deliveries>=3?'trip-complete':state==='result'?(phase5SafeCount()===10?'win':'loss'):'incomplete',
           safe:phase5SafeCount(),taken:captures, damage:phase5RunStats.heaviestHit,
           dropped:phase5RunStats.eggDrops,routes:phase5RunStats.routes,
-          rescues:phase5RunStats.rescued+phase5RunStats.revives,
+          rescues:phase5RunStats.rescued+phase5RunStats.revives,careCount,
           roles:{...phase5RoleStats},seconds:Math.round(elapsed),ticks:count};
       } finally {Math.random=previousRand;joystick.x=joystick.y=0;}
     },profile);

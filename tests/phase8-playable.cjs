@@ -53,9 +53,33 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
    await new Promise(r=>setTimeout(r,65));
   }
   for(const key of down)await page.keyboard.up(key);
+  down.clear();
   console.log('Real controls:',summary);
   assert.equal(summary.status,'playing');assert.equal(summary.deliveries,1);assert.equal(summary.runs,1);
-  await page.click('#phase5ShopButton');
+  // Egg banking is detected at the outer yard. A live pursuing fox can
+  // knock the player back out before the shop click auto-waits for stability.
+  let ready=null;
+  for(let tries=0;tries<65;tries++){
+   ready=await page.evaluate(()=>{
+    const home=phase5Coop(),chick=chicks[0];
+    const dx=home.x-player.x,dy=home.y-player.y;
+    const d=Math.hypot(dx,dy);
+    return {state,dx,dy,d,inYard:phase5NearCoop(),chickGap:Math.hypot(chick.x-player.x,chick.y-player.y),
+      escortReady:!chick.lost&&!chick.carriedBy&&phase5WithinRecallRange(chick),shopOpen:phase5Arsenal.shopOpen};
+   });
+   if(ready.shopOpen)break;
+   const wanted=new Set(ready.state==='playing'&&ready.d>65?direction(ready.dx/ready.d,ready.dy/ready.d):[]);
+   for(const old of [...down])if(!wanted.has(old)){await page.keyboard.up(old);down.delete(old);}
+   for(const next of wanted)if(!down.has(next)){await page.keyboard.down(next);down.add(next);}
+   if(ready.state==='upgrading')await page.locator('#upgradeChoices button').first().click();
+   if(ready.state==='playing'&&ready.d<83&&ready.inYard&&ready.escortReady){
+    await page.locator('#phase5ShopButton:visible').click({timeout:350}).catch(()=>{});
+   }
+   if(ready.state==='result')break;
+   await new Promise(r=>setTimeout(r,60));
+  }
+  for(const key of down)await page.keyboard.up(key);
+  assert(await page.evaluate(()=>phase5Arsenal.shopOpen),'yard is physically reachable '+JSON.stringify(ready));
   await page.locator('[data-action^="recall:"]:enabled').first().click();
   await page.click('[data-action="close"]');
   assert.equal(await page.evaluate(()=>phase5SafeCount()),2);

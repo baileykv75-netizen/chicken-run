@@ -34,8 +34,23 @@ function phase4lVisible(x,y,margin=150) {
 }
 function phase4lEmit(kind,x,y,options={}) {
   if (!Number.isFinite(x) || !Number.isFinite(y) || !phase4lVisible(x,y)) return false;
+  const routine=kind==='hit'||kind==='shot';
+  if(routine){
+    // Multiple pellets or two adjacent allies can hit the same point on the
+    // same tick. One impact still reads, and the health calculation is separate.
+    for(let i=phase4lEffects.length-1;i>=0;i--){
+      const prior=phase4lEffects[i];
+      if(prior.age>.065)break;
+      if(prior.kind===kind&&(prior.x-x)**2+(prior.y-y)**2<12**2)return false;
+    }
+  }
   const cap=phase4lQualityCap();
-  if (phase4lEffects.length>=cap) phase4lEffects.shift();
+  while(phase4lEffects.length>=cap){
+    const easy=phase4lEffects.findIndex(e=>e.kind==='hit'||e.kind==='shot'||e.kind==='death');
+    // Hit flourishes do not push out a readable danger ring or egg hatch.
+    if(easy<0&&routine)return false;
+    phase4lEffects.splice(easy<0?0:easy,1);
+  }
   const duration=kind==='slam'?.37:kind==='hatch'?.62:kind==='death'?.46:
     kind==='warning'?.4:kind==='shot'?.18:kind==='spear'?.26:.24;
   const intensity=typeof stage4cLowFxMode !== 'undefined' && stage4cLowFxMode?.68:1;
@@ -101,7 +116,9 @@ function phase4lDrawEffect(e) {
   }else if(e.kind==='hit'||e.kind==='shot'){
     // pixelfx hit-spark / bullet-impact: short bright core + tapered debris.
     const radius=e.radius*(.28+.9*t);
-    phase4lBurst(context,e,pal,e.kind==='shot'?9:6,radius,t,
+    const crowded=typeof stage4e1TouchDevice!=='undefined'&&stage4e1TouchDevice&&phase4lEffects.length>=11;
+    const lean=e.intensity<1||crowded||(typeof stage4e1LightRendering!=='undefined'&&stage4e1LightRendering);
+    phase4lBurst(context,e,pal,lean?3:e.kind==='shot'?9:6,radius,t,
       e.kind==='shot'?Math.PI*1.6:Math.PI*2,e.angle+Math.PI);
     context.globalAlpha=fade*.85;context.fillStyle=pal[2];context.beginPath();
     context.ellipse(0,0,Math.max(.4,5*(1-t)),Math.max(.4,3*(1-t)),0,0,Math.PI*2);context.fill();
@@ -130,8 +147,12 @@ function phase4lDrawEffect(e) {
 const phase4lBaseUpdateEffects=updateEffects;
 updateEffects=function phase4lUpdateEffects(dt) {
   phase4lBaseUpdateEffects(dt);
-  for(const e of phase4lEffects)e.age+=dt;
-  phase4lEffects=phase4lEffects.filter(e=>e.age<e.duration);
+  let live=0;
+  for(const e of phase4lEffects){
+    e.age+=dt;
+    if(e.age<e.duration)phase4lEffects[live++]=e;
+  }
+  phase4lEffects.length=live;
   // The original gameplay logic is unaffected by this visual state inspection.
   if (!player || state!=='playing') return;
   const carrier=typeof phase4i!=='undefined' ? phase4i?.egg?.carrier : null;
@@ -155,7 +176,7 @@ damageFox=function phase4lDamageFox(fox,amount,direction,knockback,stun=0,source
   const before=fox?.health;
   phase4lBaseDamageFox(fox,amount,direction,knockback,stun,source);
   if(Number.isFinite(before)&&fox.health<before){
-    const gun=!!player?.gunMode;
+    const gun=source===player&&!!player?.gunMode;
     phase4lEmit(gun?'shot':'hit',fox.x,fox.y,{
       radius:gun?21:Math.min(36,20+(fox.radius||14)*.35),
       angle:direction?Math.atan2(direction.y,direction.x):0});
