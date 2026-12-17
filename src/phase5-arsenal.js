@@ -408,8 +408,7 @@ window.addEventListener('keydown',ev=>{
   if(ev.key==='Escape'){
     ev.preventDefault();ev.stopImmediatePropagation();phase5ShopClose();phase5ShopButton.focus();
   }else if(ev.key===' '){
-    ev.stopImmediatePropagation();
-    if(!phase5ShopPanel.contains(ev.target))ev.preventDefault();
+    ev.preventDefault();ev.stopImmediatePropagation();
   }
 },true);
 phase5ShopButton.addEventListener('click',()=>{

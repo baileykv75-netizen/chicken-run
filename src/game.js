@@ -1634,4 +1634,5 @@ resizeCanvas();
 createDecorations();
 updateBestText();
 updateSoundButton();
-requestAnimationFrame(gameLoop);
+// Wait for all classic-script decorators before running the first frame.
+window.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(gameLoop),{once:true});

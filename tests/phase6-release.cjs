@@ -58,9 +58,8 @@ const seed = 'WASD-777';
       // On the first run also buy and deploy a starter via the actual interface.
       if(weapon==='sword'){
         await page.click('#phase5ShopButton');
-    await page.evaluate(()=>document.activeElement?.blur());
-    await page.keyboard.press('Space');
-    assert.equal(await page.evaluate(()=>phase5Arsenal.shopOpen&&state==='paused'),true);
+        await page.keyboard.press('Space');
+        assert.equal(await page.evaluate(()=>phase5Arsenal.shopOpen&&state==='paused'),true);
         await page.click('[data-action="starter:rotary"]');
         await page.click('[data-action^="deploy:"]');
         await page.click('[data-action="close"]');
