@@ -273,6 +273,23 @@ function phase5GearActive(chick,item){
   try{return phase10ResolveGear(chick,item);}
   finally{phase10GearContext=prior;}
 }
+// Check the collision-resolved substep: moving a fox away from someone
+// already in contact is useful, but adding contact threatens a live rescue.
+function phase13PullStep(fox,dir,step,allies){
+  const x=fox.x,y=fox.y,body=fox.radius||14;
+  const clear=phase4jMoveEntity(fox,x+dir.x*step,y+dir.y*step,body);
+  for(const ally of allies){
+    const distance=distanceSquared(ally,fox);
+    const contact=body+(ally.radius||(ally===player?16:10))+2;
+    if(distance<=contact**2&&distance<(ally.x-x)**2+(ally.y-y)**2){
+      fox.x=x;fox.y=y;return false;
+    }
+  }
+  return clear;
+}
+function phase13PullAllies(){
+  return [player,...chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy)];
+}
 function phase10ResolveGear(chick,item){
   const level=item.level;
   const pickTarget=()=>phase5ClosestFox(chick.x,chick.y,260+level*40);
@@ -322,26 +339,13 @@ function phase10ResolveGear(chick,item){
       }
       if(!openings.length)return false;
       openings.sort((a,b)=>a.gap-b.gap);
-      const allies=[player,...chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy)];
+      const allies=phase13PullAllies();
       for(const {f:foe,gap} of openings){
         const v=normalized(chick.x-foe.x,chick.y-foe.y);
         const steps=Math.min(Math.floor((Math.sqrt(gap)-55)/6),9+level*3);
         const origin={x:foe.x,y:foe.y};
-        const body=foe.radius||14;
-        for(let i=0;i<steps;i++){
-          const x=foe.x,y=foe.y;
-          const clear=phase4jMoveEntity(foe,x+v.x*6,y+v.y*6,body);
-          // Check the actual collision-resolved step. Pulling an enemy away
-          // from someone it already touches is good; tugging it *toward*
-          // anyone's contact zone (including a downed teammate) is not.
-          const dangerous=allies.some(ally=>{
-            const d=distanceSquared(ally,foe);
-            return d<=(body+(ally.radius||(ally===player?16:10))+2)**2&&
-              d<(ally.x-x)**2+(ally.y-y)**2;
-          });
-          if(dangerous){foe.x=x;foe.y=y;break;}
-          if(!clear)break;
-        }
+        for(let i=0;i<steps;i++)
+          if(!phase13PullStep(foe,v,6,allies))break;
         if(distanceSquared(foe,origin)<12**2){
           // Do not move a target or start cooldown on a failed cast. A
           // different opening might still be useful to the squad.
@@ -469,15 +473,38 @@ function phase10ResolveGear(chick,item){
     case 'gravity':{
       const target=pickTarget();
       if(!target)return false;
-      let moved=0;
-      for(const f of phase5HostileFoxes(target.x,target.y,115+level*30)){
+      const group=phase5HostileFoxes(target.x,target.y,115+level*30);
+      if(group.length===1&&level<3)return false;
+      const allies=phase13PullAllies();
+      let pulled=0,didDamage=false;
+      for(const f of group){
         if(!phase4jLineClear(target.x,target.y,f.x,f.y,4))continue;
-        const dir=normalized(target.x-f.x,target.y-f.y);
-        phase4jMoveEntity(f,f.x+dir.x*(25+level*13),f.y+dir.y*(25+level*13),f.radius||14);
-        if(level>=3)phase5Deal(chick,f,14,0);
-        moved++;
+        const origin={x:f.x,y:f.y};
+        const dx=target.x-f.x,dy=target.y-f.y,dist=Math.hypot(dx,dy);
+        const dir=normalized(dx,dy);
+        // Hold the selected fox as the anchor. A nearby fox should never
+        // overshoot it, and a pull cannot drop prey onto a downed teammate.
+        let budget=Math.min(dist,25+level*13);
+        while(budget>=.01){
+          const step=Math.min(budget,6);
+          budget-=step;
+          if(!phase13PullStep(f,dir,step,allies))break;
+        }
+        if(distanceSquared(f,origin)>=35.99){
+          pulled++;
+          phase13Credit(chick,'controls');
+        }else{
+          f.x=origin.x;f.y=origin.y;
+        }
+        if(level>=3&&phase5Deal(chick,f,14,0)>0)didDamage=true;
       }
-      addParticles(target.x,target.y,'◉',3);return moved>0;
+      // No automatic cooldown for a lone target or a blocked white/green pull.
+      if(!pulled&&!didDamage)return false;
+      if(pulled){
+        phase5RolePing(target,'聚拢 '+pulled+' 只追兵','#dcc6ef');
+        phase10SquadAction(chick,target,item.id,false,chick,true);
+      }
+      addParticles(target.x,target.y,'◉',3);return true;
     }
     case 'trap':{
       if(!phase5ClosestFox(chick.x,chick.y,215+level*20))return false;
