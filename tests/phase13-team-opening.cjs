@@ -59,6 +59,9 @@ const {pathToFileURL}=require('node:url');
    assert.match(value.label,/接力追击/);
    assert.match(value.report,/小鸡接力 1/);
   }
+  assert.match(scenarios.gunFirst.report,/最近：冰霜法器 → 连发机铳/);
+  assert.match(scenarios.armor.report,/最近：铁壁装甲 → 连发机铳/);
+  assert.match(scenarios.pulse.report,/最近：雷电脉冲 → 连发机铳/);
   assert.equal(scenarios.same.relaysBefore,0);
   assert.doesNotMatch(scenarios.same.report,/小鸡接力/);
   assert.deepEqual(scenarios.armor,scenarios.armorFirst);
@@ -67,6 +70,7 @@ const {pathToFileURL}=require('node:url');
   for(const key of ['down','delayed','far','held']){
    assert.equal(scenarios[key].team,0,key);assert.equal(scenarios[key].health,187,key);
    assert.equal(scenarios[key].gunCd,scenarios.gunFirst.gunCd,'no free cooldown or extra bullet');
+   assert.doesNotMatch(scenarios[key].report,/最近：|小鸡接力/);
   }
   assert.equal(scenarios.delayed.supportCd,64,'support cooldown ages once per tick');
   assert.deepEqual(errors,[]);
