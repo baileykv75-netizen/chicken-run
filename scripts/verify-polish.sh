@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Run from any working directory with Playwright Chromium installed.
+# CHROMIUM_PATH can point at a preinstalled Chromium executable.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+port="${PORT:-8765}"
+scratch="$(mktemp -d)"
+server=""
+cleanup() {
+  if [ -n "$server" ]; then kill "$server" 2>/dev/null || true; fi
+  rm -rf "$scratch"
+}
+trap cleanup EXIT
+if ! python3 - "$port" <<'PY'
+import socket,sys
+with socket.socket() as probe:
+    probe.bind(('127.0.0.1', int(sys.argv[1])))
+PY
+then
+  printf 'Port %s is in use. Re-run with PORT set to an unused port.\n' "$port" >&2
+  exit 1
+fi
+python3 -m http.server "$port" --bind 127.0.0.1 >"$scratch/server.log" 2>&1 &
+server=$!
+export GAME_URL="http://127.0.0.1:$port/"
+python3 - <<'PY'
+import os,time,urllib.request
+for _ in range(30):
+    try:
+        with urllib.request.urlopen(os.environ['GAME_URL'], timeout=1) as response:
+            if response.status==200: break
+    except OSError:
+        time.sleep(.1)
+else:
+    raise SystemExit('Local test server failed to start.')
+PY
+for test in tests/*.test.js tests/*.test.cjs; do node "$test"; done
+for test in browser-start-smoke phase6-release phase7-loadouts phase7-capture phase7-final-escort phase8-expedition phase8-field-map phase8-render phase8-skills phase8-layout; do
+  node "tests/$test.cjs"
+done
+python3 scripts/build-offline.py "$scratch/chicken-run-offline.html"
+for test in phase7-offline phase8-playable phase8-mobile-trip phase8-map-seeds phase8-shop phase8-corners; do
+  node "tests/$test.cjs" "$scratch/chicken-run-offline.html"
+done
+if [ "${RUN_MATRIX:-0}" = 1 ]; then
+  node tests/phase7-controlled-trips.cjs "$scratch/chicken-run-offline.html"
+  node tests/phase7-expedition-pilot.cjs "$scratch/chicken-run-offline.html" --matrix
+fi

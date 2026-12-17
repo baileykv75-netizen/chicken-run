@@ -1,6 +1,7 @@
 // Reproducible browser CPU diagnostic, not a real handset or human session.
 // CHROMIUM_PATH=... node tests/phase8-profile.cjs [file-or-URL]
 // Optional CPU_RATE=4, PERF_FRAMES=240, PERF_SEED=FARM-BENCH-31, PERF_VIEWS=desktop,mobile,retina.
+// FULL_ROSTER=1 adds eight trained escorts with 32 equipped pieces to the rush fixture.
 'use strict';
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
@@ -11,6 +12,7 @@ const source=/^(file|https?):/.test(url)?url:pathToFileURL(resolve(url)).href;
 const seed=process.env.PERF_SEED||'FARM-BENCH-31';
 const n=Number(process.env.PERF_FRAMES||180);
 const slow=Number(process.env.CPU_RATE||1);
+const full=process.env.FULL_ROSTER==='1';
 const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
@@ -29,7 +31,7 @@ const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
       window.requestAnimationFrame=fn=>fn.name==='gameLoop'?0:frame(fn);
     });
     await page.goto(source);
-    const result=await page.evaluate(async ({n,seed})=>{
+    const result=await page.evaluate(async ({n,seed,full})=>{
       const before=Math.random;
       Math.random=ChickRoutes.rng(seed+':session');
       const read=v=>Math.round(v*100)/100;
@@ -73,6 +75,19 @@ const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
           phase5DispatchChick(chick);
           const egg=phase5.eggs.find(x=>x.route==='risk');
           player.x=egg.x;player.y=egg.y;chick.x=player.x;chick.y=player.y;
+          if(full){
+            phase5DispatchChick(chick);
+            for(let i=1;i<=7;i++){
+              const member=phase4hCreateChick();member.atCoop=false;member.trainingLevel=3;
+              member.health=member.maxHealth=240;member.radius=11;
+              const angle=i*Math.PI*2/7;
+              const pos=phase4jNearestFree(player.x+Math.cos(angle)*49,player.y+Math.sin(angle)*49,15);
+              Object.assign(member,pos);
+              const kit=[i%2?'rotary':'storm-spear',i%2?'frost':'pulse',i%3?'armor':'banner',i%4?'heal':'overdrive'];
+              member.equipment=kit.map(id=>{const item=phase5AddItem(id,2);item.ownerId=member.id;return item.uid;});
+              chicks.push(member);
+            }
+          }
           updateCamera(0,true);update(1/60);
           for(let i=0;i<18;i++){
             const a=i*2.39996,d=300+32*i;
@@ -130,10 +145,10 @@ const views=(process.env.PERF_VIEWS||'desktop,mobile').split(',');
       Math.random=before;
       return {resetMs:dist(init.slice(2)),escapeMs:dist(escape.slice(2)),
         lineOfSight100Ms:dist(lines.slice(2)),visible,calm,rush};
-    },{n,seed});
+    },{n,seed,full});
     assert.deepEqual(errors,[]);
     assert(result.calm.frames>0&&result.rush.frames>0);
-    console.log(JSON.stringify({seed,view,slow,...result}));
+    console.log(JSON.stringify({seed,view,slow,full,...result}));
     await page.close();
   }
  } finally {await browser.close();}

@@ -53,8 +53,17 @@ function stage4ePointSegmentDistanceSquared(px, py, ax, ay, bx, by) {
   return dx * dx + dy * dy;
 }
 
+function stage4eSpearFlightTime(speed = player.projectileSpeed) {
+  return player.attackRange / speed * (1 + 1 / 1.16);
+}
+
 performSpearAttack = function performStage4eSpearVolley() {
-  if (player.spearBusy || spearShots.length > 0) return false;
+  if (player.spearBusy || spearShots.length > 0) {
+    // The attack timer expired before the spear returned. Ignore only the
+    // target-search retry delay, not an actual weapon cooldown.
+    if (attackTimer <= 0) player.spearWaitingForReturn = true;
+    return false;
+  }
   const target = nearestLivingFox(player.attackRange);
   if (!target) return false;
 
@@ -67,6 +76,7 @@ performSpearAttack = function performStage4eSpearVolley() {
     performSpearDash(dashDirection);
   }
 
+  player.spearWaitingForReturn = false;
   player.spearBusy = true;
   const count = clamp(Math.floor(player.spearCount || 1), 1, 6);
   for (const volley of stage4eSpearVolleyDirections(direction, count)) {
@@ -190,6 +200,8 @@ updateSpearShots = function updateStage4eSpearShots(deltaTime) {
 
   if (hadShots && spearShots.length === 0 && player && player.weapon === 'spear') {
     player.spearBusy = false;
+    if (player.spearWaitingForReturn) attackTimer = 0;
+    player.spearWaitingForReturn = false;
   }
 };
 

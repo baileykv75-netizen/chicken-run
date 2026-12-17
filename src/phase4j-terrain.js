@@ -400,7 +400,8 @@ drawWorld=function drawPhase4jWorld(){
 const phase4jFoxDrawBase=drawFox;
 drawFox=function drawPhase4jConcealedFox(fox){
   context.save();
-  if(!fox.carrying && phase4jBushAt(fox.x,fox.y) &&
+  if(!fox.carrying && !['windup','stalkTell','callTell','chargeTell','swipeTell'].includes(fox.phase4gMode) &&
+    phase4jBushAt(fox.x,fox.y) &&
     phase4jDistSq(player.x,player.y,fox.x,fox.y)>95**2)
     context.globalAlpha*=.46;
   phase4jFoxDrawBase(fox);

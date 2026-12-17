@@ -118,7 +118,7 @@ function phase5RefillEggs() {
   const useSeed = phase6.seed;
   const planned = ChickRoutes.plan({
     seed: useSeed, round: phase5.deliveries, world, coop: phase5Coop(),
-    clear: phase4jReachable, existing: phase5.eggs, landmarks:phase8Landmarks(),
+    clear: phase4jReachable, existing: phase5.eggs, landmarks:phase8Landmarks(), spacing:800,
   });
   phase5.eggs.push(...planned.slice(0, 3-phase5.eggs.length));
 }

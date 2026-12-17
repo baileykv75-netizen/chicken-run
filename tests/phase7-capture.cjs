@@ -60,13 +60,14 @@ const url = process.env.GAME_URL || pathToFileURL(resolve(__dirname, '../index.h
       Object.assign(charger,{x:700,y:500,speed:140,phase4gKind:'charger',phase4gMode:'pursue',
         phase4gClock:0,phase4gCooldown:0,phase4gFacing:{x:1,y:0}});
       player.x=920;player.y=500;
-      phase4j.solids=[{kind:'rock',x:815,y:500,r:35}];
+      // Sight clears the rock edge, but the fox's wider body cannot.
+      phase4j.solids=[{kind:'rock',x:790,y:539,r:35}];
       phase4gUpdateElite(charger,.016);
       const corridor=charger.phase4gTelegraph;
       player.x=500;player.y=625;charger.speed=290;
       drawWorld();
       for(let i=0;i<100&&charger.phase4gMode!=='recover';i++)phase4gUpdateElite(charger,.016);
-      const locked=corridor.dir.x>.99 && charger.x>700 && charger.x<767 && charger.y===500
+      const locked=!!corridor && corridor.dir.x>.99 && charger.x>700 && charger.x<767 && charger.y===500
         && charger.phase4gMode==='recover' && charger.x<=700+corridor.length+.001;
       const {fox:guard,chick:wounded}=fight();
       guard.x+=150;wounded.downedFor=2.2;

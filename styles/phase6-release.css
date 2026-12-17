@@ -42,3 +42,24 @@
 
 /* Field report line breaks are data, not multiple UI panels. */
 #resultText { white-space: pre-line; line-height: 1.58; }
+
+/* Keep compass and tappable egg pins out of narrow-screen HUD rows. */
+@media (max-width:699px) and (orientation:portrait) {
+  #hud .hud-top {gap:4px;align-items:flex-start}
+  #hud .hud-left {min-width:0}
+  #hud .pill {border-width:2px;padding:4px 6px;font-size:12px;white-space:nowrap}
+  #hud .phase4f-pill {display:none}
+  #hud .hud-actions {gap:5px;margin-left:3px}
+  #hud .icon-button {width:41px;height:41px;flex:none}
+  #hud .timer {min-width:46px;flex:none;margin:1px 0 0;padding:5px 6px;font-size:12px}
+  #hud .xp-track {height:10px;margin-top:6px;width:min(43vw,170px)}
+  #phase6Direction {top:calc(max(10px,env(safe-area-inset-top)) + 79px);left:10px;font-size:11px;padding:6px 8px;max-width:135px}
+  #phase6Legend {max-width:149px}
+}
+@media (max-width:370px) and (orientation:portrait) {
+  #hud .fox-count-pill {display:none}
+  #hud .pill {padding-inline:5px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .xp-bar::after,.combo-toast {animation:none!important}
+}

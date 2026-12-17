@@ -2,7 +2,7 @@
 // Retains the old rocks/logs/shrubs/mud vocabulary and one connected play area.
 const PHASE8_LANDMARK_SPECS=[
   {name:'白石坡',kind:'stone',u:.47,v:.18,r:208,angle:.2},
-  {name:'穿篱径',kind:'hedge',u:.76,v:.29,r:220,angle:.80},
+  {name:'穿篱径',kind:'hedge',u:.69,v:.31,r:220,angle:.80},
   {name:'浅泥湾',kind:'mud',u:.37,v:.69,r:234,angle:-.55},
   {name:'断木坪',kind:'logs',u:.72,v:.76,r:232,angle:-.63},
 ];
@@ -167,20 +167,25 @@ phase4jSteer=function phase8SteerClusters(entity,tx,ty){
   if(tactic||entity.carrying)return phase8LocalSteer(entity,tx,ty);
   const distance=(entity.x-tx)**2+(entity.y-ty)**2;
   const tracking=entity.phase8Nav;
+  // Test shortcuts with the local steering clearance. Reserve the
+  // tighter corridor for actual grid edges, not optional corner cuts.
   const r=(entity.radius||14)+1;
   if(tracking?.path&&(tx-tracking.tx)**2+(ty-tracking.ty)**2<140**2){
     const path=tracking.path;
-    if(distance<190**2&&phase4jLineClear(entity.x,entity.y,tx,ty,r))tracking.path=null;
+    if(distance<190**2&&phase4jLineClear(entity.x,entity.y,tx,ty,r+1))tracking.path=null;
     else {
       // Skip at most a few nodes per steer. A corner can only be bypassed
       // after a real clearance check from the current physical location.
       for(let i=Math.min(4,path.length-1);i>0;i--){
-        if(phase4jLineClear(entity.x,entity.y,path[i].x,path[i].y,r)){
+        if(phase4jLineClear(entity.x,entity.y,path[i].x,path[i].y,r+1)){
           path.splice(0,i);break;
         }
       }
       const p=path[0];
-      if(p&&Math.hypot(p.x-entity.x,p.y-entity.y)<8)path.shift();
+      // A grid edge was checked from the exact waypoint; discarding it
+      // early at an inside bend may expose the solid again.
+      if(p&&Math.hypot(p.x-entity.x,p.y-entity.y)<8&&
+        (!path[1]||phase4jLineClear(entity.x,entity.y,path[1].x,path[1].y,r)))path.shift();
       const next=path[0];
       if(next&&phase4jLineClear(entity.x,entity.y,next.x,next.y,r))
         return normalized(next.x-entity.x,next.y-entity.y);
@@ -196,9 +201,11 @@ phase4jSteer=function phase8SteerClusters(entity,tx,ty){
     if(phase8PlanFrame!==frame){phase8PlanFrame=frame;phase8PlanCount=0;}
     if(phase8PlanCount<2){
       old.when=elapsed;
-      if(!phase4jLineClear(entity.x,entity.y,tx,ty,r)){
+      if(!phase4jLineClear(entity.x,entity.y,tx,ty,r+1)){
         phase8PlanCount++;
         old.path=phase8PlanTravel(entity,tx,ty,r);
+        // A stale tangent would pull the follower back after a grid turn.
+        if(old.path){entity.phase4jPath=null;entity.phase4jWaypoint=null;}
         if(old.path?.length>1)return phase8SteerClusters(entity,tx,ty);
       }
     }

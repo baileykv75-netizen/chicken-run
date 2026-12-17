@@ -213,10 +213,11 @@ function phase4gDrawCharge(fox) {
   context.translate(start.x,start.y);
   context.rotate(Math.atan2(lock.dir.y,lock.dir.x));
   const radius=(fox.radius||15)+7;
-  context.fillStyle='rgba(174,69,45,.17)';
+  const isPounce=fox.phase4gKind==='stalker';
+  context.fillStyle=isPounce?'rgba(121,78,89,.20)':'rgba(174,69,45,.17)';
   context.fillRect(0,-radius,lock.length,radius*2);
-  context.strokeStyle='#aa4938';context.lineWidth=3;
-  context.setLineDash([8,6]);context.beginPath();
+  context.strokeStyle=isPounce?'#784e59':'#aa4938';context.lineWidth=3;
+  context.setLineDash(isPounce?[3,5]:[8,6]);context.beginPath();
   context.moveTo(0,0);context.lineTo(lock.length,0);context.stroke();
   context.setLineDash([]);context.beginPath();
   context.moveTo(lock.length-9,-7);context.lineTo(lock.length,0);
@@ -494,38 +495,43 @@ drawFox = function drawPhase4gFox(fox) {
     context.lineWidth=3;context.beginPath();context.arc(fox.x,fox.y,116,0,Math.PI*2);
     context.fill();context.stroke();
   }
+  const angle=Math.atan2(face.y,face.x),left=face.x<0;
+  const key=boss||kind==='charger'?'foxBrute':kind==='stalker'?'foxSwift':'foxNormal';
+  const size=boss?79:kind==='charger'?62:kind==='stalker'?48:54;
+  const tall=boss?62:kind==='charger'?47:kind==='stalker'?31:39;
+  const tilt=(left?-1:1)*Math.asin(Math.sin(angle))*.28;
+  const ready=typeof stage4d2DrawImage==='function'&&stage4d2DrawImage(
+    key,fox.x,fox.y,size,tall,tilt,left,fox.hitFlash>0?.62:1);
   context.translate(fox.x, fox.y);
-  context.rotate(Math.atan2(face.y, face.x));
-  const coat = boss ? '#b77359' : kind === 'stalker' ? '#a29368' :
-    kind === 'charger' ? '#c18d65' : '#b78c6e';
-  const ear = boss ? '#865547' : '#92694e';
-  context.fillStyle = 'rgba(72,69,56,.16)';
-  context.beginPath(); context.ellipse(0,radius*.48,radius*1.1,radius*.37,0,0,Math.PI*2); context.fill();
-  context.fillStyle = coat;
-  context.beginPath(); context.ellipse(-radius*.1,0,radius*1.0,radius*.7,0,0,Math.PI*2);context.fill();
-  context.fillStyle = ear;
-  for (const side of [-1,1]) {
-    context.beginPath();context.moveTo(radius*.12,side*radius*.36);
-    context.lineTo(radius*.2,side*radius*.85);context.lineTo(radius*.62,side*radius*.42);context.fill();
+  if(!ready){
+    // Asset failure still preserves enemy shape and all attack signs.
+    context.save();context.rotate(angle);
+    context.fillStyle=kind==='stalker'?'#a29368':'#bd875e';
+    context.strokeStyle='#715140';context.lineWidth=2;
+    context.beginPath();context.ellipse(-radius*.1,0,radius,radius*.65,0,0,Math.PI*2);context.fill();context.stroke();
+    context.fillStyle='#e9d5b0';
+    context.beginPath();context.ellipse(radius*.45,2,radius*.44,radius*.29,0,0,Math.PI*2);context.fill();
+    context.restore();
   }
-  context.fillStyle = '#ead8b8';
-  context.beginPath();context.ellipse(radius*.49,radius*.08,radius*.46,radius*.39,0,0,Math.PI*2);context.fill();
-  context.fillStyle = '#473d34';
-  context.beginPath();context.arc(radius*.66,-radius*.09,Math.max(2,radius*.065),0,Math.PI*2);context.fill();
-  context.beginPath();context.arc(radius*.78,radius*.13,Math.max(2,radius*.065),0,Math.PI*2);context.fill();
-  if (kind === 'caller') {
-    context.strokeStyle = '#697e74';context.lineWidth = 5;
-    context.beginPath();context.moveTo(-radius*.38,-radius*.4);context.lineTo(-radius*.35,radius*.42);context.stroke();
-  }
-  if (kind === 'charger') {
-    context.strokeStyle = '#796c60';context.lineWidth = 6;
-    context.beginPath();context.arc(-radius*.25,0,radius*.58,-1.25,1.25);context.stroke();
-  }
-  if (boss) {
-    context.fillStyle = '#b6a16f';
-    context.beginPath();context.moveTo(-radius*.32,-radius*.38);context.lineTo(-radius*.22,-radius*.95);
-    context.lineTo(radius*.1,-radius*.62);context.lineTo(radius*.42,-radius*.92);
-    context.lineTo(radius*.52,-radius*.34);context.closePath();context.fill();
+  // A small shape mark supplements silhouettes and colors at phone scale:
+  // slanted feather (hunter), shoulder wrap (charger), round bell (caller).
+  context.rotate(tilt);context.scale(left?-1:1,1);
+  context.strokeStyle='#5a4637';context.lineWidth=1.3;
+  if(kind==='stalker'){
+    context.fillStyle='#9b7780';context.beginPath();
+    context.moveTo(-9,-11);context.lineTo(1,-17);context.lineTo(-2,-9);
+    context.closePath();context.fill();context.stroke();
+  }else if(kind==='charger'){
+    context.fillStyle='#ad542e';context.beginPath();context.roundRect(-9,-11,12,14,3);
+    context.fill();context.stroke();
+    context.strokeStyle='#e7b477';context.beginPath();context.moveTo(-7,-7);context.lineTo(1,-7);context.stroke();
+  }else if(kind==='caller'){
+    context.fillStyle='#5b7f70';context.beginPath();context.arc(3,7,5.7,0,Math.PI*2);context.fill();context.stroke();
+    context.fillStyle='#efc47a';context.beginPath();context.arc(3,8,2,0,Math.PI*2);context.fill();
+  }else if(boss){
+    context.fillStyle='#d9ad64';context.beginPath();context.moveTo(1,-19);context.lineTo(0,-26);
+    context.lineTo(7,-22);context.lineTo(13,-27);context.lineTo(14,-19);
+    context.closePath();context.fill();context.stroke();
   }
   context.restore();
   if (fox.health < fox.maxHealth) {

@@ -97,7 +97,28 @@ const {chromium} = require('playwright');
       forceOffer('knife-shield');
       check(player.stage4dWatchPartners && player.knifeShieldCharges === 1,'combination did not activate');
 
+      check(stage4dCurrentRecords().find(c=>c.id==='brucie').description.includes('8 秒'),'stale combo cooldown');
+
+      fresh('sword');
+      forceOffer('break-cauldron');
+      const carrier = at(45), captive = chicks[0];
+      captive.atCoop = false;
+      carrier.xp = 0;
+      foxes = [carrier];
+      function grab() { carrier.carrying = captive; captive.carriedBy = carrier; }
+      grab();
+      damageFox(carrier,5,{x:1,y:0},0,0.8);
+      check(!carrier.carrying && !player.cauldronEnergy,'stagger must not earn kill bonus');
+      grab();
+      damageFox(carrier,20000,{x:1,y:0},0);
+      check(player.cauldronEnergy===3,'carrier defeat charge');
+      stage4cChargeCauldron(2);
+      updateHud(true);
+      check([ui.cauldronPill.title,stage4e3CauldronToast.textContent,stage4dCurrentRecords()[0].description]
+        .every(text=>text.includes('击败叼鸡狐额外 +2')),'inconsistent rules');
+
       fresh('hammer');
+      check(stage4e3CauldronToast.classList.contains('hidden'),'stale cauldron notice');
       gainExperience(15);
       const expected = stage4e2PendingUpgrades + 1;
       check(expected >= 3,'multi-level fixture');
@@ -119,6 +140,64 @@ const {chromium} = require('playwright');
       check(target.health === 10000,'free attack');
       update(0.002);
       check(target.health < 10000 && Math.abs(attackTimer-player.attackInterval) < 1e-8,'first attack after cooldown');
+
+      // Run actual attack ticks, not just tooltip assertions. Bare spear is
+      // flight-limited, while a sufficiently fast return or rifle is not.
+      const cadence = (mode, tier, hz) => {
+        fresh('spear');
+        spawnTimer = 999;
+        if (mode === 'fast') {
+          for (let n=0;n<7;n++) weaponUpgrades().find(c=>c.id==='spear-return-force').apply();
+        } else if (mode === 'rifle') activateGunWorldline();
+        const rate = commonUpgrades().find(c=>c.id==='rate');
+        if (mode === 'bare') check(!stage4bCanImprove(rate),'unusable flight-limited rate');
+        for (let n=0;n<tier;n++) {
+          if (mode !== 'bare') check(stage4bCanImprove(rate),'valid acceleration hidden '+mode);
+          // Also exercise old builds which already own a now-hidden card.
+          rate.apply();
+        }
+        const dummy = at(145);
+        foxes = [dummy];
+        attackTimer = 0;
+        player.dashEvery = 0;
+        const frames = [];
+        for (let n=0;n<hz*5 && frames.length<4;n++) {
+          dummy.x = player.x+145;dummy.y = player.y;
+          const throws = player.spearThrows;
+          update(1/hz);
+          if (player.spearThrows > throws) frames.push(n);
+        }
+        check(frames.length === 4 && dummy.health < 10000,'missed real attacks '+mode);
+        return (frames[3]-frames[0])/(3*hz);
+      };
+      const cadenceMs = {};
+      for (const hz of [30,60,120]) {
+        for (const mode of ['bare','fast','rifle']) {
+          const timings = [0,1,2,3].map(n=>Math.round(1000*cadence(mode,n,hz)));
+          check(timings.slice(1).every((t,i)=>mode==='bare' ? t===timings[i] : t<timings[i]),
+            'cadence regression '+mode+' '+hz+' '+timings);
+          if (hz===60) cadenceMs[mode] = timings;
+        }
+      }
+
+      // A pending follow-up belongs to the current player and simulation,
+      // not a timeout that can damage a new run or a newly evolved weapon.
+      for (const next of ['normal','restart','evolve']) {
+        fresh('sword');
+        player.doubleSlashChance = 1;
+        let victim = at(48);
+        foxes = [victim];
+        check(performWeaponAttack(),'failed to start slash');
+        if (next === 'restart') {
+          fresh('sword');victim = at(48);foxes = [victim];
+        } else if (next === 'evolve') activateGunWorldline();
+        attackTimer = 1;
+        const hp = victim.health;
+        update(0.05);
+        check(victim.health === hp,'instant duplicate hit');
+        update(0.05);
+        check(next === 'normal' ? victim.health < hp : victim.health === hp,'stale double slash '+next);
+      }
 
       fresh('spear');
       player.attackInterval = 0.3;
@@ -144,7 +223,7 @@ const {chromium} = require('playwright');
         const oldTotal = (count%2 ? 1 : 0) + (count-count%2)*player.spearSideDamage;
         check(Math.abs(volley.reduce((sum,v)=>sum+v.multiplier,0)-oldTotal)<1e-9,'unbudgeted damage');
       }
-      return {hands, expected, volleyCounts:6};
+      return {hands, expected, volleyCounts:6, cadenceMs};
     });
     console.log('skill selection and weapon growth',report);
 
@@ -183,12 +262,20 @@ const {chromium} = require('playwright');
       state,...['upgradePanel','pausePanel','buildPanel','resultPanel'].filter(id=>!ui[id].classList.contains('hidden'))
     ]);
     await page.evaluate(()=>{
-      const stale = {'chick-awaken':{id:'chick-awaken',name:'不可被抓',rarity:'旧版'}, 'chicken-hill':null};
+      const stale = {'chick-awaken':{id:'chick-awaken',name:'不可被抓',rarity:'旧版'}, 'chicken-hill':null,
+        'break-cauldron':{id:'break-cauldron',name:'助我破鼎',rarity:'机制',description:'救鸡额外 +2'}};
       localStorage.setItem(STAGE4D_SEEN_KEY,JSON.stringify({...stage4dReadSeen(),...stale}));
     });
     await page.click('#buildButton');
     assert.deepEqual(await modalState(),['upgrading','buildPanel']);
-    assert.ok(!/不可被抓|历练|觉醒/.test(await page.locator('#codexList').innerText()));
+    const ledger = await page.locator('#codexList').innerText();
+    assert.ok(!/不可被抓|历练|觉醒|救鸡额外/.test(ledger) && ledger.includes('击败叼鸡狐额外 +2'));
+    assert.ok(await page.evaluate(()=>{
+      const before = stage4bLastChoices.join();
+      ui.rerollButton.click();
+      ui.upgradeChoices.children[0].click();
+      return !stage4bRerollUsed && state==='upgrading' && stage4bLastChoices.join()===before;
+    }),'hidden controls spent a level');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Space');
     assert.deepEqual(await modalState(),['upgrading','upgradePanel']);

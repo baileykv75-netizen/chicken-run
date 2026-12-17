@@ -23,7 +23,7 @@ const STAGE4D_COMBOS = {
   },
   'tech-leap': {
     icon: '🔫🏺', name: '技术跃迁',
-    description: '枪械世界线接入鼎火体系：立即获得鼎火，并缩短枪械攻击间隔。',
+    description: '枪械攻击间隔缩短 7%；尚未超限时额外获得 5 点鼎火。',
   },
 };
 
@@ -31,6 +31,9 @@ const stage4dRetired = new Set(['chick-awaken','rogue-cultivation','chicken-hill
 function stage4dReadSeen() {
   try {
     const seen = JSON.parse(window.localStorage.getItem(STAGE4D_SEEN_KEY) || '{}');
+    if (seen?.['break-cauldron']?.id === 'break-cauldron') {
+      seen['break-cauldron'].description = STAGE4C_CAULDRON_DESC;
+    }
     // Older saves can contain permanent protection, scouting and other cards
     // no longer offered in the homecoming game. Leave valid discoveries intact.
     return Object.fromEntries(Object.entries(seen).filter(([id, card]) =>
@@ -98,7 +101,7 @@ function stage4dAnnounceCombo(comboId) {
   playStage4dSound('combo');
   stage4dToastTimer = window.setTimeout(() => {
     ui.comboToast.classList.remove('show');
-    window.setTimeout(() => ui.comboToast.classList.add('hidden'), 220);
+    stage4dToastTimer = window.setTimeout(() => ui.comboToast.classList.add('hidden'), 220);
   }, 3100);
 }
 
@@ -142,7 +145,11 @@ function stage4dCurrentRecords() {
   const counts = player.stage4dAcquired || {};
   const metadata = player.stage4dAcquiredMeta || {};
   for (const [id, count] of Object.entries(counts)) {
-    records.push({ ...metadata[id], id, count });
+    const record = { ...metadata[id], id, count };
+    if (id === 'brucie' && player.stage4dWatchPartners) {
+      record.description = '守望相助：每 8 秒召来' + (count >= 3 ? '两只' : '一只') + '牧犬，优先扑向叼鸡的狐狸。';
+    }
+    records.push(record);
   }
   return records.sort((a, b) => (a.rarity || '').localeCompare(b.rarity || '') || a.name.localeCompare(b.name));
 }

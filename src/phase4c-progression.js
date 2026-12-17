@@ -3,6 +3,8 @@ ui.cauldronPill = document.querySelector('#cauldronPill');
 ui.cauldronEnergy = document.querySelector('#cauldronEnergy');
 
 const STAGE4C_CAULDRON_GOAL = 20;
+const STAGE4C_CAULDRON_RULES = '击败蛮力狐 +3，其余狐狸 +1；击败叼鸡狐额外 +2';
+const STAGE4C_CAULDRON_DESC = STAGE4C_CAULDRON_RULES + '。攒满 20 点鼎火，下次升级可选一条超限路线。';
 let stage4cDelayedSlams = [];
 
 const stage4cProgressionResetBase = resetGame;
@@ -147,7 +149,7 @@ currentSkillDefinitions = function currentStage4cSkills() {
     maxLevel: 1,
     minPlayerLevel: 4,
     name: '助我破鼎',
-    description: () => '击败狐狸与救回小鸡积攒鼎火；满鼎后解锁当前武器的超限二选一',
+    description: () => STAGE4C_CAULDRON_DESC,
     apply: () => {
       setSkillLevel('break-cauldron', 1);
       player.cauldronEnergy = 0;
@@ -236,6 +238,13 @@ function stage4cUpdateDelayedSlams(deltaTime) {
 
 const stage4cProgressionUpdateBase = update;
 update = function updateStage4cProgression(deltaTime) {
+  if (state === 'playing' && player?.followupSlashFor > 0) {
+    player.followupSlashFor -= deltaTime;
+    if (player.followupSlashFor <= 1e-8) {
+      player.followupSlashFor = 0;
+      if (player.weapon === 'sword' && !player.gunMode) performSwordAttack(true);
+    }
+  }
   stage4cProgressionUpdateBase(deltaTime);
   if (!player) return;
   player.chaseLightCooldown = Math.max(0, (player.chaseLightCooldown || 0) - deltaTime);

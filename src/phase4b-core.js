@@ -204,7 +204,7 @@ function currentSkillDefinitions() {
       name: '结束冷兵器时代',
       description: () => {
         if (player.weapon === 'sword') return '长剑转化为左轮：继承扇形与连斩，改为中距离多目标射击';
-        if (player.weapon === 'spear') return '长枪转化为步枪：继承穿透与第四击位移，改为直线射击';
+        if (player.weapon === 'spear') return '长枪转化为步枪：继承穿透、齐射和突进频率，改为直线射击';
         return '大锤转化为霰弹枪：继承击退与眩晕，改为近距离扇形爆发';
       },
       apply: () => activateGunWorldline(),
@@ -241,7 +241,12 @@ function stage4bCanImprove({ id }) {
     case 'armor': return player.armor < 0.6;
     case 'sword-double': return (player.doubleSlashChance || 0) < 0.75;
     case 'revolver-chamber': return (player.revolverTargets || 3) < 7;
-    case 'rate': return player.attackInterval > 0.32;
+    case 'rate':
+      if (player.attackInterval <= 0.32) return false;
+      // Spear must return before the next cast. Reserve one slow frame for
+      // rounding instead of offering a faster timer the player cannot use.
+      return player.weapon !== 'spear' || player.gunMode ||
+        Math.max(0.32, player.attackInterval * 0.9) >= stage4eSpearFlightTime() + 0.033;
     case 'revolver-draw': return player.attackInterval > 0.24;
     case 'rifle-bolt': return player.attackInterval > 0.28;
     default: return true;
@@ -322,7 +327,7 @@ function stage4bCardInfo(card) {
   const dual = (id === 'brucie' && skillLevel('knife-shield') || id === 'knife-shield' && skillLevel('brucie')) && !p.stage4dWatchPartners;
   const tech = (id === 'break-cauldron' && p.gunMode || id === 'end-cold-weapons' && skillLevel('break-cauldron')) && !p.stage4dTechLeap;
   const rankLabel = card.maxLevel > 1 ? ' · ' + (rank + 1) + '/' + card.maxLevel : '';
-  const combo = dual ? '守望相助 · 犬援更快，补盾' : tech ? '技术跃迁 · 提速补火' : '';
+  const combo = dual ? '守望相助 · 犬援更快，补盾' : tech ? (p.overlimitChosen ? '技术跃迁 · 提速' : '技术跃迁 · 提速补火') : '';
   const detail = typeof card.description === 'function' ? card.description() : card.description;
   const stat = (role, text, effect = detail) => ({role:role + rankLabel, text, effect, combo});
   switch (id) {
@@ -336,7 +341,7 @@ function stage4bCardInfo(card) {
       return stat('救援', (rank === 2 ? '双犬' : '牧犬') + ' · 每 ' + cd + ' 秒', ['优先扑向叼鸡的狐狸，每口定身 0.65 秒。','每口伤害 12 → 18，定身延长至 0.9 秒。','两只牧犬分别追敌，每口定身 0.9 秒。'][rank]);
     }
     case 'knife-shield': return stat('格挡', ['每 3 击蓄 1 盾', '反击伤害 +30%', '每 2 击蓄盾 · 存 2 盾'][rank], ['立即补盾。贴身时挡住碰撞，震退周围狐狸。','贴身触发时按武器反击，短暂无敌。','再次提高反击伤害，可连续应对围攻。'][rank]);
-    case 'break-cauldron': return stat('蓄势', '集满 20 鼎火开超限', '击败狐狸 +1，蛮力狐 +3。击败叼鸡狐额外 +2。');
+    case 'break-cauldron': return stat('蓄势', '集满 20 鼎火开超限', STAGE4C_CAULDRON_RULES + '。');
     case 'end-cold-weapons': return stat('转型', current + ' → ' + evolved, ({sword:'保留剑气和连击，改为多目标射击。本局不可撤销。',spear:'保留穿透、齐射和突进，改为直线射击。本局不可撤销。',hammer:'保留击退和眩晕，改为扇形爆发。本局不可撤销。'})[p.weapon]);
     case 'sword-range': return stat('范围', delta('剑长', range, range * 1.2), '扩大斩击范围，提前截住逼近的狐狸。');
     case 'sword-knock': return stat('控场', '击退 +45%', '挥剑扇面变宽，把围上来的狐狸推开。');
@@ -347,7 +352,11 @@ function stage4bCardInfo(card) {
     case 'spear-volley': case 'rifle-volley':
       return stat('齐射', delta(p.gunMode ? '弹道' : '投枪', wave, wave + 1), '增加一条侧翼攻击路线，扩大正面覆盖。');
     case 'spear-edge': return stat('穿透', '往返伤害 +18%', '每支长枪还能额外穿透一只狐狸。');
-    case 'spear-return-force': return stat('回收', '回程 +24% · 枪速 +15%', p.attackInterval > 0.36 ? interval(0.94, 0.36) : '提速已达上限，仍可强化回程。');
+    case 'spear-return-force': {
+      const before = Math.max(p.attackInterval, stage4eSpearFlightTime());
+      const after = Math.max(Math.min(p.attackInterval, Math.max(0.36,p.attackInterval * 0.94)), stage4eSpearFlightTime(p.projectileSpeed * 1.15));
+      return stat('回收', '回程 +24% · 枪速 +15%', after < before ? delta('一轮约', before, after, ' 秒') : '提速已达上限，仍可强化回程。');
+    }
     case 'spear-dash-growth': return stat('机动', '突进距离与伤害 +15%', '每 3 次投枪触发突进，注意避开岩石。');
     case 'revolver-chamber': return stat('群攻', delta('锁定', p.revolverTargets, p.revolverTargets + 1, ' 只'), '每轮多照顾一个目标，适合应付包夹。');
     case 'revolver-draw': return stat('快攻', interval(0.86, 0.24), '缩短攻击间隔，最低 0.24 秒。');
@@ -358,9 +367,11 @@ function stage4bCardInfo(card) {
     case 'shotgun-caliber': return stat('强攻', '伤害 +18% · 击退 +20%', '贴近时爆发更强，击退包围的狐狸。');
     case 'shotgun-spread': return stat('范围', '覆盖半径 +20%', '向更远处延伸扇形火力。');
     case 'shotgun-stun': return stat('控场', delta('眩晕', p.stunDuration * 0.55, (p.stunDuration + 0.32) * 0.55, ' 秒'), '延长近身控制，方便护送小鸡。');
-    case 'sword-ring': return stat('超限 · 群攻', '第三击环斩 · 范围 +12%', '剑气改为环形，左轮最多多锁定两只。');
+    case 'sword-ring': return stat('超限 · 群攻', '第三击环斩 · 范围 +12%', '环形剑气。左轮额外锁定 2 只，上限 7 只。');
     case 'sword-chase': return stat('超限 · 连击', '追击伤害 58%', '击败后自动追击附近目标，适合追杀残血狐狸。');
-    case 'spear-sun': return stat('超限 · 穿透', '齐射 +1 · 穿透 +3', '往返伤害提高 12%，并强化侧翼。');
+    case 'spear-sun': return p.gunMode
+      ? stat('超限 · 穿透', '齐射 +1 · 穿透 +3', '单发伤害提高 12%，并强化侧翼。')
+      : stat('超限 · 穿透', '投枪 +1 · 穿透 +8', '往返基础伤害提高 12%，另有贯日加成。');
     case 'spear-dragon': return stat('超限 · 机动', '突进再接一段', '每 3 次攻击即可连续突进两段，首段距离 +18%。');
     case 'hammer-sky': return stat('超限 · 爆发', '伤害 +12% · 二次震波', '重击后延迟爆发，在同一片区域再次打击。');
     case 'hammer-control': return stat('超限 · 控场', '连锁眩晕 0.42 秒', '击败眩晕中的狐狸，周围狐狸也会被震晕。');
@@ -416,7 +427,7 @@ function renderUpgradeChoices(choices) {
       ${info.combo ? '<span class="upgrade-combo">' + info.combo + '</span>' : ''}
     `;
     button.addEventListener('click', () => {
-      if (state !== 'upgrading' || !button.isConnected) return;
+      if (state !== 'upgrading' || ui.upgradePanel.classList.contains('hidden') || !button.isConnected) return;
       const intervalBefore = player.attackInterval;
       upgrade.apply();
       // Retain the fraction of the attack already earned; no free extra shot.
@@ -450,7 +461,7 @@ showUpgradeChoices = function showStage4bUpgradeChoices() {
 };
 
 function rerollUpgradeChoices() {
-  if (state !== 'upgrading' || stage4bRerollUsed) return;
+  if (state !== 'upgrading' || ui.upgradePanel.classList.contains('hidden') || stage4bRerollUsed) return;
   stage4bRerollUsed = true;
   ui.rerollButton.disabled = true;
   ui.rerollCount.textContent = '0/1';

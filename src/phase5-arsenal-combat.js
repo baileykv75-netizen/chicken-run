@@ -5,6 +5,30 @@ let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[];
 // not equipment purchases; use them to explain a run after returning home.
 const phase5RoleStats={interrupts:0,guards:0,punishes:0};
 const phase5RolePings=[];
+const phase8EmptyGear=Object.freeze([]);
+let phase8GearMemo=new WeakMap(),phase8GearInventory=null,phase8GearCount=-1,phase8GearSerial=-1;
+function phase8CombatLoadout(chick){
+  const stock=phase5Arsenal.items;
+  // Slot reassignment and item removal are physical mutations, never inferred
+  // from the current UI tab. Preserve item objects so cooldown/rank stay live.
+  if(stock!==phase8GearInventory||stock.length!==phase8GearCount||phase5Arsenal.serial!==phase8GearSerial){
+    phase8GearInventory=stock;phase8GearCount=stock.length;phase8GearSerial=phase5Arsenal.serial;
+    phase8GearMemo=new WeakMap();
+  }
+  const slots=chick.equipment||phase8EmptyGear;
+  const prev=phase8GearMemo.get(chick);
+  if(prev&&slots.length===prev.slots.length&&slots.every((uid,i)=>uid===prev.slots[i]))return prev;
+  const pieces=phase5ChickItems(chick);
+  const ordered=pieces.filter(i=>PHASE5_GEAR_BY_ID[i.id].cooldown>0).sort(
+    (a,b)=>Number(PHASE5_GEAR_BY_ID[b.id].category==='控制')-Number(PHASE5_GEAR_BY_ID[a.id].category==='控制'));
+  const byType=Object.create(null);
+  for(const piece of pieces)(byType[piece.id]||=[]).push(piece);
+  const layout={slots:slots.slice(),ordered,byType};
+  phase8GearMemo.set(chick,layout);return layout;
+}
+function phase8CombatItems(chick,id){
+  return phase8CombatLoadout(chick).byType[id]||phase8EmptyGear;
+}
 function phase5RolePing(fox,label,color){
   if(phase5RolePings.length>=8)phase5RolePings.shift();
   phase5RolePings.push({x:fox.x,y:fox.y-34,label,color,until:elapsed+.68});
@@ -75,9 +99,9 @@ function phase5GearOwnerDamage(chick){
   let multiplier=1;
   for(const ally of chicks){
     if(ally.lost||ally.atCoop||ally.carriedBy||(ally.health||0)<=0)continue;
-    const distance=Math.hypot(ally.x-chick.x,ally.y-chick.y);
-    for(const flag of phase5ChickHas(ally,'banner')){
-      if(distance<=130+flag.level*40)multiplier+=.06*flag.level;
+    const distance=(ally.x-chick.x)**2+(ally.y-chick.y)**2;
+    for(const flag of phase8CombatItems(ally,'banner')){
+      if(distance<=(130+flag.level*40)**2)multiplier+=.06*flag.level;
     }
   }
   return Math.min(1.7,multiplier);
@@ -92,7 +116,7 @@ function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
   const dir=normalized(fox.x-source.x,fox.y-source.y);
   damageFox(fox,damage*phase5GearOwnerDamage(chick),dir,knockback,stun,source);
   const dealt=Math.max(0,previous-Math.max(0,fox.health));
-  const siphons=phase5ChickHas(chick,'leech');
+  const siphons=phase8CombatItems(chick,'leech');
   if(siphons.length&&dealt>0&&!chick.lost&&!chick.atCoop&&!chick.carriedBy&&chick.health>0){
     const fraction=Math.min(.32,siphons.reduce((s,i)=>s+.025+i.level*.025,0));
     // Healing requires dealing real damage; no passive recovery in the coop.
@@ -101,11 +125,11 @@ function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
   return dealt;
 }
 function phase5GearDamageReduction(chick){
-  return Math.min(.42,phase5ChickHas(chick,'armor').reduce((s,i)=>s+.045*i.level,0));
+  return Math.min(.42,phase8CombatItems(chick,'armor').reduce((s,i)=>s+.045*i.level,0));
 }
 function phase5GearPreventFatal(chick){
   if(chick.phase5PhoenixUsed)return false;
-  const phoenix=phase5ChickHas(chick,'phoenix')[0];
+  const phoenix=phase8CombatItems(chick,'phoenix')[0];
   if(!phoenix)return false;
   chick.phase5PhoenixUsed=true;chick.phase8PhoenixReady=elapsed+28;
   chick.health=15+phoenix.level*17;
@@ -116,19 +140,19 @@ function phase5GearPreventFatal(chick){
 function phase5GearOnHit(chick,fox){
   // Tier-3 plate armor supplies one emergency barrier per sortie.
   if(!chick.phase5ArmorGuardUsed && chick.health<=chick.maxHealth*.25
-      && phase5ChickHas(chick,'armor').some(item=>item.level>=3)){
+      && phase8CombatItems(chick,'armor').some(item=>item.level>=3)){
     chick.phase5ArmorGuardUsed=true;chick.phase8PlateReady=elapsed+28;
     chick.invulnerableFor=Math.max(chick.invulnerableFor||0,1.35);
     addParticles(chick.x,chick.y,'◇',5);
   }
-  for(const spike of phase5ChickHas(chick,'thorns')){
+  for(const spike of phase8CombatItems(chick,'thorns')){
     if(fox&&!fox.dead)phase5Deal(chick,fox,8+11*spike.level,12+6*spike.level,spike.level>=2?.16:0);
     if(spike.level>=3)
       for(const f of phase5HostileFoxes(chick.x,chick.y,77))
         if(f!==fox)phase5Deal(chick,f,11,26,.12);
   }
   if((chick.health||0)<=chick.maxHealth*.35&&(chick.phase5ShieldReady||0)<=elapsed){
-    const shield=phase5ChickHas(chick,'shield')[0];
+    const shield=phase8CombatItems(chick,'shield')[0];
     if(shield){
       chick.invulnerableFor=Math.max(chick.invulnerableFor||0,.9+shield.level*.35);
       chick.phase5ShieldReady=elapsed+Math.max(5,11-shield.level*2);
@@ -141,7 +165,7 @@ function phase5GearOnHit(chick,fox){
 }
 function phase5GearActive(chick,item){
   const level=item.level;
-  const target=phase5ClosestFox(chick.x,chick.y,260+level*40);
+  const pickTarget=()=>phase5ClosestFox(chick.x,chick.y,260+level*40);
   const direct=(damage,range=260,knock=8,stun=0,elite=false)=>{
     const f=phase5ClosestFox(chick.x,chick.y,range,elite);
     if(!f)return false;
@@ -157,7 +181,6 @@ function phase5GearActive(chick,item){
   };
   switch(item.id){
     case 'rotary': {
-      if(!target)return false;
       const enemies=phase5HostileFoxes(chick.x,chick.y,270+level*30)
         .filter(f=>phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
         .sort((a,b)=>Number(phase5Exposed(b))-Number(phase5Exposed(a))||
@@ -180,6 +203,7 @@ function phase5GearActive(chick,item){
       return hit;
     }
     case 'storm-spear':{
+      const target=pickTarget();
       if(!target)return false;
       const direction=normalized(target.x-chick.x,target.y-chick.y);
       const reach=220+level*45;
@@ -200,6 +224,7 @@ function phase5GearActive(chick,item){
         470+level*80,8,level>=3?.24:0,true);
     }
     case 'grenade':{
+      const target=pickTarget();
       if(!target)return false;
       blast(target.x,target.y,58+level*23,15+level*11,19);
       if(level>=3)phase5BurnZones.push({x:target.x,y:target.y,r:88,life:2.8,tick:0,owner:chick});
@@ -214,7 +239,6 @@ function phase5GearActive(chick,item){
       return hit;
     }
     case 'frost':{
-      if(!target)return false;
       const focus=phase5HostileFoxes(chick.x,chick.y,260+level*40)
         .filter(f=>!['dash','pounce'].includes(f.phase4gMode)&&phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
         .sort((a,b)=>Number(phase5Windup(b))-Number(phase5Windup(a))||
@@ -242,6 +266,7 @@ function phase5GearActive(chick,item){
       addParticles(chick.x,chick.y,'⚡',3);return true;
     }
     case 'gravity':{
+      const target=pickTarget();
       if(!target)return false;
       let moved=0;
       for(const f of phase5HostileFoxes(target.x,target.y,115+level*30)){
@@ -259,7 +284,7 @@ function phase5GearActive(chick,item){
       return true;
     }
     case 'heal':{
-      if(!target)return false;
+      if(!pickTarget())return false;
       let healed=false;
       const targets=level===1?[chick]:chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&Math.hypot(c.x-chick.x,c.y-chick.y)<120+level*35);
       for(const ally of targets){
@@ -271,7 +296,7 @@ function phase5GearActive(chick,item){
       return healed;
     }
     case 'drone':{
-      if(!target)return false;
+      if(!pickTarget())return false;
       const friends=[player,...chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&(c.health||0)>0)]
         .filter(c=>Math.hypot(c.x-chick.x,c.y-chick.y)<165+level*50)
         .filter(c=>(c.health||0)<(c.maxHealth||100));
@@ -281,6 +306,7 @@ function phase5GearActive(chick,item){
       addParticles(friends[0].x,friends[0].y,'+',4);return true;
     }
     case 'lure':{
+      const target=pickTarget();
       if(!target)return false;
       const dummy={x:chick.x+random(-60,60),y:chick.y+random(-60,60),
         radius:4,phase5Dummy:true,protectedFor:0,lost:false};
@@ -291,6 +317,7 @@ function phase5GearActive(chick,item){
       addParticles(dummy.x,dummy.y,'?',3);return true;
     }
     case 'echo':{
+      const target=pickTarget();
       const other=phase5ChickItems(chick).find(g=>g.uid!==item.uid&&PHASE5_GEAR_BY_ID[g.id].category==='火力');
       if(!target)return false;
       return direct(other?(13+level*12)*Math.max(1,other.level*.75):9+level*8,340,5,0);
@@ -342,15 +369,14 @@ function phase5UpdateGearCombat(dt){
   phase5Traps=phase5Traps.filter(t=>t.life>0);
   for(const chick of chicks){
     if(chick.atCoop||chick.lost||chick.carriedBy||(chick.health||0)<=0)continue;
-    const loadout=phase5ChickItems(chick);
-    const armor=loadout.filter(i=>i.id==='armor').sort((a,b)=>b.level-a.level)[0];
+    const layout=phase8CombatLoadout(chick);
+    let armor=null;
+    for(const plate of layout.byType.armor||phase8EmptyGear)
+      if(!armor||plate.level>armor.level)armor=plate;
     if(armor)phase5ArmorGuard(chick,armor);
-    // Apply control before fire within a chick's loadout, regardless of slot order.
-    loadout.sort((a,b)=>Number(PHASE5_GEAR_BY_ID[b.id].category==='控制')-
-      Number(PHASE5_GEAR_BY_ID[a.id].category==='控制'));
-    for(const item of loadout){
+    // Cached control-first order preserves same-tick control/fire combos.
+    for(const item of layout.ordered){
       const type=PHASE5_GEAR_BY_ID[item.id];
-      if(type.cooldown<=0)continue;
       item.cooldown=Math.max(0,(item.cooldown||0)-dt*(chick.phase5OverdriveUntil>elapsed?1.65:1));
       if(item.cooldown>0)continue;
       if(phase5GearActive(chick,item)){
@@ -392,7 +418,7 @@ defeatFox=function defeatPhase5GearFox(fox){
   if(wasAlive&&fox.dead){
     for(const chick of chicks){
       if(chick.lost||chick.atCoop||chick.carriedBy)continue;
-      for(const item of phase5ChickHas(chick,'salvager'))
+      for(const item of phase8CombatItems(chick,'salvager'))
         phase5.gold+=item.level;
     }
   }
@@ -417,7 +443,7 @@ drawWorld=function drawPhase5GearFields(){
   let range=0;
   for(const chick of chicks){
     if(chick.lost||chick.atCoop||chick.carriedBy||chick.health<=0)continue;
-    for(const item of phase5ChickHas(chick,'radar'))range=Math.max(range,350+item.level*200);
+    for(const item of phase8CombatItems(chick,'radar'))range=Math.max(range,350+item.level*200);
   }
   if(range>0){
     context.strokeStyle='#ffd38c';context.lineWidth=2;

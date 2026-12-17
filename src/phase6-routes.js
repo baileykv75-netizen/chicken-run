@@ -26,7 +26,7 @@
 
   // Return NEW eggs only. Never move an outstanding objective while the player
   // is navigating. Prefer an actual obstacle alongside the middle route.
-  function plan({seed = 0, round = 0, world, coop, clear = () => true, existing = [], landmarks = []}) {
+  function plan({seed = 0, round = 0, world, coop, clear = () => true, existing = [], landmarks = [], spacing = 420}) {
     const eggs = [];
     const w = world.width, h = world.height, pad = 140;
     if (!(w > 2 * pad && h > 2 * pad) || existing.length >= 3) return eggs;
@@ -41,6 +41,7 @@
       const anchors=landmarks.filter(place=>(
         route==='short'?['stone']:route==='cover'?['hedge','mud']:['logs']
       ).includes(place.kind));
+      const preferred=anchors.length>1?anchors[Math.floor(rng('atlas/'+id)()*anchors.length)]:null;
       let best = null, score = -Infinity;
       // Bounded search, including on pathological maps. If a distance band
       // is blocked, prefer a nearby free point to spawning inside a solid.
@@ -58,7 +59,7 @@
         if (-miss * 20 + 2 < score) continue;
         let space = 1, blocked = false;
         for (const other of [...existing, ...eggs]) {
-          if (Math.hypot(x - other.x, y - other.y) < 420) { blocked = true; break; }
+          if (Math.hypot(x - other.x, y - other.y) < spacing) { blocked = true; break; }
           const ox = other.x - coop.x, oy = other.y - coop.y;
           const alignment = (dx * ox + dy * oy) / (d * Math.max(1, Math.hypot(ox, oy)));
           space = Math.min(space, 1 - alignment);
@@ -67,7 +68,7 @@
         const covered = route === 'cover' && !clear(x, y, 138);
         const landmark=anchors.find(site=>Math.hypot(x-site.x,y-site.y)<(site.radius||200)+260);
         const quality=-miss*20+Math.min(.45,space)+(covered?.65:0)
-          +(landmark&&miss<.035?.34:0)+next()*.22;
+          +(landmark&&miss<.035?(landmark===preferred?.62:.29):0)+next()*.22;
         if (quality > score) {
           score = quality;
           best = {id, x, y, route, label, color, bonus, hint, ...(landmark?{landmark:landmark.label}:{})};

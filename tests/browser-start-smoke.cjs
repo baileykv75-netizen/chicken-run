@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
     page.on('pageerror',error=>{errors.push(error.stack||String(error));console.error('PAGE ERROR',error.stack||error)});
     page.on('console',msg=>{if(msg.type()==='error')console.error('CONSOLE ERROR',msg.text())});
     page.on('requestfailed',req=>console.error('NETWORK ERROR',req.url(),req.failure()?.errorText));
-    await page.goto('http://127.0.0.1:8765/',{waitUntil:'load'});
+    await page.goto(process.env.GAME_URL||'http://127.0.0.1:8765/',{waitUntil:'load'});
     await page.click('#startButton');
     await page.waitForTimeout(2400);
     const info=await page.evaluate(()=>({
@@ -446,7 +446,7 @@ const { chromium } = require('playwright');
       throw Error('Gear effect runtime failure: '+JSON.stringify(itemEffects));
     const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     mobile.on('pageerror',e=>{errors.push('mobile '+String(e));});
-    await mobile.goto('http://127.0.0.1:8765/',{waitUntil:'load'});
+    await mobile.goto(process.env.GAME_URL||'http://127.0.0.1:8765/',{waitUntil:'load'});
     await mobile.click('#startButton');
     const mobileInfo=await mobile.evaluate(()=>({
       game:state,eggs:phase5.eggs.length,

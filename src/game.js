@@ -784,9 +784,8 @@ function performSwordAttack(extra = false) {
 
   playTone(extra ? 690 : 520, 0.035, 0.025, 'triangle');
   if (!extra && Math.random() < (player.doubleSlashChance || 0)) {
-    window.setTimeout(() => {
-      if (state === 'playing') performSwordAttack(true);
-    }, 100);
+    // Simulation time, owned by this run: pausing must not spend the strike.
+    player.followupSlashFor = 0.1;
   }
   return true;
 }

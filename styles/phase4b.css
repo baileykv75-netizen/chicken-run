@@ -85,6 +85,9 @@
   }
 }
 
+/* Transient rewards must never obscure a card or the ledger on small screens. */
+#app :is(.combo-toast,.cauldron-toast) { z-index:25 }
+
 /* The same timber, cream paper and painted sprites as the coop, without
    relying on the device's emoji fonts to distinguish one skill from another. */
 #upgradePanel {
