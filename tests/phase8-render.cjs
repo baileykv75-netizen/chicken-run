@@ -14,7 +14,8 @@ const assert=require('node:assert/strict');
     page.on('pageerror',e=>errors.push(String(e)));
     await page.addInitScript(()=>{
       window.idleArtProbe=[];
-      window.requestIdleCallback=fn=>window.idleArtProbe.push(fn);
+      // Only run the sprite warmer here; particle and journal idle jobs have separate tests.
+      window.requestIdleCallback=fn=>{if(fn.name==='warmRanchArt')window.idleArtProbe.push(fn)};
       const frame=window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame=fn=>fn.name==='gameLoop'?0:frame(fn);
     });

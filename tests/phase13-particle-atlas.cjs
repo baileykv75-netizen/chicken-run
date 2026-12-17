@@ -9,8 +9,38 @@ const {resolve}=require('node:path');
  try{
   const page=await browser.newPage({viewport:{width:390,height:520},deviceScaleFactor:3,hasTouch:true,isMobile:true});
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-  await page.addInitScript(()=>{const original=requestAnimationFrame;window.requestAnimationFrame=fn=>fn.name==='gameLoop'?0:original(fn);});
+  await page.addInitScript(()=>{window.requestIdleCallback=undefined;const original=requestAnimationFrame;window.requestAnimationFrame=fn=>fn.name==='gameLoop'?0:original(fn);});
   await page.goto(pathToFileURL(resolve(process.argv[2]||'index.html')).href);
+  // Control the browser idle queue without touching render/update. The
+  // regular menu schedules warm-up but must yield immediately on start.
+  const menu=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true});
+  await menu.addInitScript(()=>{
+    window.atlasIdle=[];
+    window.requestIdleCallback=callback=>{if(callback.name==='warmParticleStep')window.atlasIdle.push(callback);return window.atlasIdle.length;};
+    const raf=window.requestAnimationFrame;
+    window.requestAnimationFrame=fn=>fn.name==='gameLoop'?0:raf(fn);
+  });
+  await menu.goto(pathToFileURL(resolve(process.argv[2]||'index.html')).href);
+  const warmed=await menu.evaluate(()=>{
+    const doIdle=budget=>window.atlasIdle.shift()?.({timeRemaining:()=>budget});
+    const initial=stage4cParticleStamps.size,scheduled=window.atlasIdle.length;
+    doIdle(1);const tightBudget=stage4cParticleStamps.size;
+    const snapshots=[];
+    for(let i=0;i<4;i++){doIdle(25);snapshots.push(stage4cParticleStamps.size);}
+    return {initial,scheduled,tightBudget,snapshots,keys:[...stage4cParticleStamps.keys()]};
+  });
+  assert.equal(warmed.initial,0);assert.equal(warmed.scheduled,1);assert.equal(warmed.tightBudget,0);
+  assert.deepEqual(warmed.snapshots,[1,2,3,4]);
+  assert.deepEqual(warmed.keys,['#e86464|!','#e86464|✦','#e86464|💨','#e86464|❄']);
+  await menu.reload();
+  await menu.locator('#startButton').click();
+  assert.equal(await menu.evaluate(()=>{
+    const before=stage4cParticleStamps.size;
+    const pending=window.atlasIdle.shift();
+    if(pending)pending({timeRemaining:()=>30});
+    return stage4cParticleStamps.size-before;
+  }),0,'never prewarm after the player enters the run');
+  await menu.close();
   const evidence=await page.evaluate(()=>{
     context.setTransform(deviceScale,0,0,deviceScale,0,0);
     context.clearRect(0,0,width,height);

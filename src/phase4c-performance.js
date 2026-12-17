@@ -106,6 +106,21 @@ function stage4cParticleStamp(symbol,paint){
   stage4cParticleStamps.set(key,stamp);
   return stamp;
 }
+// Warm only the four common above-35%-health stamps during menu idle
+// time. The browser may skip this entirely; it cannot delay starting a run.
+function phase13WarmParticleAtlas(){
+  if(typeof window.requestIdleCallback!=='function')return;
+  const symbols=['!','✦','💨','❄'];
+  let next=0,tries=0;
+  function warmParticleStep(deadline){
+    if(state!=='menu'||document.hidden)return;
+    if(deadline.timeRemaining()>=10)
+      stage4cParticleStamp(symbols[next++],'#e86464');
+    if(next<symbols.length&&++tries<12)window.requestIdleCallback(warmParticleStep);
+  }
+  window.requestIdleCallback(warmParticleStep);
+}
+phase13WarmParticleAtlas();
 function stage4cDrawParticles(){
   if(!particles.length)return;
   context.save();
