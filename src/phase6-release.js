@@ -52,8 +52,9 @@ function phase6SaveBest(storage,key,seconds){
     return {saved:false,improved:false,best:seconds};
   }
 }
-const phase6Build=()=>player.gunMode?'gun':player.phase10ColdPledge?'cold':'base';
-const PHASE6_BUILD_LABEL={gun:'转枪',cold:'冷兵器专精',base:'未选分支'};
+// An optional refit changes the tradeoff, not the legacy per-weapon fastest time.
+const phase6Build=()=>player.gunMode?(phase14CoverPistol()?'cover-pistol':'gun'):player.phase10ColdPledge?'cold':'base';
+const PHASE6_BUILD_LABEL={gun:'转枪','cover-pistol':'护航手铳',cold:'冷兵器专精',base:'未选分支'};
 function phase6RecordVictory(){
   const seconds=Math.max(1,Math.round(elapsed));
   // Keep the original ordinary/challenge fastest records. This second view
@@ -385,6 +386,7 @@ drawWorld=function drawRouteAmbush(){
   context.save();
   context.textAlign='center';context.textBaseline='middle';
   context.font='bold 15px system-ui,sans-serif';
+  const escorting=phase5.carried||phase5.dropped;
   const warning=phase5.encounter?.warning;
   if(warning&&phase4jVisible(warning.point,22)){
     const {x,y}=warning.point;
@@ -412,10 +414,11 @@ drawWorld=function drawRouteAmbush(){
         context.strokeStyle='#b36d42';context.lineWidth=2;context.stroke();
       }
     }
-    if(!fox.phase6Order)continue;
+    // Coordinated lane marks belong to the current egg only. Actual windups
+    // are still drawn above, including windups from earlier waves.
+    if(!escorting||!fox.phase6Order||!fox.phase5Ambush||fox.phase6Run!==phase5.runs)continue;
     const post=fox.phase6Post;
-    if(post && elapsed<post.until && phase4jVisible(post)&&(!post.forest||
-       (phase5.carried?.route==='cover'&&fox.phase6Run===phase5.runs))){
+    if(post && elapsed<post.until && phase4jVisible(post)&&(!post.forest||phase5.carried?.route==='cover')){
       context.strokeStyle='rgba(155,76,44,.72)';
       context.lineWidth=2.5;
       context.beginPath();context.arc(post.x,post.y,14,0,2*Math.PI);context.stroke();

@@ -19,13 +19,19 @@ const assert=require('node:assert/strict');
    const observed=await page.evaluate(()=>{
     const seed='LONG-CHALLENGE-SEED-0138';
     function win(path,secs,seeded,start='spear',otherSeed=seed){
+      let remaining=[];
       phase6Input.value=seeded?otherSeed:'';
       document.querySelector('[data-weapon='+start+']').click();
       document.querySelector('#startButton').click();
       if(!seeded)phase6.seed=otherSeed; // Represent a generated seed known to the fixture.
-      if(path==='cold'||path==='gun'){
+      if(path==='cold'||path==='gun'||path==='cover-pistol'){
         const skill=currentSkillDefinitions().find(s=>s.id===(path==='cold'?'cold-mastery':'end-cold-weapons'));
         skill.apply();
+        if(path==='cover-pistol'){
+          player.level=8;
+          weaponUpgrades().find(s=>s.id==='revolver-cover').apply();
+          remaining=weaponUpgrades().filter(stage4bCanImprove).map(({id,name,description})=>({id,name,description}));
+        }
       }
       elapsed=secs;phase5Victory();
       const result=ui.resultBest.textContent;
@@ -34,12 +40,14 @@ const assert=require('node:assert/strict');
         ui.resultPanel.scrollWidth<=ui.resultPanel.clientWidth+1;
       const replayAvailable=!replay.classList.contains('hidden')&&replay.offsetWidth>0;
       replay.click();
-      return {result,widthOK,replayAvailable,replaySeed:phase6Input.value};
+      return {result,widthOK,replayAvailable,replaySeed:phase6Input.value,remaining};
     }
     localStorage.setItem(PHASE6_LEGACY_RECORDS,JSON.stringify({'normal:hammer':97}));
     const first=win('cold',142,false),gun=win('gun',131,true),again=win('cold',145,true);
     const faster=win('cold',139,true),base=win('base',170,true);
     const otherWeapon=win('cold',136,true,'sword'),otherSeed=win('cold',151,true,'spear','OTHER-FARM');
+    const left=win('gun',108,true,'sword'),refit=win('cover-pistol',117,true,'sword');
+    const leftAgain=win('gun',111,true,'sword'),refitFaster=win('cover-pistol',109,true,'sword');
     const original=phase6ReadRecords(),specific=phase6ReadRecords(PHASE6_STYLE_RECORDS);
     const oldText=ui.bestText.textContent;
     for(let i=0;i<80;i++)phase6SaveBest(PHASE6_STYLE_RECORDS,'EXTRA-'+i+':spear:base',200+i);
@@ -71,7 +79,7 @@ const assert=require('node:assert/strict');
       const r=document.querySelector(id).getBoundingClientRect();
       return r.height>=44&&r.top>panel.top&&r.bottom<panel.bottom&&r.bottom<innerHeight;
     });
-    return {seed,first,gun,again,faster,base,otherWeapon,otherSeed,original,specific,oldText,
+    return {seed,first,gun,again,faster,base,otherWeapon,otherSeed,left,refit,leftAgain,refitFaster,original,specific,oldText,
       cap:Object.keys(capped).length,oldRetained:Object.hasOwn(capped,'EXTRA-0:spear:base'),
       newest:capped['EXTRA-79:spear:base'],corrupt,denied,controlsFit};
    });
@@ -86,6 +94,14 @@ const assert=require('node:assert/strict');
    assert.equal(observed.again.replaySeed,seed);
    assert.equal(observed.otherSeed.replaySeed,'OTHER-FARM');
    assert.equal(original['normal:hammer'],97);
+   assert.ok(!observed.refit.remaining.some(s=>s.id==='revolver-chamber'));
+   assert.match(observed.refit.remaining.find(s=>s.id==='revolver-fan').description,/仍最多锁定 3 只/);
+   assert.match(observed.left.result,/转枪 · 用时 01:48 · 同地图新纪录/);
+   assert.match(observed.refit.result,/护航手铳 · 用时 01:57 · 同地图新纪录/);
+   assert.match(observed.leftAgain.result,/转枪 · 用时 01:51 · 同地图最佳 01:48/);
+   assert.match(observed.refitFaster.result,/护航手铳 · 用时 01:49 · 同地图新纪录/);
+   assert.deepEqual([specific[seed+':sword:gun'],specific[seed+':sword:cover-pistol'],original[seed+':sword']],[108,109,108]);
+   assert.ok([observed.refit,observed.refitFaster].every(r=>r.widthOK&&r.replayAvailable&&r.replaySeed===seed));
    assert.equal(original['normal:spear'],142);
    assert.equal(original[seed+':spear'],131);
    assert.match(observed.oldText,/最快普通归巢 01:37/);

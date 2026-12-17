@@ -155,6 +155,20 @@ function phase5RefillEggs() {
   });
   phase5.eggs.push(...planned.slice(0, 3-phase5.eggs.length));
 }
+function phase14RouteBanner(copy,seconds){
+  phase5.routeBanner=copy;
+  ui.waveNotice.textContent=copy;
+  ui.waveNotice.classList.remove('hidden');
+  waveNoticeTimer=seconds;
+}
+function phase14EndRouteBanner(){
+  // The boss uses the same DOM node. Only remove the banked route's alert.
+  if(phase5.routeBanner!==undefined&&ui.waveNotice.textContent===phase5.routeBanner){
+    ui.waveNotice.classList.add('hidden');
+    waveNoticeTimer=0;
+  }
+  phase5.routeBanner=undefined;
+}
 function phase5TriggerAmbush() {
   const egg = phase5.carried;
   const home = phase5Coop();
@@ -168,9 +182,7 @@ function phase5TriggerAmbush() {
   phase5.waveLeft = waveRemaining = plan.count;
   phase5.waveTimer = 0;
   phase5.ambushUntil = elapsed + plan.duration;
-  waveNoticeTimer = 3.8;
-  ui.waveNotice.textContent = '⚠ 狐狸潮 · '+(egg?.hint || '背蛋返回鸡棚！');
-  ui.waveNotice.classList.remove('hidden');
+  phase14RouteBanner('⚠ 狐狸潮 · '+(egg?.hint || '背蛋返回鸡棚！'),3.8);
   addParticles(player.x,player.y,'!',6);
   playTone(230,.18,.055,'sawtooth');
 }
@@ -285,6 +297,7 @@ function phase5Deliver() {
     phase5.gold+=routeBonus;routeReward=phase10RoutePayout(phase5.carried);phase5.deliveries++;
     if(phase5.carried.route in phase5RunStats.routes)phase5RunStats.routes[phase5.carried.route]++;
     phase6.directionUntil=0;
+    phase14EndRouteBanner();
     // Banking closes only the reinforcement queue. The chasing foxes
     // keep their HP, targets (unless the target went safely inside) and tells.
     pursuit=foxes.some(fox=>!fox.dead&&!fox.carrying&&fox.phase5Ambush&&
@@ -349,7 +362,7 @@ resetGame = function resetPhase5() {
   phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
-  phase5.patrol=null;phase5.patrolReady=0;
+  phase5.patrol=null;phase5.patrolReady=0;phase5.routeBanner=undefined;
   phase5ResetBase();
   phase4f.pressure=36;phase4f.phase='threat';phase4f.lastDecision='动态压力：警戒';
   phase4i.egg=null;
@@ -563,9 +576,7 @@ function phase13AnnouncePack(incoming,point,redirected=false){
   phase6.directionUntil=elapsed+1.1;
   phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
   const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击退星标头狐，打散同队'}[incoming.route];
-  ui.waveNotice.textContent=(redirected?'⚠ 追兵转向｜':'⚠ 狐狸接近｜')+routeName;
-  ui.waveNotice.classList.remove('hidden');
-  waveNoticeTimer=Math.max(waveNoticeTimer,2.1);
+  phase14RouteBanner((redirected?'⚠ 追兵转向｜':'⚠ 狐狸接近｜')+routeName,Math.max(waveNoticeTimer,2.1));
 }
 updateDirector = function updatePhase5Director(dt) {
   const progress=phase6Progress(),difficulty=phase5Difficulty();

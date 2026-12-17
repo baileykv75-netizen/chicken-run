@@ -127,7 +127,10 @@ function performRevolverAttack() {
   player.swordRhythm = (player.swordRhythm || 0) + 1;
   if (player.swordRhythm % 3 === 0 && typeof stage4cSwordWave === 'function')
     stage4cSwordWave();
-  playTone(760, 0.045, 0.035, 'square');
+  // A successful intercept gets one dry snap instead of its normal shot.
+  // This doesn't add a second oscillator or reuse the small-chick team cue.
+  if(cover)playTone(1010,.056,.026,'triangle');
+  else playTone(760, .045, .035, 'square');
   return true;
 }
 
@@ -196,6 +199,7 @@ const stage4bWeaponUpgrades = weaponUpgrades;
 weaponUpgrades = function stage4bGunUpgrades() {
   if (!player?.gunMode) return stage4bWeaponUpgrades();
   if (player.gunArchetype === 'revolver') {
+    const short=phase14CoverPistol();
     const upgrades=[
       {
         id: 'revolver-chamber', icon: '🎯', name: '扩容弹巢',
@@ -204,16 +208,16 @@ weaponUpgrades = function stage4bGunUpgrades() {
       },
       {
         id: 'revolver-draw', icon: '⚡', name: '快速拔枪',
-        description: '左轮攻击间隔缩短 14%',
+        description: (short?'护航手铳':'左轮')+'攻击间隔缩短 14%',
         apply: () => { player.attackInterval = Math.max(0.24, player.attackInterval * 0.86); },
       },
       {
-        id: 'revolver-fan', icon: '🌀', name: '扇面扫射',
-        description: '继承长剑范围，左轮索敌距离提高 22%',
+        id: 'revolver-fan', icon: '🌀', name: short?'短管准星':'扇面扫射',
+        description: short?'强化护航手铳的索敌距离，每轮仍最多锁定 3 只。':'继承长剑范围，左轮索敌距离提高 22%',
         apply: () => { player.attackRange *= 1.22; },
       },
     ];
-    if(!phase14CoverPistol()&&player.level>=8){
+    if(!short&&player.level>=8){
       const {hurt,rescue}=stage4bDraftContext();
       if(hurt||rescue)return upgrades;
       upgrades.push({
