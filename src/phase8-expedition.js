@@ -6,7 +6,7 @@ const PHASE8_LANDMARK_SPECS=[
   {name:'浅泥湾',kind:'mud',u:.37,v:.69,r:234,angle:-.55},
   {name:'断木坪',kind:'logs',u:.72,v:.76,r:232,angle:-.63},
 ];
-let phase8FieldLandmarks=[],phase8FieldTrails=[];
+let phase8FieldLandmarks=[],phase8FieldTrails=[],phase8TrailTiles=[];
 function phase8Landmarks(){return phase8FieldLandmarks;}
 function phase8Trails(){return phase8FieldTrails;}
 function phase8LandmarkPoint(a,x,y){
@@ -77,6 +77,7 @@ phase4jGenerate=function phase8BuildTerrain(){
       start=end;
     }
   }
+  phase8TrailTiles=phase8BakeTrailTiles(phase8FieldTrails);
 };
 // Fixed, small ground stamps: 4 × 232², allocated at first sight and shared
 // across seeds. These are surface brush marks and do not suggest new cover.
@@ -129,6 +130,90 @@ function phase8BiomeStamp(kind){
   }
   phase8BiomeStamps.set(kind,layer);return layer;
 }
+// Tread and verge are cosmetic: keep the original centreline for the map
+// and navigation. Bake only tiles the existing track touches, once per farm.
+const PHASE8_TRAIL_TILE=384;
+const PHASE8_TRAIL_TINTS=['#b9a2734b','#d6be865f','#ecdaa44c','#526e4257','#b1ac645e'];
+function phase8TrailInk(from,to){
+  const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy);
+  if(length<1)return null;
+  const random=ChickRoutes.rng('tread:'+from.x+':'+from.y+':'+to.x+':'+to.y);
+  const normalX=-dy/length,normalY=dx/length,rows=[];
+  const steps=Math.max(1,Math.ceil(length/16)),bend=(random()-.5)*Math.min(9,length*.045);
+  const point=(t,offset)=>[from.x+dx*t+normalX*offset,from.y+dy*t+normalY*offset];
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,d=Math.sin(t*Math.PI)*bend;
+    rows.push({t,d,l:6+4*random(),r:5+4*random()});
+  }
+  const stroke=new Path2D();
+  for(const [i,row] of rows.entries()){
+    const p=point(row.t,row.d);
+    if(i===0)stroke.moveTo(...p);else stroke.lineTo(...p);
+  }
+  const verge=new Path2D();
+  const edge=(row,sign)=>point(row.t,row.d+sign*(sign===1?row.r:row.l));
+  rows.forEach((r,i)=>i===0?verge.moveTo(...edge(r,1)):verge.lineTo(...edge(r,1)));
+  for(let i=rows.length-1;i>=0;i--)verge.lineTo(...edge(rows[i],-1));
+  verge.closePath();
+  const scuff=new Path2D(),sprig=new Path2D(),seed=new Path2D();
+  for(const {t,d,l,r} of rows){
+    const u=t+(random()-.5)*Math.min(.08,4/length);
+    if(u<=0||u>=1)continue;
+    const side=random()<.5?-1:1;
+    if(random()<.78){
+      const offset=d+(random()-.5)*5,span=1.7+random()*4;
+      scuff.moveTo(...point(u-span/length,offset));scuff.lineTo(...point(u+span/length,offset+side*.85));
+    }
+    if(random()<.70){
+      const [x,y]=point(u,d+side*((side<0?l:r)+1+random()*5));
+      const h=2+random()*2.4;
+      sprig.moveTo(x-2.4,y-h);sprig.lineTo(x,y);sprig.lineTo(x+1.1,y-h*1.25);
+      if(random()<.42)seed.rect(x+1,y-h*1.25-1,2,1.6);
+    }
+  }
+  return {stroke,verge,scuff,sprig,seed};
+}
+function phase8BakeTrailTiles(segments){
+  const regions=new Map(),size=PHASE8_TRAIL_TILE;
+  for(const [from,to] of segments){
+    const ink=phase8TrailInk(from,to);
+    if(!ink)continue;
+    const left=Math.max(0,Math.floor((Math.min(from.x,to.x)-22)/size));
+    const top=Math.max(0,Math.floor((Math.min(from.y,to.y)-22)/size));
+    const right=Math.min(Math.ceil(world.width/size)-1,Math.floor((Math.max(from.x,to.x)+22)/size));
+    const bottom=Math.min(Math.ceil(world.height/size)-1,Math.floor((Math.max(from.y,to.y)+22)/size));
+    for(let ix=left;ix<=right;ix++)for(let iy=top;iy<=bottom;iy++){
+      const key=ix+':'+iy;
+      if(!regions.has(key))regions.set(key,{x:ix*size,y:iy*size,marks:[]});
+      regions.get(key).marks.push(ink);
+    }
+  }
+  return [...regions.values()].map(({x,y,marks})=>{
+    const layer=document.createElement('canvas');
+    // Half-resolution ground ink looks brushed at the normal world zoom.
+    layer.width=layer.height=size/2;
+    const g=layer.getContext('2d');
+    if(!g)return null;
+    g.scale(.5,.5);g.translate(-x,-y);g.lineCap=g.lineJoin='round';
+    // Finish the soil first, then marks so joints don't cover the detail.
+    for(const {stroke,verge} of marks){
+      g.strokeStyle=PHASE8_TRAIL_TINTS[0];g.lineWidth=15;g.stroke(stroke);
+      g.fillStyle=PHASE8_TRAIL_TINTS[1];g.fill(verge);
+    }
+    for(const {scuff,sprig,seed} of marks){
+      g.strokeStyle=PHASE8_TRAIL_TINTS[2];g.lineWidth=1.55;g.stroke(scuff);
+      g.strokeStyle=PHASE8_TRAIL_TINTS[3];g.lineWidth=1.35;g.stroke(sprig);
+      g.fillStyle=PHASE8_TRAIL_TINTS[4];g.fill(seed);
+    }
+    return {x,y,center:{x:x+size/2,y:y+size/2},layer};
+  }).filter(Boolean);
+}
+function phase8DrawTrailInk(){
+  const size=PHASE8_TRAIL_TILE;
+  for(const {x,y,center,layer} of phase8TrailTiles){
+    if(phase4jVisible(center,size/2+2))context.drawImage(layer,x,y,size,size);
+  }
+}
 const phase8TerrainPaint=phase4jDrawTerrain;
 phase4jDrawTerrain=function phase8PaintTrailUnderProps(){
   context.save();
@@ -138,17 +223,7 @@ phase4jDrawTerrain=function phase8PaintTrailUnderProps(){
     context.drawImage(phase8BiomeStamp(site.kind),-232,-232,464,464);
     context.restore();
   }
-  context.lineCap='round';
-  context.strokeStyle='rgba(164,141,93,.25)';context.lineWidth=16;
-  context.beginPath();
-  for(const [from,to] of phase8FieldTrails){
-    if(!phase4jVisible(from,290)&&!phase4jVisible(to,290)&&
-      !phase4jVisible({x:(from.x+to.x)/2,y:(from.y+to.y)/2},290))continue;
-    context.moveTo(from.x,from.y);context.lineTo(to.x,to.y);
-  }
-  context.stroke();
-  context.strokeStyle='rgba(233,211,152,.32)';context.lineWidth=7;
-  context.stroke();
+  phase8DrawTrailInk();
   context.restore();
   phase8TerrainPaint();
 };
