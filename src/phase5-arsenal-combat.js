@@ -26,7 +26,7 @@ let phase10SquadTrip={damage:0,kills:0,controls:0,snares:0,interrupts:0,guards:0
 let phase10SquadSignals=new WeakMap(),phase13FinisherText=new WeakMap();
 const PHASE10_TEAM_INK=Object.freeze({
   rotary:'#ffedaa',sniper:'#fff3d1','storm-spear':'#b3daf6',frost:'#c4ecf8',
-  pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',
+  pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',timeslow:'#c2dfce',
   'bramble-line':'#d7e8a0',armor:'#edcb78',drone:'#d4e9a5',heal:'#d4e9a5',hookbow:'#c7ece4','return-scythe':'#d7e3dc',
 });
 const phase5RolePings=[];
@@ -576,10 +576,24 @@ function phase10ResolveGear(chick,item){
       return direct(other?(13+level*12)*Math.max(1,other.level*.75):9+level*8,340,5,0);
     }
     case 'timeslow':{
-      const enemies=phase5HostileFoxes(chick.x,chick.y,95+level*35)
-        .filter(f=>phase4jLineClear(chick.x,chick.y,f.x,f.y,4));
-      if(!enemies.length)return false;
-      for(const f of enemies)f.stunnedFor=Math.max(f.stunnedFor||0,.25+level*.12);
+      let first=null,held=0,nearest=Infinity;
+      const duration=.25+level*.12;
+      for(const f of phase5HostileFoxes(chick.x,chick.y,95+level*35)){
+        // Frost or a teammate may have already bought time. Wait until at
+        // least one reachable fox could move again soon before spending it.
+        if((f.stunnedFor||0)>.15||f.phase13TimeBufferReady>elapsed||
+           !phase4jLineClear(chick.x,chick.y,f.x,f.y,4))continue;
+        f.stunnedFor=duration;
+        // Copies can cover several lanes, not permanently freeze one fox.
+        f.phase13TimeBufferReady=elapsed+duration+.35;
+        held++;
+        const d=distanceSquared(chick,f);
+        if(d<nearest){first=f;nearest=d;}
+      }
+      if(!first)return false;
+      phase13Credit(chick,'controls',held);
+      phase5RolePing(first,'拖住 '+held+' 只追兵','#c2dfce');
+      phase10SquadAction(chick,first,item.id,false,chick,true);
       addParticles(chick.x,chick.y,'◷',3);return true;
     }
     case 'overdrive':{
