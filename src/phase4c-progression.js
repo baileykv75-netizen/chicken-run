@@ -214,9 +214,13 @@ resolveHammerAttack = function resolveStage4cOverlimitHammer() {
   const {x:centerX,y:centerY}=phase13HammerLanding(player);
   stage4cProgressionHammerResolveBase();
   if (player.secondarySlam) {
+    const offset=Math.hypot(centerX-player.x,centerY-player.y);
+    const dx=offset?(centerX-player.x)/offset:0,dy=offset?(centerY-player.y)/offset:0;
+    const clear=phase14TraceLength(player.x,player.y,dx,dy,offset);
     stage4cDelayedSlams.push({
-      x: centerX,
-      y: centerY,
+      x:player.x+dx*clear,
+      y:player.y+dy*clear,
+      echoOwner:player,
       radius: player.slamRadius * 1.18,
       delay: 0.42,
       damage: player.attackDamage * 0.48,
@@ -230,16 +234,17 @@ function stage4cUpdateDelayedSlams(deltaTime) {
     if (slam.delay > 0 || slam.done) continue;
     slam.done = true;
     hammerSlams.push({ x: slam.x, y: slam.y, radius: slam.radius, life: 0.3, maxLife: 0.3 });
+    const wasBatch=stage4cBatchDamage;
     stage4cBatchDamage = true;
     for (const fox of foxes) {
       if (fox.dead || fox.health <= 0) continue;
       const dx = fox.x - slam.x;
       const dy = fox.y - slam.y;
       if (dx * dx + dy * dy <= (slam.radius + fox.radius) ** 2) {
-        damageFox(fox, slam.damage, normalized(dx, dy), player.knockback * 0.65, 0.16);
+        damageFox(fox, slam.damage, normalized(dx, dy), player.knockback * 0.65, 0.16, slam);
       }
     }
-    stage4cBatchDamage = false;
+    stage4cBatchDamage = wasBatch;
     addParticles(slam.x, slam.y, '💥', 5);
   }
   stage4cDelayedSlams = stage4cDelayedSlams.filter((slam) => !slam.done);

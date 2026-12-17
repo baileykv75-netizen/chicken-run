@@ -437,6 +437,25 @@ function phase4jLineClear(x1,y1,x2,y2,r=5) {
   }
   return true;
 }
+// Draw a single shot to the first solid edge, once at firing time. Use the
+// existing rock/log bins; target LOS and damage keep their original checks.
+function phase14TraceLength(x,y,dx,dy,reach){
+  if(reach<=0)return 0;
+  const grid=phase4jGeometry(),steps=Math.ceil(reach/8),radius=5;
+  let before=0;
+  for(let i=1;i<=steps;i++){
+    const distance=reach*i/steps;
+    if(phase4jProbe(grid,x+dx*distance,y+dy*distance,radius)){before=distance;continue;}
+    let blocked=distance;
+    for(let n=0;n<4;n++){
+      const mid=(before+blocked)*.5;
+      if(phase4jProbe(grid,x+dx*mid,y+dy*mid,radius))before=mid;
+      else blocked=mid;
+    }
+    return before;
+  }
+  return reach;
+}
 // Prevent attacks on foxes through solid rock/logs. This is deliberately shared
 // by all weapons to avoid inconsistent gun/spear piercing behavior in 4J.
 const phase4jDamageFoxBase=damageFox;

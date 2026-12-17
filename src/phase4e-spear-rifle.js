@@ -83,11 +83,12 @@ performRifleAttack = function performStage4eVolleyRifleAttack() {
         hitAny = true;
       }
 
+      const trace=phase14TraceLength(player.x,player.y,volley.direction.x,volley.direction.y,rifleRange);
       stage4bGunShots.push({
         x1: player.x,
         y1: player.y,
-        x2: endX,
-        y2: endY,
+        x2: player.x+volley.direction.x*trace,
+        y2: player.y+volley.direction.y*trace,
         life: 0.12,
         kind: 'rifle',
       });

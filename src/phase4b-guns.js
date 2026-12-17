@@ -176,20 +176,23 @@ function performShotgunAttack() {
     hitAny = true;
   }
   player.facing = direction;
+  const trace=phase14TraceLength(player.x,player.y,direction.x,direction.y,shotgunRange);
   // Hammer's secondary shockwave remains an attack effect after evolving
   // into a shotgun, using the already-existing delayed-slam system.
   if (player.secondarySlam && typeof stage4cDelayedSlams !== 'undefined') {
+    // Strong knockback can carry an open target past a pulse centred on
+    // the guardian. Use the impact zone, but never place it beyond cover.
+    const impact=Math.min(trace,100,shotgunRange*.72);
     stage4cDelayedSlams.push({
-      // Centre the echo in the shotgun impact zone. Strong knockback may
-      // otherwise push hit foxes beyond a pulse centred near the player.
-      x: player.x + direction.x * Math.min(100, shotgunRange * 0.72),
-      y: player.y + direction.y * Math.min(100, shotgunRange * 0.72),
+      x:player.x+direction.x*impact,
+      y:player.y+direction.y*impact,
+      echoOwner:player,
       radius: player.slamRadius * 1.18,
       delay: 0.42,
       damage: player.attackDamage * 0.48,
     });
   }
-  stage4bGunShots.push({ x1: player.x, y1: player.y, x2: player.x + direction.x * shotgunRange, y2: player.y + direction.y * shotgunRange, life: 0.16, kind: 'shotgun' });
+  stage4bGunShots.push({ x1: player.x, y1: player.y, x2: player.x + direction.x * trace, y2: player.y + direction.y * trace, life: 0.16, kind: 'shotgun' });
   cameraShake = Math.max(cameraShake, 6);
   playTone(125, 0.1, 0.06, 'square');
   return hitAny;
