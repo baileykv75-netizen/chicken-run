@@ -6,7 +6,7 @@ const PHASE8_LANDMARK_SPECS=[
   {name:'浅泥湾',kind:'mud',u:.37,v:.69,r:234,angle:-.55},
   {name:'断木坪',kind:'logs',u:.72,v:.76,r:232,angle:-.63},
 ];
-let phase8FieldLandmarks=[],phase8FieldTrails=[],phase8TrailTiles=[];
+let phase8FieldLandmarks=[],phase8FieldTrails=[],phase8TrailTiles=[],phase8TrailTileKey=null;
 function phase8Landmarks(){return phase8FieldLandmarks;}
 function phase8Trails(){return phase8FieldTrails;}
 function phase8LandmarkPoint(a,x,y){
@@ -77,7 +77,13 @@ phase4jGenerate=function phase8BuildTerrain(){
       start=end;
     }
   }
-  phase8TrailTiles=phase8BakeTrailTiles(phase8FieldTrails);
+  const key=world.width+'×'+world.height+'/'+phase8FieldTrails.map(([a,b])=>a.x+','+a.y+','+b.x+','+b.y).join(';');
+  // A replay on the identical track doesn't regenerate any canvases. Keep
+  // only the last farm's tiles, and key by geometry, not a seed label.
+  if(key!==phase8TrailTileKey){
+    phase8TrailTiles=phase8BakeTrailTiles(phase8FieldTrails);
+    phase8TrailTileKey=key;
+  }
 };
 // Fixed, small ground stamps: 4 × 232², allocated at first sight and shared
 // across seeds. These are surface brush marks and do not suggest new cover.

@@ -39,11 +39,13 @@ const assert=require('node:assert/strict');
         const kept=old===phase8TrailTiles&&track===sign();
         const checksum=tiles=>tiles.map(({x,y,layer})=>x+':'+y+'='+layer.toDataURL()).join('/');
         const originalPaint=checksum(old);
+        start('FARM-PR-02');
+        const sameReplay=phase8TrailTiles===old&&sign()===track;
         start('GOLDEN-MEADOW');
         const recreated=phase8TrailTiles!==old&&sign()!==track&&checksum(phase8TrailTiles)!==originalPaint;
         start('FARM-PR-02');
         const exact=sign()===track&&checksum(phase8TrailTiles)===originalPaint;
-        return {count,across,off,calls,unique:unique.size,origins:origins.size,kept,recreated,exact,
+        return {count,across,off,calls,unique:unique.size,origins:origins.size,kept,sameReplay,recreated,exact,
           maximum:Math.ceil(world.width/PHASE8_TRAIL_TILE)*Math.ceil(world.height/PHASE8_TRAIL_TILE),
           maxSide:Math.max(...phase8TrailTiles.map(t=>t.layer.width))};
       });
@@ -52,7 +54,7 @@ const assert=require('node:assert/strict');
       assert(result.count>2&&result.count<result.maximum*.6,result);
       assert(result.unique>0&&result.unique<result.count&&result.calls===2*result.unique&&result.unique===result.origins,result);
       assert.equal(result.maxSide,192);
-      assert(result.kept&&result.recreated&&result.exact,result);
+      assert(result.kept&&result.sameReplay&&result.recreated&&result.exact,result);
       assert.deepEqual(errors,[]);
       console.log(w+'px trail art: visible tiles only, unbroken section, unchanged terrain and original map track, deterministic per seed',result);
       await page.close();

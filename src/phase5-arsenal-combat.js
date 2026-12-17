@@ -23,7 +23,7 @@ function phase13EscortReceipt(chick){
 }
 let phase10GearContext=null;
 let phase10SquadTrip={damage:0,kills:0,controls:0,snares:0,interrupts:0,guards:0,punishes:0,healed:0};
-let phase10SquadSignals=new WeakMap();
+let phase10SquadSignals=new WeakMap(),phase13FinisherText=new WeakMap();
 const PHASE10_TEAM_INK=Object.freeze({
   rotary:'#ffedaa',sniper:'#fff3d1','storm-spear':'#b3daf6',frost:'#c4ecf8',
   pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',
@@ -54,19 +54,48 @@ function phase8CombatLoadout(chick){
 function phase8CombatItems(chick,id){
   return phase8CombatLoadout(chick).byType[id]||phase8EmptyGear;
 }
-function phase5RolePing(fox,label,color,gear=phase10GearContext) {
+function phase5RolePing(fox,label,color,gear=phase10GearContext,decisive=false) {
   const name=PHASE5_GEAR_BY_ID[gear]?.name;
+  const caption=name?name+' · '+label:label,x=fox.x,top=fox.y-34;
+  const half=caption.length*7.5;
+  let y=null,replacement=null;
+  const lanes=decisive?4:3;
+  for(let lane=0;lane<lanes;lane++){
+    const slot=top-19*lane;
+    let over=null,two=false;
+    for(const p of phase5RolePings){
+      if(p.until<=elapsed||Math.abs(p.x-x)>=half+p.half+4||
+          Math.abs(p.y+(p.until-elapsed-1.15)*30-slot)>=18)continue;
+      if(over){two=true;break;}
+      over=p;
+    }
+    if(!over){y=slot;break;}
+    if(decisive&&!two&&!over.decisive&&(!replacement||over.until<replacement.over.until)){
+      replacement={over,slot};
+    }
+  }
+  // At a crowded target, prefer the only cue for a real rescue/interrupt
+  // to another routine hit. Nobody has to read a pile of overprinted text.
+  if(y===null){
+    if(!replacement)return;
+    phase5RolePings.splice(phase5RolePings.indexOf(replacement.over),1);y=replacement.slot;
+  }
   if(phase5RolePings.length>=8)phase5RolePings.shift();
-  phase5RolePings.push({x:fox.x,y:fox.y-34,label:name?name+' · '+label:label,color,until:elapsed+1.15});
+  phase5RolePings.push({x,y,label:caption,half,decisive,color,until:elapsed+1.15});
 }
-function phase10SquadAction(chick,foe,item,ended,source=chick) {
-  // Keep normal fire quiet: one visual cue per chick, while decisive plays
-  // get an explicit caption. This is feedback only, not a new attack.
+function phase10SquadAction(chick,foe,item,ended,source=chick,decisive=false) {
+  // Make room to see what caused an opening before a weapon exploits it in
+  // the same simulation tick. Still paint at most one short cue per chick.
   const previous=phase10SquadSignals.get(chick);
-  if(previous&&(!ended||previous.ended)&&previous.item===item&&elapsed<previous.until-.18)return;
-  const cue={fromX:source.x,fromY:source.y-5,toX:foe.x,toY:foe.y-4,until:elapsed+.44,ended,item};
+  const priority=decisive?2:ended?1:0;
+  if(ended&&!(phase13FinisherText.get(chick)>elapsed)){
+    phase13FinisherText.set(chick,elapsed+.26);
+    phase5RolePing(foe,'小鸡击退','#f7cf8b',item,true);
+  }
+  if(previous&&((previous.priority>priority&&elapsed<previous.until-.12)||
+      (previous.priority===priority&&(previous.item===item||decisive)&&elapsed<previous.until-.18)))return;
+  const cue={fromX:source.x,fromY:source.y-5,toX:foe.x,toY:foe.y-4,until:elapsed+.44,ended,item,priority};
   phase10SquadSignals.set(chick,cue);
-  if(ended)phase5RolePing(foe,'小鸡击退','#f7cf8b',item);
 }
 function phase10SquadReport(stats,earlier=null) {
   const amount=k=>(stats[k]||0)-(earlier?.[k]||0);
@@ -99,7 +128,8 @@ function phase5BreakCharge(fox,allowDash,chick){
     fox.phase4gCooldown=4.2;
   }
   phase13Credit(chick,'interrupts');
-  phase5RolePing(fox,'打断','#d0f2fb');
+  phase5RolePing(fox,'打断','#d0f2fb',phase10GearContext,true);
+  phase10SquadAction(chick,fox,phase10GearContext,false,chick,true);
   return true;
 }
 function phase5Exposed(fox){
@@ -131,8 +161,8 @@ function phase5ArmorGuard(chick,item){
   foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.95);
   chick.phase5GuardReady=elapsed+6;
   phase13Credit(chick,'guards');
-  phase5RolePing(foe,'替队友挡下','#ffdf95',item.id);
-  phase10SquadAction(chick,ward,item.id,false,ward);
+  phase5RolePing(foe,'替队友挡下','#ffdf95',item.id,true);
+  phase10SquadAction(chick,ward,item.id,false,chick,true);
   addParticles(ward.x,ward.y,'◇',3);
 }
 function phase5HostileFoxes(x,y,range=Infinity){
@@ -264,8 +294,8 @@ function phase10ResolveGear(chick,item){
       if(!foe)return false;
       foe.phase13SnareUntil=elapsed+.78+.27*level;
       phase13Credit(chick,'snares');
-      phase5RolePing(foe,'绊慢叼鸡狐','#d7e8a0',item.id);
-      phase10SquadAction(chick,foe,item.id,false);
+      phase5RolePing(foe,'绊慢叼鸡狐','#d7e8a0',item.id,true);
+      phase10SquadAction(chick,foe,item.id,false,chick,true);
       return true;
     }
     case 'hookbow':{
@@ -287,7 +317,7 @@ function phase10ResolveGear(chick,item){
       foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.75);
       phase13Credit(chick,'controls');
       phase5RolePing(foe,'拉回破绽','#c7ece4');
-      phase10SquadAction(chick,foe,item.id,false);
+      phase10SquadAction(chick,foe,item.id,false,chick,true);
       return true;
     }
     case 'return-scythe':{
@@ -382,10 +412,10 @@ function phase10ResolveGear(chick,item){
         }
         if(level>=2)phase5Deal(chick,f,6+level*3,0);
       }
-      if(held)phase5RolePing(focus,'冻住 '+held+' 只追兵','#d0f2fb');
+      if(held)phase5RolePing(focus,'冻住 '+held+' 只追兵','#d0f2fb',item.id,true);
       if(affected){
         addParticles(focus.x,focus.y,'❄',3);
-        phase10SquadAction(chick,focus,item.id,false);
+        phase10SquadAction(chick,focus,item.id,false,chick,held>0);
       }
       return affected;
     }
@@ -430,10 +460,10 @@ function phase10ResolveGear(chick,item){
         if((ally.health||0)>0&&ally.health<(ally.maxHealth||100)){
           const actual=phase5Heal(ally,level===3?18:level===2?14:11,chick);
           if(actual>0)healed=true;
-          if(actual>=1)phase5RolePing(ally,'+'+Math.round(actual)+' HP','#cae7ae');
+          if(actual>=1)phase5RolePing(ally,'+'+Math.round(actual)+' HP','#cae7ae',item.id,true);
         }
       }
-      if(healed){addParticles(chick.x,chick.y,'+',3);phase10SquadAction(chick,chick,item.id,false);}
+      if(healed){addParticles(chick.x,chick.y,'+',3);phase10SquadAction(chick,chick,item.id,false,chick,true);}
       return healed;
     }
     case 'drone':{
@@ -445,8 +475,8 @@ function phase10ResolveGear(chick,item){
       friends.sort((a,b)=>(a.health/a.maxHealth)-(b.health/b.maxHealth));
       const ally=friends[0],actual=phase5Heal(ally,10+level*12,chick);
       if(actual<=0)return false;
-      if(actual>=1)phase5RolePing(ally,'+'+Math.round(actual)+' HP','#cae7ae');
-      addParticles(ally.x,ally.y,'+',4);phase10SquadAction(chick,ally,item.id,false);return true;
+      if(actual>=1)phase5RolePing(ally,'+'+Math.round(actual)+' HP','#cae7ae',item.id,true);
+      addParticles(ally.x,ally.y,'+',4);phase10SquadAction(chick,ally,item.id,false,chick,true);return true;
     }
     case 'lure':{
       const range=125+level*30;
@@ -611,7 +641,7 @@ const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
   Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0});
-  phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13EscortCredits=new WeakMap();phase10GearContext=null;
+  phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;
   phase5GearResetBase();
 };
@@ -669,6 +699,11 @@ drawWorld=function drawPhase5GearFields(){
     context.lineWidth=cue.item==='sniper'?2.8:1.8;
     if(cue.item==='armor'||cue.item==='heal'||cue.item==='drone'||cue.item==='hammer'||cue.item==='orbit'){
       context.beginPath();context.ellipse(cue.toX,cue.toY+13,12+(1-f)*17,7+(1-f)*9,0,0,Math.PI*2);context.stroke();
+      // For support delivered to someone else, quietly mark the giver too.
+      if((cue.item==='armor'||cue.item==='drone')&&
+          (cue.fromX-cue.toX)**2+(cue.fromY-cue.toY)**2>25**2){
+        context.beginPath();context.ellipse(cue.fromX,cue.fromY+11,7,4,0,0,Math.PI*2);context.stroke();
+      }
     }else{
       context.beginPath();context.moveTo(cue.fromX,cue.fromY);
       context.lineTo(cue.toX,cue.toY);context.stroke();
