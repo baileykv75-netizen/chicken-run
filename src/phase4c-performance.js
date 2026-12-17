@@ -76,6 +76,60 @@ function stage4cVisibleSegment(x1, y1, x2, y2, margin = 120) {
     stage4cVisiblePoint((x1 + x2) / 2, (y1 + y2) / 2, margin);
 }
 
+// Cache the painted glyph, not the effect. Drawing a different fractional
+// canvas font for every spark can force glyph rasterization mid-fight. Scale
+// the same 40px stamp to the original size; keep order, alpha and timing.
+const STAGE4C_PARTICLE_TILE=64, STAGE4C_PARTICLE_FONT=40, STAGE4C_PARTICLE_BASELINE=47;
+const stage4cParticleStamps=new Map();
+let stage4cParticleSheet=null,stage4cParticleInk=null;
+function stage4cParticleStamp(symbol,paint){
+  if(typeof paint!=='string')return null;
+  const key=paint+'|'+symbol;
+  const cached=stage4cParticleStamps.get(key);
+  if(cached)return cached;
+  if(stage4cParticleStamps.size>=64)return null;
+  if(!stage4cParticleSheet){
+    stage4cParticleSheet=document.createElement('canvas');
+    stage4cParticleSheet.width=stage4cParticleSheet.height=8*STAGE4C_PARTICLE_TILE;
+    stage4cParticleInk=stage4cParticleSheet.getContext('2d');
+    if(stage4cParticleInk){
+      stage4cParticleInk.textAlign='center';
+      stage4cParticleInk.textBaseline='alphabetic';
+      stage4cParticleInk.font=STAGE4C_PARTICLE_FONT+'px sans-serif';
+    }
+  }
+  if(!stage4cParticleInk)return null;
+  const i=stage4cParticleStamps.size,x=i%8*STAGE4C_PARTICLE_TILE,y=(i>>3)*STAGE4C_PARTICLE_TILE;
+  // Never let a wide fallback grapheme spill into a neighbouring tile.
+  if(stage4cParticleInk.measureText(symbol).width>STAGE4C_PARTICLE_TILE-4)return null;
+  stage4cParticleInk.fillStyle=paint;
+  stage4cParticleInk.fillText(symbol,x+STAGE4C_PARTICLE_TILE/2,y+STAGE4C_PARTICLE_BASELINE);
+  const stamp={x,y};
+  stage4cParticleStamps.set(key,stamp);
+  return stamp;
+}
+function stage4cDrawParticles(){
+  if(!particles.length)return;
+  context.save();
+  const paint=context.fillStyle;
+  context.textAlign='center';
+  const baseline=context.textBaseline;
+  for(const particle of particles){
+    if(!stage4cVisiblePoint(particle.x,particle.y,40))continue;
+    context.globalAlpha=clamp(particle.life/.55,0,1);
+    const stamp=baseline==='alphabetic'?stage4cParticleStamp(particle.symbol,paint):null;
+    if(!stamp){
+      context.font=particle.size+'px sans-serif';
+      context.fillText(particle.symbol,particle.x,particle.y);
+      continue;
+    }
+    const k=particle.size/STAGE4C_PARTICLE_FONT,w=STAGE4C_PARTICLE_TILE*k;
+    context.drawImage(stage4cParticleSheet,stamp.x,stamp.y,STAGE4C_PARTICLE_TILE,STAGE4C_PARTICLE_TILE,
+      particle.x-w/2,particle.y-STAGE4C_PARTICLE_BASELINE*k,w,w);
+  }
+  context.restore();
+}
+
 drawWorld = function drawStage4cOptimizedWorld() {
   drawBackground();
 
@@ -98,16 +152,7 @@ drawWorld = function drawStage4cOptimizedWorld() {
   for (const effect of hammerSlams) {
     if (stage4cVisiblePoint(effect.x, effect.y, effect.radius + 40)) drawHammerSlam(effect);
   }
-  for (const particle of particles) {
-    if (stage4cVisiblePoint(particle.x, particle.y, 40)) {
-      context.save();
-      context.globalAlpha = clamp(particle.life / 0.55, 0, 1);
-      context.font = `${particle.size}px sans-serif`;
-      context.textAlign = 'center';
-      context.fillText(particle.symbol, particle.x, particle.y);
-      context.restore();
-    }
-  }
+  stage4cDrawParticles();
   for (const dog of stage4bDogs) {
     if (stage4cVisiblePoint(dog.x, dog.y, 60)) drawStage4bDog(dog);
   }
