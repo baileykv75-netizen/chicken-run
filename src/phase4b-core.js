@@ -259,7 +259,7 @@ function stage4bCanImprove({ id }) {
   switch (id) {
     case 'armor': return player.armor < 0.6;
     case 'sword-double': return (player.doubleSlashChance || 0) < 0.75;
-    case 'revolver-chamber': return (player.revolverTargets || 3) < 7;
+    case 'revolver-chamber': return !phase14CoverPistol()&&(player.revolverTargets||3)<7;
     case 'rate':
       if (player.attackInterval <= 0.32) return false;
       // Spear must return before the next cast. Reserve one slow frame for
@@ -298,7 +298,9 @@ function buildUpgradeChoices(excludedIds = new Set()) {
 
   // A weapon, a build direction and a practical escape/recovery option. A
   // reroll exhausts unseen cards across all pools before reusing *any* pick.
-  take(randomFrom(fresh(weapons)));
+  const prototype=weapons.find(c=>c.id==='revolver-cover');
+  const refitWindow=prototype&&(player.level-8)%3===0&&!used.has(prototype.id);
+  take(refitWindow?prototype:randomFrom(fresh(weapons).filter(c=>c!==prototype)));
   const options = fresh(mechanisms);
   const dog = options.find(card => card.id === 'brucie');
   const shield = options.find(card => card.id === 'knife-shield');
@@ -338,10 +340,10 @@ function buildUpgradeChoices(excludedIds = new Set()) {
 function stage4bRingPreview(p=player){
   const beat=p.gunMode||!p.phase10ColdPledge?3:2;
   if(p.gunMode){
-    const from=p.revolverTargets||3,to=Math.min(7,from+2);
-    const range=Math.round(Math.max(230,p.attackRange*3.2)),next=Math.round(Math.max(230,p.attackRange*3.2*1.12));
+    const cap=phase14CoverPistol(p)?3:7,from=phase14RevolverSlots(p),to=Math.min(cap,from+2);
+    const range=Math.round(phase14RevolverRange(p)),next=Math.round(phase14RevolverRange(p,1.12));
     return {text:to===from?'每 '+beat+' 轮环斩 · 锁定已满':'锁定 '+from+' → '+to+' 只',
-      effect:'每 '+beat+' 轮放出一圈剑气；索敌 '+range+' → '+next+' 步，锁定最多 7 只。'};
+      effect:'每 '+beat+' 轮放出一圈剑气；索敌 '+range+' → '+next+' 步，锁定最多 '+cap+' 只。'};
   }
   const future=p.phase10ColdPledge?'':' 若之后转左轮，最多额外锁定 2 只。';
   return {text:'每 '+beat+' 击环斩 · 剑长 +12%',
@@ -416,6 +418,7 @@ function stage4bCardInfo(card) {
     }
     case 'spear-dash-growth': return stat('机动', '突进距离与伤害 +15%', '每 3 次投枪触发突进，注意避开岩石。');
     case 'revolver-chamber': return stat('群攻', delta('锁定', p.revolverTargets, p.revolverTargets + 1, ' 只'), '每轮多照顾一个目标，适合应付包夹。');
+    case 'revolver-cover': return stat('取舍 · 护航','射程缩短 · 3 轮 / 匣 · 3 个目标');
     case 'revolver-draw': return stat('快攻', interval(0.86, 0.24), '缩短攻击间隔，最低 0.24 秒。');
     case 'revolver-fan': return stat('范围', '索敌距离 +22%', '更早锁定两侧逼近的狐狸。');
     case 'rifle-pierce': return stat('穿透', delta('穿透', p.maxPierce, p.maxPierce + 2, ' 只'), '让追兵排成一线，一次穿过更多目标。');

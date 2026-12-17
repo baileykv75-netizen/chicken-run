@@ -172,7 +172,9 @@ drawPlayer = function drawStage4d2Player() {
   context.translate(player.x, player.y - 1 + bob);
   context.rotate(angle);
   context.globalAlpha *= blinkAlpha;
-  if (player.gunMode) {
+  if (player.gunMode&&phase14CoverPistol()){
+    phase14DrawCoverGun();
+  } else if (player.gunMode) {
     context.strokeStyle = '#424b55';
     context.lineWidth = player.gunArchetype === 'shotgun' ? 6 : 4;
     context.lineCap = 'round';

@@ -180,7 +180,7 @@ function stage4dCurrentRecords() {
 function stage4dWeaponSummary() {
   if (!player) return '尚未开始本局';
   const weaponName = player.gunMode
-    ? player.gunArchetype === 'revolver' ? '左轮' : player.gunArchetype === 'rifle' ? '步枪' : '霰弹枪'
+    ? player.gunArchetype === 'revolver' ? (phase14CoverPistol()?'护航手铳':'左轮') : player.gunArchetype === 'rifle' ? '步枪' : '霰弹枪'
     : WEAPONS[player.weapon].name;
   const routeNames = {
     'sword-ring': '无死角', 'sword-chase': '追光',

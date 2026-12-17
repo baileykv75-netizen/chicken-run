@@ -3,7 +3,14 @@
 const PHASE10_GUN_LOAD={
   revolver:{rounds:4,reload:1.72},rifle:{rounds:3,reload:1.85},shotgun:{rounds:2,reload:1.60},
 };
-function phase10GunKit(){return PHASE10_GUN_LOAD[player?.gunArchetype]||PHASE10_GUN_LOAD.shotgun;}
+const PHASE14_COVER_KIT=Object.freeze({rounds:3,reload:PHASE10_GUN_LOAD.revolver.reload});
+function phase14CoverPistol(p=player){return p?.gunArchetype==='revolver'&&p.phase14CoverPistol;}
+function phase10GunKit(){return phase14CoverPistol()?PHASE14_COVER_KIT:
+  PHASE10_GUN_LOAD[player?.gunArchetype]||PHASE10_GUN_LOAD.shotgun;}
+function phase14RevolverRange(p=player,boost=1){
+  return phase14CoverPistol(p)?Math.max(175,p.attackRange*2.35*boost):Math.max(230,p.attackRange*3.2*boost);
+}
+function phase14RevolverSlots(p=player){return Math.min(phase14CoverPistol(p)?3:7,p.revolverTargets||3);}
 function phase10VisibleFoe(fox){return !fox.dead&&fox.health>0&&phase4jLineClear(player.x,player.y,fox.x,fox.y,5);}
 function phase10GunTarget(maxRange){
   let best=null,range2=maxRange**2;
@@ -49,18 +56,60 @@ function stage4bRifleRange() {
   return base * (1 + Math.min(0.6, speedGrowth * 0.5));
 }
 
+// One cover shot per completed reload. Regular rounds do not spend this
+// opening, but missing the entire magazine does not roll it into the next.
+function phase14PistolThreat(fox){
+  if(!phase5Windup(fox)||distanceSquared(fox,player)>195**2||fox.phase4gMode==='callTell')return false;
+  const brute=fox.phase8BruteTell;
+  if(brute){
+    const {reach,arc}=brute.profile||PHASE8_BRUTE;
+    const dx=player.x-fox.x,dy=player.y-fox.y,d=Math.hypot(dx,dy);
+    return d<=reach&&(d<1||dx*brute.dx+dy*brute.dy>=d*Math.cos(arc));
+  }
+  const tell=fox.phase4gTelegraph,from=fox.phase4gChargeStart;
+  if(!tell||!from||tell.length<32)return false;
+  const endX=from.x+tell.dir.x*tell.length,endY=from.y+tell.dir.y*tell.length;
+  const inLane=c=>pointSegmentDistance(c.x,c.y,from.x,from.y,endX,endY)<(c.radius||10)+(fox.radius||13)&&
+    phase4jLineClear(fox.x,fox.y,c.x,c.y,4);
+  if(inLane(player))return true;
+  for(const chick of chicks){
+    if(chick.atCoop||chick.lost||chick.carriedBy||chick.health<=0||!chick.equipment?.length||
+       distanceSquared(chick,player)>155**2)continue;
+    if(fox.phase4gMode==='stalkTell'&&fox.phase8PounceTarget!==chick)continue;
+    if(inLane(chick))return true;
+  }
+  return false;
+}
+function phase14CoverShot(fox){
+  const wasHead=phase12RiskLeader(fox)&&!!fox.phase8BruteTell;
+  if(fox.phase8BruteTell){
+    const profile=fox.phase8BruteTell.profile||PHASE8_BRUTE;
+    fox.phase8BruteTell=null;fox.phase8BruteReady=elapsed+profile.recovery;
+  }else{
+    fox.phase4gMode='recover';fox.phase4gClock=0;fox.phase4gCooldown=4.2;
+    fox.phase4gTelegraph=null;fox.phase4gChargeStart=null;fox.phase8PounceTarget=null;
+  }
+  // Expose it for the squad to follow, but never count the guardian as a chick.
+  const until=elapsed+.66;
+  if((fox.phase5OpeningUntil||0)<until){phase13EscortOpening(fox,null,until,null);}
+  player.phase14CoverUses=(player.phase14CoverUses||0)+1;
+  phase5RolePing(fox,'护航手铳 · 截招','#e3e5bc',null,true);
+  if(wasHead)phase6Tactic('手铳打断头狐 · 趁空档突围',1.15);
+}
 function performRevolverAttack() {
-  const revolverRange = Math.max(230, player.attackRange * 3.2);
-  const targets = foxes
+  const revolverRange = phase14RevolverRange();
+  const visible = foxes
     .filter((fox) => distanceSquared(player, fox) <= revolverRange ** 2 && phase10VisibleFoe(fox))
-    .sort((a, b) => distanceSquared(player, a) - distanceSquared(player, b))
-    .slice(0, player.revolverTargets || 3);
+    .sort((a, b) => distanceSquared(player, a) - distanceSquared(player, b));
+  const cover=phase14CoverPistol()&&player.phase14CoverReady?visible.find(phase14PistolThreat):null;
+  const targets=(cover?[cover,...visible.filter(fox=>fox!==cover)]:visible).slice(0,phase14RevolverSlots());
   if (!targets.length) return false;
+  if(cover){phase14CoverShot(cover);player.phase14CoverReady=false;}
   const baseDamage = Math.max(24, player.attackDamage * 0.78);
   for (const target of targets) {
     const direction = normalized(target.x - player.x, target.y - player.y);
     damageFox(target, baseDamage, direction, 9);
-    stage4bGunShots.push({ x1: player.x, y1: player.y, x2: target.x, y2: target.y, life: 0.1, kind: 'revolver' });
+    stage4bGunShots.push({ x1: player.x, y1: player.y, x2: target.x, y2: target.y, life: 0.1, kind: target===cover?'cover':'revolver' });
   }
   // The old sword Double Slash becomes an actual follow-up shot, not merely
   // an unused chance stat or an extra target slot.
@@ -147,7 +196,7 @@ const stage4bWeaponUpgrades = weaponUpgrades;
 weaponUpgrades = function stage4bGunUpgrades() {
   if (!player?.gunMode) return stage4bWeaponUpgrades();
   if (player.gunArchetype === 'revolver') {
-    return [
+    const upgrades=[
       {
         id: 'revolver-chamber', icon: '🎯', name: '扩容弹巢',
         description: '左轮每轮多锁定 1 个目标',
@@ -164,6 +213,20 @@ weaponUpgrades = function stage4bGunUpgrades() {
         apply: () => { player.attackRange *= 1.22; },
       },
     ];
+    if(!phase14CoverPistol()&&player.level>=8){
+      const {hurt,rescue}=stage4bDraftContext();
+      if(hurt||rescue)return upgrades;
+      upgrades.push({
+        id:'revolver-cover',icon:'◇',name:'改装：护航手铳',
+        description:'短管弹道更近；每匣 3 轮、每轮最多锁定 3 只。每匣可优先截停一次近处正在蓄力、正威胁守卫或装备小鸡的狐狸；已经冲出的挡不住。重新装填后，脚下 ◇ 表示截招可用。改装后本局不可撤销。',
+        apply:()=>{
+          if(player.gunArchetype!=='revolver'||phase14CoverPistol())return;
+          player.phase14CoverPistol=true;player.phase14CoverReady=false;
+          player.phase10Ammo=Math.min(player.phase10Ammo??3,3);
+        },
+      });
+    }
+    return upgrades;
   }
   if (player.gunArchetype === 'rifle') {
     return [
@@ -209,10 +272,14 @@ function performGunAttack() {
   if(player.phase10Ammo===0){
     if((player.phase10ReloadAt||0)>elapsed)return false;
     player.phase10Ammo=kit.rounds;
+    if(phase14CoverPistol())player.phase14CoverReady=true;
   }
   const fired=player.gunArchetype==='revolver'?performRevolverAttack():
     player.gunArchetype==='rifle'?performRifleAttack():performShotgunAttack();
-  if(fired&&--player.phase10Ammo===0)player.phase10ReloadAt=elapsed+kit.reload;
+  if(fired&&--player.phase10Ammo===0){
+    if(phase14CoverPistol())player.phase14CoverReady=false;
+    player.phase10ReloadAt=elapsed+kit.reload;
+  }
   return fired;
 }
 
@@ -294,9 +361,25 @@ function phase13ReloadProgress(kit=phase10GunKit()){
   if(!player?.gunMode||player.phase10Ammo!==0||!(player.phase10ReloadAt>elapsed))return null;
   return clamp(1-(player.phase10ReloadAt-elapsed)/kit.reload,0,1);
 }
+function phase14CoverIndicator(){
+  return phase14CoverPistol()&&(player.phase14CoverReady||
+    player.phase10Ammo===0&&elapsed>=(player.phase10ReloadAt||0));
+}
 function phase13DrawReload(){
   const progress=phase13ReloadProgress();
-  if(progress===null)return;
+  if(progress===null){
+    // Compact displays hide the weapon title. Keep the ready mark beside
+    // the same feet as the reload bar, without another menu or HUD row.
+    if(phase14CoverIndicator()){
+      const x=Math.round(player.x),y=Math.round(player.y)+40;
+      context.save();
+      context.fillStyle='#e4d19a';context.strokeStyle='#524939';context.lineWidth=1.5;
+      context.beginPath();context.moveTo(x,y-4);context.lineTo(x+5,y);
+      context.lineTo(x,y+4);context.lineTo(x-5,y);context.closePath();
+      context.fill();context.stroke();context.restore();
+    }
+    return;
+  }
   const x=Math.round(player.x)-19,y=Math.round(player.y)+37;
   roundedRectangle(x,y,38,5,2,'#3e382c');
   if(progress>0)roundedRectangle(x+1,y+1,36*progress,3,1,'#e9cb80');
@@ -315,7 +398,8 @@ updateHud = function updateStage4bHud() {
   const stateText=phase10GunDisplay(kit);
   if (player.gunArchetype === 'revolver') {
     ui.weaponIcon.textContent = '🔫';
-    ui.weaponName.textContent = '左轮 · '+stateText;
+    const ready=phase14CoverIndicator();
+    ui.weaponName.textContent = (phase14CoverPistol()?'护航铳':'左轮')+' · '+stateText+(ready?' ◇':'');
   } else if (player.gunArchetype === 'rifle') {
     ui.weaponIcon.textContent = '🎯';
     ui.weaponName.textContent = '步枪 · '+stateText;
@@ -363,7 +447,7 @@ function drawStage4bDog(dog) {
 function drawStage4bGunShot(shot) {
   context.save();
   context.globalAlpha = clamp(shot.life / 0.16, 0, 1);
-  context.strokeStyle = shot.kind === 'shotgun' ? '#ffd36a' : '#fff3b0';
+  context.strokeStyle = shot.kind === 'shotgun' ? '#ffd36a' : shot.kind==='cover'?'#dce6af':'#fff3b0';
   context.lineWidth = shot.kind === 'rifle' ? 4 : shot.kind === 'shotgun' ? 9 : 3;
   context.lineCap = 'round';
   context.beginPath();
@@ -379,6 +463,16 @@ drawWorld = function drawStage4bWorld() {
   stage4bDogs.forEach(drawStage4bDog);
   stage4bGunShots.forEach(drawStage4bGunShot);
 };
+
+function phase14DrawCoverGun(){
+  context.save();
+  context.lineJoin='round';context.lineCap='round';context.strokeStyle='#454b3e';context.fillStyle='#798066';context.lineWidth=1.5;
+  context.beginPath();context.moveTo(9,-3);context.lineTo(24,-3);context.lineTo(24,1);
+  context.lineTo(18,2);context.lineTo(15,9);context.lineTo(10,9);context.lineTo(12,2);context.closePath();
+  context.fill();context.stroke();
+  context.fillStyle='#aa895a';context.fillRect(18,-2,3,3);
+  context.restore();
+}
 
 const stage4bDrawPlayer = drawPlayer;
 drawPlayer = function drawStage4bPlayer() {
@@ -408,14 +502,17 @@ drawPlayer = function drawStage4bPlayer() {
   context.arc(0, 2, 12, 0.2, Math.PI - 0.2);
   context.stroke();
   context.rotate(Math.atan2(player.facing.y, player.facing.x));
-  context.strokeStyle = '#4e5964';
-  context.lineWidth = player.gunArchetype === 'shotgun' ? 6 : 4;
-  context.beginPath();
-  context.moveTo(8, 0);
-  context.lineTo(player.gunArchetype === 'revolver' ? 25 : 34, 0);
-  context.stroke();
-  context.fillStyle = '#8c653e';
-  context.fillRect(12, 2, 7, 9);
+  if(phase14CoverPistol())phase14DrawCoverGun();
+  else {
+    context.strokeStyle = '#4e5964';
+    context.lineWidth = player.gunArchetype === 'shotgun' ? 6 : 4;
+    context.beginPath();
+    context.moveTo(8, 0);
+    context.lineTo(player.gunArchetype === 'revolver' ? 25 : 34, 0);
+    context.stroke();
+    context.fillStyle = '#8c653e';
+    context.fillRect(12, 2, 7, 9);
+  }
   context.restore();
 
   const healthRatio = clamp(player.health / player.maxHealth, 0, 1);

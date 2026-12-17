@@ -37,7 +37,8 @@ function phase5Debrief(won){
   }
   const gear=contribution?'小队贡献：'+contribution:'';
   const technique=player.phase11Uses&&typeof PHASE11_RIPOSTE!=='undefined'?
-    '战技：'+(player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':'';
+    '战技：'+(player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':
+    phase14CoverPistol()?'护航手铳：截招 '+(player.phase14CoverUses||0)+' 次':'';
   const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
     (phase5DebriefEntry.gearLost?' · 损失装备 '+phase5DebriefEntry.gearLost+' 件':'');
   const tactic=phase5RunStats.brokenPacks||phase5RunStats.ralliedPacks?
