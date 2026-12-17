@@ -11,7 +11,7 @@ function phase11TechniqueCards(){
     {id:'tech-riposte',name:spec[2],icon:'✦',rarity:'战技',tag:'截住追兵',
       description:'击中有 ✧ 破绽的狐狸后，'+spec[3]+' 每 4 秒最多一次；没有第二个目标不消耗。'},
     {id:'tech-escort',name:'替队友断后',icon:'◇',rarity:'战技',tag:'照看小队',
-      description:'击中狐狸的破绽时，如果附近小鸡正被另一只狐狸追上，震退那只狐狸。每 6 秒最多一次。'},
+      description:'击中破绽时，优先截停正扑向小鸡的狐狸，否则震退最近的追鸡狐狸。每 6 秒最多一次。'},
   ].map(tech=>({...tech,apply:()=>{
     if(player.phase10ColdPledge&&!player.gunMode&&!player.phase11Technique)
       player.phase11Technique=tech.id;
@@ -69,23 +69,44 @@ function phase11Riposte(original,origin){
   return true;
 }
 
+function phase11EscortThreat(fox,ward){
+  if(fox.phase4gKind==='stalker'&&['stalkTell','pounce'].includes(fox.phase4gMode))
+    return fox.phase8PounceTarget===ward&&!fox.phase8PounceLanded?2:0;
+  // Foxes facing the guardian, a practice dummy, or recovering from a
+  // missed lunge are not grounds to spend the escort cooldown.
+  if(fox.phase8BruteTell||
+     ['windup','dash','callTell','recover'].includes(fox.phase4gMode))return 0;
+  if(!fox.phase4gKind)return fox.target===ward?1:0;
+  if(fox.phase10Patrol||(fox.phase4gKind==='charger'&&fox.phase5Ambush&&phase5.carried))return 0;
+  return phase4gChickTarget(fox)===ward?1:0;
+}
 function phase11Escort(original,origin){
-  let target=null,ward=null,best=84**2;
+  let target=null,ward=null,best=84**2,urgency=0;
   for(const c of chicks){
     if(c.lost||c.atCoop||c.carriedBy||c.health<=0||distanceSquared(c,player)>210**2)continue;
     for(const f of phase5HostileFoxes(c.x,c.y,84)){
       const gap=distanceSquared(f,c);
-      if(f===original||f.carrying||f.phase4gKind==='boss'||f.stunnedFor>.1||gap>=best||
-         distanceSquared(f,origin)>190**2||!phase4jLineClear(origin.x,origin.y,f.x,f.y,5)||
+      if(f===original||f.carrying||f.phase4gKind==='boss'||f.stunnedFor>.1||gap>=84**2||
+         distanceSquared(f,origin)>190**2)continue;
+      const threat=phase11EscortThreat(f,c);
+      if(!threat||threat<urgency||(threat===urgency&&gap>=best)||
+         !phase4jLineClear(origin.x,origin.y,f.x,f.y,5)||
          !phase4jLineClear(c.x,c.y,f.x,f.y,6))continue;
-      target=f;ward=c;best=gap;
+      target=f;ward=c;best=gap;urgency=threat;
     }
   }
   if(!target)return;
   player.phase11ReadyAt=elapsed+6;
   const dir=normalized(target.x-ward.x,target.y-ward.y);
   phase11DamageBase(target,6,dir,52,.37,origin);
-  if(!target.dead)target.phase5OpeningUntil=Math.max(target.phase5OpeningUntil||0,elapsed+.75);
+  if(!target.dead){
+    if(urgency===2){
+      // Cancel the committed lunge rather than pause its hit box mid-dash.
+      target.phase4gMode='recover';target.phase4gClock=0;target.phase4gTelegraph=null;
+      target.phase8PounceTarget=null;
+    }
+    target.phase5OpeningUntil=Math.max(target.phase5OpeningUntil||0,elapsed+.75);
+  }
   phase4lEmit('spear',ward.x,ward.y,{radius:27,angle:Math.atan2(dir.y,dir.x)});
   phase5RolePing(ward,'替队友断后','#e9e6a5',null);
   return true;
