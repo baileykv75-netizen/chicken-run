@@ -31,8 +31,19 @@ const {resolve}=require('node:path');
     assert.equal(await current(),'paused','E opens the existing coop while in range');
     assert(await page.locator('#phase5ShopPanel').isVisible());
     assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),'close');
-    await page.keyboard.press('Escape');
+    for (const exit of ['Space','Enter','Escape']) {
+      await page.keyboard.press(exit);
+      assert.equal(await current(),'playing',exit+' returns to the farm');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'phase5ShopButton',
+        exit+' should restore keyboard focus to the coop opener');
+      await page.keyboard.press('Space');
+      assert.equal(await current(),'paused','the focused opener can reopen the coop');
+      assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),'close');
+    }
+    await page.locator('.p5-close').click();
     assert.equal(await current(),'playing');
+    assert.notEqual(await page.evaluate(()=>document.activeElement.id),'phase5ShopButton',
+      'pointer activation does not cause an unexpected focus ring on the field');
     // Start safely with actual input. A field reader may open the coop only in its interaction radius.
     await page.keyboard.down('w');
     await page.waitForFunction(()=>!phase5NearCoop(),null,{timeout:2500});

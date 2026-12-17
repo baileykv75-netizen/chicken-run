@@ -652,11 +652,16 @@ function phase5ShopFocus(detail,focus){
     (target||phase5ShopPanel.querySelector('.p5-tabs .p5-active'))?.focus({preventScroll:true});
   }
 }
-function phase5ShopClose(){
+function phase5ShopClose(restoreFocus=false){
   if(!phase5Arsenal.shopOpen)return;
   phase5Arsenal.shopOpen=false;phase5Arsenal.detailId=null;phase5ShopShade.hidden=true;phase5PreviewId=null;
   phase5ShopPanel.style.display='none';
   state='playing';previousTime=performance.now();
+  if(restoreFocus&&phase5NearCoop()){
+    // E can open this modal before the first live frame reveals its opener.
+    phase5ShopButton.style.display='block';
+    phase5ShopButton.focus({preventScroll:true});
+  }
 }
 // Escape closes this modal instead of inadvertently resuming the game behind it.
 window.addEventListener('keydown',ev=>{
@@ -672,7 +677,7 @@ window.addEventListener('keydown',ev=>{
   if(ev.key==='Escape'){
     ev.preventDefault();ev.stopImmediatePropagation();
     if(phase5ShopPanel.querySelector('.p5-detail')){phase5Arsenal.detailId=null;phase5PreviewId=null;phase5ShopRender(true);return;}
-    phase5ShopClose();phase5ShopButton.focus();
+    phase5ShopClose(true);
   }else if(ev.key===' '){
     ev.stopImmediatePropagation();
     if(!ev.target?.closest?.('#phase5ShopPanel button:not(:disabled)'))ev.preventDefault();
@@ -726,7 +731,7 @@ phase5ShopPanel.addEventListener('dragend',()=>{
 phase5ShopPanel.addEventListener('click',ev=>{
   const action=ev.target.matches('.p5-curtain')?'detail:none':ev.target.closest('[data-action]')?.dataset.action;
   if(!action)return;
-  if(action==='close'){phase5ShopClose();return;}
+  if(action==='close'){phase5ShopClose(ev.detail===0);return;}
   phase5PreviewId=action.startsWith('preview:')?action.slice(8):null;
   if(phase5PreviewId||action.startsWith('detail:')&&action!=='detail:none')phase5ShopPanel.dataset.detailOrigin=action;
   const selected=phase5SelectedChick();
