@@ -37,6 +37,8 @@ const PHASE10_TEAM_INK=Object.freeze({
   'bramble-line':'#d7e8a0',armor:'#edcb78',drone:'#d4e9a5',heal:'#d4e9a5',hookbow:'#c7ece4','return-scythe':'#d7e3dc',
 });
 const phase5RolePings=[];
+// Only a visible, successful hook owns a trail; failed attempts reuse this.
+const phase15HookTraceScratch=[];
 const phase8EmptyGear=Object.freeze([]);
 let phase8GearMemo=new WeakMap(),phase8GearInventory=null,phase8GearCount=-1,phase8GearSerial=-1;
 function phase8CombatLoadout(chick){
@@ -91,7 +93,7 @@ function phase5RolePing(fox,label,color,gear=phase10GearContext,decisive=false) 
   if(phase5RolePings.length>=8)phase5RolePings.shift();
   phase5RolePings.push({x,y,label:caption,half,decisive,color,until:elapsed+1.15});
 }
-function phase10SquadAction(chick,foe,item,ended,source=chick,decisive=false) {
+function phase10SquadAction(chick,foe,item,ended,source=chick,decisive=false,hookTrail=null) {
   // Make room to see what caused an opening before a weapon exploits it in
   // the same simulation tick. Still paint at most one short cue per chick.
   const previous=phase10SquadSignals.get(chick);
@@ -100,9 +102,14 @@ function phase10SquadAction(chick,foe,item,ended,source=chick,decisive=false) {
     phase13FinisherText.set(chick,elapsed+.26);
     phase5RolePing(foe,'小鸡击退','#f7cf8b',item,true);
   }
-  if(previous&&((previous.priority>priority&&elapsed<previous.until-.12)||
+  // A pull onto the very same frost point may replace that ice trace, but
+  // never hide a rescue or an unrelated control signal from this chick.
+  const sameFrozenTarget=hookTrail&&previous?.item==='frost'&&
+    Math.abs(previous.toX-hookTrail[0])<1&&Math.abs(previous.toY-(hookTrail[1]-4))<1;
+  if(previous&&!sameFrozenTarget&&((previous.priority>priority&&elapsed<previous.until-.12)||
       (previous.priority===priority&&(previous.item===item||decisive)&&elapsed<previous.until-.18)))return;
   const cue={fromX:source.x,fromY:source.y-5,toX:foe.x,toY:foe.y-4,until:elapsed+.44,ended,item,priority};
+  if(hookTrail)cue.hookTrail=hookTrail.slice();
   phase10SquadSignals.set(chick,cue);
 }
 const PHASE13_ESCORT_SOUND_PRIORITY={guard:1,interrupt:2,snare:3};
@@ -424,9 +431,13 @@ function phase10ResolveGear(chick,item){
       for(const {f:foe,gap} of openings){
         const v=normalized(chick.x-foe.x,chick.y-foe.y);
         const steps=Math.min(Math.floor((Math.sqrt(gap)-55)/6),9+level*3);
-        const origin={x:foe.x,y:foe.y};
-        for(let i=0;i<steps;i++)
-          if(!phase13PullStep(foe,v,6,allies))break;
+        const origin={x:foe.x,y:foe.y},trace=phase15HookTraceScratch;
+        trace.length=2;trace[0]=origin.x;trace[1]=origin.y;
+        for(let i=0;i<steps;i++){
+          const moved=phase13PullStep(foe,v,6,allies);
+          if(trace[trace.length-2]!==foe.x||trace[trace.length-1]!==foe.y)trace.push(foe.x,foe.y);
+          if(!moved)break;
+        }
         if(distanceSquared(foe,origin)<12**2){
           // Do not move a target or start cooldown on a failed cast. A
           // different opening might still be useful to the squad.
@@ -436,7 +447,7 @@ function phase10ResolveGear(chick,item){
         phase13EscortOpening(foe,chick,Math.max(foe.phase5OpeningUntil||0,elapsed+.75));
         phase13Credit(chick,'controls');
         phase5RolePing(foe,'拉回破绽','#c7ece4');
-        phase10SquadAction(chick,foe,item.id,false,chick,true);
+        phase10SquadAction(chick,foe,item.id,false,chick,true,trace);
         return true;
       }
       return false;
@@ -895,6 +906,26 @@ function phase14RadarRange(){
   }
   return range;
 }
+// The line from the chick shows where the hook landed; the arrow follows
+// the resolved, collision-safe pull from the impact to the new fox position.
+function phase15DrawHookTrace(cue){
+  const trace=cue.hookTrail,last=trace.length-2;
+  // Place the head on the pull's middle rather than across the fox sprite.
+  const middle=Math.max(2,Math.ceil(last/4)*2),x=trace[middle],y=trace[middle+1]-4;
+  if(!stage4cVisibleSegment(cue.fromX,cue.fromY,trace[0],trace[1],22))return;
+  context.setLineDash([3,4]);context.lineWidth=1.3;
+  context.beginPath();context.moveTo(cue.fromX,cue.fromY);context.lineTo(trace[0],trace[1]-4);context.stroke();
+  context.setLineDash([]);
+  const dx=x-trace[middle-2],dy=y-(trace[middle-1]-4),len=Math.hypot(dx,dy)||1;
+  const arrow=Math.min(9,Math.hypot(trace[last]-trace[0],trace[last+1]-trace[1])*.24),wing=arrow*.55;
+  const nx=dx/len,ny=dy/len;
+  context.beginPath();context.moveTo(trace[0],trace[1]-4);
+  for(let i=2;i<trace.length;i+=2)context.lineTo(trace[i],trace[i+1]-4);
+  context.moveTo(x-nx*arrow-ny*wing,y-ny*arrow+nx*wing);context.lineTo(x,y);
+  context.lineTo(x-nx*arrow+ny*wing,y-ny*arrow-nx*wing);
+  context.strokeStyle='#456b60';context.lineWidth=3.6;context.stroke();
+  context.strokeStyle=PHASE10_TEAM_INK.hookbow;context.lineWidth=1.7;context.stroke();
+}
 const phase5CombatDrawBase=drawWorld;
 drawWorld=function drawPhase5GearFields(){
   phase5CombatDrawBase();
@@ -929,6 +960,7 @@ drawWorld=function drawPhase5GearFields(){
     context.globalAlpha=Math.min(1,f*1.45);
     context.strokeStyle=PHASE10_TEAM_INK[cue.item]||'#ffe8b2';
     context.lineWidth=cue.item==='sniper'?2.8:1.8;
+    if(cue.hookTrail){phase15DrawHookTrace(cue);continue;}
     if(cue.item==='armor'||cue.item==='heal'||cue.item==='drone'||cue.item==='hammer'||cue.item==='orbit'){
       context.beginPath();context.ellipse(cue.toX,cue.toY+13,12+(1-f)*17,7+(1-f)*9,0,0,Math.PI*2);context.stroke();
       // For support delivered to someone else, quietly mark the giver too.
