@@ -508,7 +508,11 @@ function nearestLivingFox(maxRange = Number.POSITIVE_INFINITY) {
   for (const fox of foxes) {
     if (fox.dead || fox.health <= 0) continue;
     const distance = distanceSquared(player, fox);
-    if (distance < bestDistance) {
+    // Cold attacks keep auto-aim, but must not spend a swing, throw or
+    // windup on a fox the existing rock/log hit rule won't let them damage.
+    if (distance < bestDistance &&
+        (typeof phase4jLineClear !== 'function' ||
+         phase4jLineClear(player.x, player.y, fox.x, fox.y, 5))) {
       bestDistance = distance;
       best = fox;
     }
