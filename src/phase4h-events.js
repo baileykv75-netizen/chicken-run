@@ -119,10 +119,16 @@ function phase4hSpawn() {
     // Thief is not an elite; existing skill damage / kill accounting still works.
     event.target = fox;
   }
-  phase4hNotify(type.icon + ' ' + type.name + '出现了！前往地图标记', 3.2);
+  phase4hNotify(type.icon + ' ' + type.name + '出现了 · 看事件提示的方向', 3.2);
+}
+// Static sites stay where they spawned. The loot thief is a moving target;
+// both the on-field sign and the status arrow must follow the same position.
+function phase4hAnchor(event) {
+  return event.id==='thief'&&event.target&&!event.target.dead ? event.target : event;
 }
 function phase4hDistance(event) {
-  return Math.hypot(player.x - event.x, player.y - event.y);
+  const anchor=phase4hAnchor(event);
+  return Math.hypot(player.x - anchor.x, player.y - anchor.y);
 }
 function phase4hAliveChicks() {
   return chicks.filter(chick => !chick.lost).length;
@@ -360,10 +366,11 @@ updateHud = function updatePhase4hHud(force = false) {
   phase4hHud.classList.toggle('hidden', !active);
   phase4hChoices.classList.toggle('hidden', !(active && e.id === 'chest' && e.option === null && phase4hDistance(e) <= 55));
   if (!active) return;
-  const direction = Math.atan2(e.y - player.y, e.x - player.x);
+  const anchor=phase4hAnchor(e);
+  const direction = Math.atan2(anchor.y - player.y, anchor.x - player.x);
   const compass = ['→','↘','↓','↙','←','↖','↑','↗'];
   const arrow = compass[(Math.round(direction / (Math.PI/4)) + 8) % 8];
-  const distance = Math.round(phase4hDistance(e));
+  const distance = Math.round(phase4hDistance(e)/10)*10;
   const extra = e.id === 'shelter' ? ' · 驻守 ' + Math.floor(e.progress) + '/6秒' :
     e.id === 'chest' && e.option === 'risk' ? ' · 挑战 ' + Math.floor(e.progress) + '/10秒' : '';
   const next = e.icon + ' ' + e.name + ' ' + arrow + ' ' + distance + '步 · ' + Math.ceil(e.remaining) + '秒' + extra;
@@ -380,7 +387,8 @@ drawWorld = function drawPhase4hWorld() {
   if (!e || e.status !== 'active') return;
   const pulse = 1 + Math.sin(elapsed * 4) * 0.06;
   context.save();
-  context.translate(e.x,e.y);
+  const anchor=phase4hAnchor(e);
+  context.translate(anchor.x,anchor.y);
   context.scale(pulse,pulse);
   context.fillStyle = 'rgba(238,225,180,.19)';
   context.strokeStyle = '#a7a17b';
