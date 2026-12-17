@@ -95,11 +95,23 @@ drawFox = function drawStage4d2Fox(fox) {
   const widthValue = fox.type === 'brute' ? 57 : fox.type === 'swift' ? 49 : 51;
   const heightValue = fox.type === 'brute' ? 44 : 36;
   const alpha = fox.hitFlash > 0 ? 0.55 : 1;
-  if (!stage4d2DrawImage(key, fox.x, fox.y, widthValue, heightValue, (Math.cos(angle)<0?-1:1)*Math.asin(Math.sin(angle))*.28, Math.cos(angle)<0, alpha)) {
-    stage4d2DrawFoxFallback(fox);
-    return;
+  const drawn=stage4d2DrawImage(key, fox.x, fox.y, widthValue, heightValue, (Math.cos(angle)<0?-1:1)*Math.asin(Math.sin(angle))*.28, Math.cos(angle)<0, alpha);
+  if(!drawn)stage4d2DrawFoxFallback(fox);
+
+  // Two small tracks identify the foxes actually running on the call's
+  // timer. Do not mask their hit flash, health, stun or carrying cue.
+  if(!fox.carrying&&fox.phase4gHasteFor>0&&!(fox.stunnedFor>0)){
+    const back=Math.cos(angle)<0?1:-1;
+    context.save();context.lineCap='round';
+    context.beginPath();
+    context.moveTo(fox.x+back*13,fox.y+12);context.lineTo(fox.x+back*26,fox.y+15);
+    context.moveTo(fox.x+back*15,fox.y+18);context.lineTo(fox.x+back*23,fox.y+20);
+    context.strokeStyle='#ece3c3';context.lineWidth=4.6;context.stroke();
+    context.strokeStyle='#5b7f70';context.lineWidth=2.6;context.stroke();
+    context.restore();
   }
 
+  if(!drawn)return;
   if (fox.carrying) {
     stage4d2DrawImage('chick', fox.x - Math.sin(angle) * 13, fox.y + Math.cos(angle) * 13 - 5, 25, 25, angle + Math.PI / 2);
     context.save();

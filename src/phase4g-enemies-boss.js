@@ -264,6 +264,12 @@ function phase8Tell(fox){
     phase5RunStats.foxTells[key]=(phase5RunStats.foxTells[key]||0)+1;
   }
 }
+// Announce the same eligible pack that can actually gain the speed effect.
+// Special foxes have their own state machines and never used the old buff.
+function phase14CanRally(caller, ally) {
+  return ally!==caller&&!ally.phase4gKind&&!ally.carrying&&phase4gAlive(ally)&&
+    distanceSquared(caller,ally)<205**2&&phase4jLineClear(caller.x,caller.y,ally.x,ally.y,3);
+}
 function phase4gUpdateElite(fox, dt) {
   fox.hitFlash = Math.max(0, fox.hitFlash - dt);
   const oldStun = fox.stunnedFor || 0;
@@ -331,9 +337,7 @@ function phase4gUpdateElite(fox, dt) {
       if(fox.phase4gClock>=.88){
         let rallied=false;
         for(const nearby of foxes){
-          if(nearby===fox||!phase4gAlive(nearby)||nearby.phase4gKind==='boss'||nearby.carrying)continue;
-          if((nearby.x-fox.x)**2+(nearby.y-fox.y)**2<205**2&&
-            phase4jLineClear(fox.x,fox.y,nearby.x,nearby.y,3)){
+          if(phase14CanRally(fox,nearby)){
             nearby.phase4gHasteFor=Math.max(nearby.phase4gHasteFor||0,2.1);rallied=true;
           }
         }
@@ -348,7 +352,7 @@ function phase4gUpdateElite(fox, dt) {
       return;
     }
     if(fox.phase4gCooldown<=0&&distanceSquared(player,fox)<=520**2&&
-       foxes.some(f=>f!==fox&&!f.phase4gKind&&!f.carrying&&phase4gAlive(f)&&distanceSquared(f,fox)<205**2)){
+       foxes.some(f=>phase14CanRally(fox,f))){
       fox.phase4gMode='callTell';fox.phase4gClock=0;phase8Tell(fox);
       playTone(341,.17,.03,'triangle');
       return;
