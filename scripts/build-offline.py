@@ -2,6 +2,7 @@
 """Produce one equivalent, network-free HTML file from the existing static game."""
 from pathlib import Path
 from base64 import b64encode
+from html import escape
 import re
 import sys
 
@@ -27,5 +28,12 @@ page = re.sub(r'\.\.?/assets/[\w/.-]+\.svg(?:\?v=[\w.-]+)?', embed_asset, page)
 for forbidden in ('<script src=', 'rel="stylesheet"', './assets/'):
     if forbidden in page:
         raise SystemExit(f"Unpackaged resource: {forbidden}")
+# Keep attribution when the single HTML is shared without its source or ZIP.
+# A text-only template is inert and creates no visible UI or requests.
+notice = escape(read("THIRD_PARTY_NOTICES.md"), quote=False)
+body_end = page.lower().rfind("</body>")
+if body_end < 0:
+    raise SystemExit("Missing body close for offline notices")
+page = page[:body_end] + '<template id="offlineThirdPartyNotices">' + notice + "</template>\n" + page[body_end:]
 output.write_text(page, encoding="utf-8")
 print(output)

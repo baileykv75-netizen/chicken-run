@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
+const {readFileSync}=require('node:fs');
 const path=resolve(process.argv[2]||'chicken-run-offline.html');
 (async()=>{
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
@@ -13,6 +14,15 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('request',r=>{if(/^https?:/.test(r.url()))net.push(r.url())});
     await page.goto(pathToFileURL(path).href);
+    // The independently shared HTML must retain the full upstream notice,
+    // without adding visible UI, navigation, or external fetches.
+    const notice=await page.evaluate(()=>{
+      const node=document.querySelector('#offlineThirdPartyNotices');
+      return node instanceof HTMLTemplateElement&&!node.getClientRects().length
+        ? node.content.textContent : null;
+    });
+    const expectedNotice=readFileSync(resolve(__dirname,'../THIRD_PARTY_NOTICES.md'),'utf8').replace(/\r\n/g,'\n');
+    assert.equal(notice,expectedNotice,'standalone HTML must embed the original notice verbatim');
     await page.fill('#phase6Seed','FARM-PR-01');
     await page.click('#startButton');
     await page.waitForFunction(()=>state==='playing'&&elapsed>.15);
