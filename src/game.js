@@ -1582,10 +1582,15 @@ function handleKeyDown(event) {
   const key = event.key.toLowerCase();
   if (event.target?.matches?.("input,textarea,[contenteditable]")&&
       !(event.target.id==='lightEffects'&&key==='escape'&&state==='paused'))return;
+  if(event.repeat&&(key==='escape'||key===' ')){
+    event.preventDefault();
+    return;
+  }
+  // Space activates focused native controls; keep the pause shortcut on the field.
+  if(key===' '&&event.target?.closest?.('button:not(:disabled),summary'))return;
   if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','escape',' '].includes(key)) {
     event.preventDefault();
   }
-  if(event.repeat&&(key==='escape'||key===' '))return;
   keys.add(key);
   if ((key === 'escape' || key === ' ') && state === 'playing') pauseGame();
   else if ((key === 'escape' || key === ' ') && state === 'paused') resumeGame();

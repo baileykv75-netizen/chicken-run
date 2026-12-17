@@ -1,0 +1,52 @@
+// Native keyboard input on menus and panels; field Space still pauses.
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const {resolve}=require('node:path');
+(async()=>{
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
+  try{
+    const page=await browser.newPage({offline:true,viewport:{width:1000,height:730}});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(String(e)));
+    await page.goto(pathToFileURL(resolve(process.argv[2]||'index.html')).href);
+    const press=async (selector,key='Space')=>{
+      await page.locator(selector).focus();
+      await page.keyboard.press(key);
+    };
+    const current=()=>page.evaluate(()=>state);
+    await press('[data-weapon="spear"]');
+    assert(await page.locator('[data-weapon="spear"]').evaluate(node=>node.classList.contains('selected')),
+      'Space should select focused spear on the title menu');
+    await page.locator('#phase6Seed').fill('FARM-MEADOW');
+    await press('#startButton');
+    assert.equal(await current(),'playing','Space should start from the title menu');
+    await page.evaluate(()=>document.activeElement.blur());
+    await page.keyboard.down('Space');
+    assert.equal(await current(),'paused','Space on the field still pauses');
+    await page.keyboard.down('Space'); // autorepeat arrives with Resume newly focused
+    await page.keyboard.up('Space');
+    assert.equal(await current(),'paused','holding a field key must not unpause');
+    await press('#pauseCodexButton');
+    assert.equal(await current(),'paused');
+    assert(await page.locator('#buildPanel').isVisible(),'Space should open the focused codex button');
+    await page.keyboard.press('Escape');
+    assert.equal(await current(),'paused');
+    await press('#resumeButton');
+    assert.equal(await current(),'playing');
+    await press('#pauseButton','Escape');
+    assert.equal(await current(),'paused');
+    await press('#restartFromPauseButton');
+    assert.equal(await current(),'playing');
+    assert((await page.evaluate(()=>elapsed))<1);
+    await page.evaluate(()=>finishGame(false));
+    await press('#phase6Replay');
+    assert.equal(await current(),'menu','Space should return via same-seed replay');
+    assert.equal(await page.locator('#phase6Seed').inputValue(),'FARM-MEADOW');
+    await press('#startButton');
+    assert.equal(await current(),'playing','Space should start a new attempt from the menu');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: Space selects a starter, starts, pauses, opens codex, resumes, and restarts; held Space cannot unpause.');
+  } finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exitCode=1});
