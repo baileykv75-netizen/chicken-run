@@ -7,7 +7,7 @@ const phase7RouteChoice=(()=>{
   layer.setAttribute('role','group');
   layer.setAttribute('aria-label','点击鸡蛋或按 1、2、3 标记路线，再选一次取消');
   document.querySelector('#app').append(layer);
-  let selectedId=null, field=null;
+  let selectedId=null, field=null, nextOfferCheck=0;
   const buttons=routes.map((key,index)=>{
     const button=document.createElement('button');
     button.type='button';button.dataset.route=key;button.hidden=true;
@@ -43,8 +43,21 @@ const phase7RouteChoice=(()=>{
     event.preventDefault();event.stopImmediatePropagation();
     if(!event.repeat)toggle(routes[Number(event.key)-1]);
   },true);
+  function copy(button,egg,index){
+    const title=numbers[index]+' '+egg.label+' · 归巢 +'+egg.bonus+' 金 · '+phase10RouteOffer(egg)+(egg.landmark?' · '+egg.landmark:'');
+    if(button.title!==title){button.title=title;button.setAttribute('aria-label',title);}
+  }
+  function refreshOffers(){
+    if(layer.hidden||!ready()||field!==phase4j||elapsed<nextOfferCheck)return;
+    nextOfferCheck=elapsed+.18;
+    // Only the woodland offer depends on live escort health. Keep that
+    // accessible name current without moving buttons or repainting the map.
+    const egg=phase5.eggs.find(e=>e.route==='cover');
+    if(egg)copy(buttons[1],egg,1);
+  }
   function sync(px,py,box){
     if(field!==phase4j||!phase5.eggs.some(e=>e.id===selectedId))selectedId=null;
+    if(field!==phase4j)nextOfferCheck=0;
     field=phase4j;
     layer.hidden=!ready();
     if(layer.hidden)return;
@@ -55,8 +68,7 @@ const phase7RouteChoice=(()=>{
       if(!egg)return;
       button.style.left=px(egg.x)/222*100+'%';
       button.style.top=py(egg.y)/162*100+'%';
-      button.title=numbers[index]+' '+egg.label+' · 归巢 +'+egg.bonus+' 金 · '+phase10RouteOffer(egg)+(egg.landmark?' · '+egg.landmark:'');
-      button.setAttribute('aria-label',button.title);
+      copy(button,egg,index);
       button.setAttribute('aria-pressed',String(egg.id===selectedId));
     });
   }
@@ -64,7 +76,7 @@ const phase7RouteChoice=(()=>{
     const egg=selected();
     return egg?numbers[routes.indexOf(egg.route)]+' '+egg.label+' +'+egg.bonus+' 金 · '+phase10RouteOffer(egg):'';
   }
-  return {selected,sync,caption};
+  return {selected,sync,caption,refreshOffers};
 })();
 function phase7SelectedEgg(){return phase7RouteChoice.selected();}
 function phase7RouteCaption(){return phase7RouteChoice.caption();}
@@ -260,6 +272,7 @@ const phase7DrawMap = (() => {
     stamp=now;
     if(dirty||resized||!mapBox?.width)mapBox=phase5Map.getBoundingClientRect();
     phase7ClearField(mapBox);
+    if(!changed)phase7RouteChoice.refreshOffers();
     const heading=Math.atan2(player.facing?.y||0,player.facing?.x||0);
     if(!changed && player.x===lastX && player.y===lastY && lastHeading===heading)return;
     lastX=player.x;lastY=player.y;lastHeading=heading;

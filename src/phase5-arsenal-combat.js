@@ -24,6 +24,7 @@ function phase13EscortReceipt(chick){
 let phase10GearContext=null;
 let phase10SquadTrip={damage:0,kills:0,controls:0,snares:0,interrupts:0,guards:0,punishes:0,healed:0};
 let phase10SquadSignals=new WeakMap(),phase13FinisherText=new WeakMap();
+let phase13TeamRelays=0;
 const PHASE10_TEAM_INK=Object.freeze({
   rotary:'#ffedaa',sniper:'#fff3d1','storm-spear':'#b3daf6',frost:'#c4ecf8',
   pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',timeslow:'#c2dfce',
@@ -126,10 +127,27 @@ function phase5Charging(fox){
 function phase5Windup(fox){
   return phase5Charging(fox)&&(!!fox.phase8BruteTell||['windup','stalkTell','callTell'].includes(fox.phase4gMode));
 }
+function phase13EscortOpening(fox,owner,until){
+  // Keep the first effective opener when two hens touch the same interval.
+  if(until>(fox.phase5OpeningUntil||0)){
+    fox.phase13OpeningOwner=owner;
+    fox.phase13OpeningTime=until;
+  }
+  fox.phase5OpeningUntil=until;
+}
+function phase13RelayOpening(fox,chick){
+  const owner=fox.phase13OpeningOwner;
+  if(!owner||owner===chick||fox.phase13OpeningTime<=elapsed||
+      fox.phase13OpeningTime!==fox.phase5OpeningUntil)return false;
+  // One relay per opening, even when several assault chicks share the target.
+  fox.phase13OpeningOwner=null;
+  phase13TeamRelays++;
+  return true;
+}
 function phase5BreakCharge(fox,allowDash,chick){
   if(fox.dead||fox.health<=0)return false;
   // The opening can also be exploited against ordinary stunned foxes.
-  fox.phase5OpeningUntil=elapsed+1.2;
+  phase13EscortOpening(fox,chick,elapsed+1.2);
   if(!phase5Charging(fox)||(!allowDash&&['dash','pounce'].includes(fox.phase4gMode)))return false;
   if(fox.phase8BruteTell){
     fox.phase8BruteTell=null;fox.phase8BruteReady=elapsed+PHASE8_BRUTE.recovery;
@@ -169,7 +187,7 @@ function phase5ArmorGuard(chick,item){
   for(let i=0;i<4+item.level;i++)
     phase4jMoveEntity(foe,foe.x+v.x*8,foe.y+v.y*8,foe.radius||14);
   foe.stunnedFor=.24;
-  foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.95);
+  phase13EscortOpening(foe,chick,Math.max(foe.phase5OpeningUntil||0,elapsed+.95));
   chick.phase5GuardReady=elapsed+6;
   phase13Credit(chick,'guards');
   phase13MarkEscortSound('guard',ward);
@@ -353,7 +371,7 @@ function phase10ResolveGear(chick,item){
           foe.x=origin.x;foe.y=origin.y;continue;
         }
         foe.stunnedFor=Math.max(foe.stunnedFor||0,.13+level*.05);
-        foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.75);
+        phase13EscortOpening(foe,chick,Math.max(foe.phase5OpeningUntil||0,elapsed+.75));
         phase13Credit(chick,'controls');
         phase5RolePing(foe,'拉回破绽','#c7ece4');
         phase10SquadAction(chick,foe,item.id,false,chick,true);
@@ -392,7 +410,8 @@ function phase10ResolveGear(chick,item){
           hit=true;
           if(punish){
             phase13Credit(chick,'punishes');
-            phase5RolePing(foe,'追击','#ffcca6');
+            const relay=phase13RelayOpening(foe,chick);
+            phase5RolePing(foe,relay?'接力追击':'追击','#ffcca6',item.id,relay);
           }
         }
       }
@@ -748,7 +767,7 @@ const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
   Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0});
-  phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase10GearContext=null;
+  phase13TeamRelays=0;phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=0;
   phase5GearResetBase();
 };

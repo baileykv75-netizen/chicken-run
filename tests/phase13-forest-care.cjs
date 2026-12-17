@@ -37,6 +37,18 @@ const {pathToFileURL}=require('node:url');
    await page.evaluate(()=>phase6UIFrame());
    assert.match(await page.locator('#phase6Legend').textContent(),/护伤鸡/);
    assert.match(await page.locator('[data-route="cover"]').getAttribute('aria-label'),/可领草药/);
+   const mapOffer=page.locator('[data-route="cover"]');
+   const tickMap=async increase=>{
+    await page.waitForTimeout(80);
+    await page.evaluate(wound=>{
+     const c=chicks[0];c.health=c.maxHealth-(wound?60:0);
+     elapsed+=.25;draw();
+    },increase);
+   };
+   await tickMap(false);
+   assert.doesNotMatch(await mapOffer.getAttribute('aria-label'),/草药/,'heal changes live offer without selecting or moving');
+   await tickMap(true);
+   assert.match(await mapOffer.getAttribute('aria-label'),/草药/,'damage refreshes live offer with unchanged map and pin');
    const wrap=await page.locator('#phase6Legend').boundingBox();assert.ok(wrap.x>=0&&wrap.x+wrap.width<=width);
    const grant=await page.evaluate(()=>{
     const home=phase5Coop(),chick=chicks[0],egg=phase5.eggs.find(e=>e.route==='cover');

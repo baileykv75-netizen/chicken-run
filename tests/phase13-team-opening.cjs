@@ -32,11 +32,14 @@ const {pathToFileURL}=require('node:url');
     const f={x:1134,y:1300,radius:14,type:'normal',health:200,maxHealth:200,stunnedFor:0,speed:100,xp:1,dead:false,target:player};
     if(support==='pulse')Object.assign(f,{phase4gKind:'charger',phase4gMode:'windup'});
     foxes=[f];phase5UpdateGearCombat(.016);
-    return {penalty:!!(f.phase5OpeningUntil>elapsed),health:f.health,
-     shots:phase5RoleStats.damage,follow:phase13EscortCredits.get(gunner)?.punishes||0,
-     team:phase5RoleStats.punishes,interrupt:phase5RoleStats.interrupts,
-     freeze:Math.round(f.stunnedFor*100),gunCd:Math.round(gun.cooldown*1000),
-     supportCd:Math.round((tool.cooldown||0)*1000)};
+    const relaysBefore=typeof phase13TeamRelays==='undefined'?0:phase13TeamRelays;
+    const label=phase5RolePings.at(-1)?.label||'';
+    const report=phase5Debrief(false);
+    const sample={health:f.health,shots:phase5RoleStats.damage,follow:phase13EscortCredits.get(gunner)?.punishes||0,team:phase5RoleStats.punishes,gunCd:Math.round(gun.cooldown*1000),supportCd:Math.round((tool.cooldown||0)*1000)};
+    gun.cooldown=0;phase5UpdateGearCombat(.016);
+    const relaysAfter=typeof phase13TeamRelays==='undefined'?0:phase13TeamRelays;
+    return {relaysBefore,relaysAfter,label,report,penalty:!!(f.phase5OpeningUntil>elapsed),...sample,interrupt:phase5RoleStats.interrupts,
+     freeze:Math.round(f.stunnedFor*100)};
    }
    return {gunFirst:play('frost',false),supportFirst:play('frost',true),same:play('same',false),
     armor:play('armor',false),armorFirst:play('armor',true),pulse:play('pulse',false),pulseFirst:play('pulse',true),
@@ -47,7 +50,17 @@ const {pathToFileURL}=require('node:url');
    assert.equal(scenarios[key].follow,1,'pursuit credited to actual gunner');
   }
   assert.deepEqual(scenarios.gunFirst,scenarios.supportFirst);
-  assert.deepEqual(scenarios.gunFirst,scenarios.same);
+  const combat=({relaysBefore,relaysAfter,label,report,...rest})=>rest;
+  assert.deepEqual(combat(scenarios.gunFirst),combat(scenarios.same));
+  for(const key of ['gunFirst','supportFirst','armor','armorFirst','pulse','pulseFirst']){
+   const value=scenarios[key];
+   assert.equal(value.relaysBefore,1,'one real cross-chick relay');
+   assert.equal(value.relaysAfter,1,'no duplicate relay on same opening');
+   assert.match(value.label,/接力追击/);
+   assert.match(value.report,/小鸡接力 1/);
+  }
+  assert.equal(scenarios.same.relaysBefore,0);
+  assert.doesNotMatch(scenarios.same.report,/小鸡接力/);
   assert.deepEqual(scenarios.armor,scenarios.armorFirst);
   assert.deepEqual(scenarios.pulse,scenarios.pulseFirst);
   assert.equal(scenarios.pulse.interrupt,1);

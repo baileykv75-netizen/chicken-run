@@ -29,7 +29,8 @@ function phase5Debrief(won){
   const stage='归巢 '+safe+'/10 · 狐狸击退 '+foxesDefeated+' 只';
   const route='路线完成：近径 '+phase5RunStats.routes.short+' · 林隙 '+phase5RunStats.routes.cover+' · 险滩 '+phase5RunStats.routes.risk;
   const contribution=typeof phase10SquadReport==='function'?phase10SquadReport(phase5RoleStats):'';
-  const gear=contribution?'小队贡献：'+contribution:'';
+  const relay=typeof phase13TeamRelays!=='undefined'&&phase13TeamRelays?' · 小鸡接力 '+phase13TeamRelays:'';
+  const gear=contribution?'小队贡献：'+contribution+relay:'';
   const technique=player.phase11Uses&&typeof PHASE11_RIPOSTE!=='undefined'?
     '战技：'+(player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':'';
   const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
