@@ -133,6 +133,27 @@ drawFox = function drawStage4d2Fox(fox) {
   }
 };
 
+// A short directional cue shares the weapon feedback space below the HP bar.
+// It uses the same movement intent and strike count as the actual auto-dash.
+function phase13DrawSpearStep() {
+  if (state !== 'playing' || player.weapon !== 'spear' || !(player.dashEvery > 0) ||
+      ((player.spearThrows || 0) + 1) % player.dashEvery !== 0 ||
+      (player.gunMode && phase13ReloadProgress() !== null)) return;
+  const dir = getSpearDashDirection();
+  context.save();
+  context.translate(player.x, player.y + 42);
+  context.rotate(Math.atan2(dir.y, dir.x));
+  context.lineCap = context.lineJoin = 'round';
+  context.beginPath();
+  if (player.doubleDash) {
+    context.moveTo(-11, -5); context.lineTo(-5, 0); context.lineTo(-11, 5);
+  }
+  context.moveTo(-2, -5); context.lineTo(4, 0); context.lineTo(-2, 5);
+  context.strokeStyle = '#523c29'; context.lineWidth = 5; context.stroke();
+  context.strokeStyle = '#f2d89b'; context.lineWidth = 2.6; context.stroke();
+  context.restore();
+}
+
 const stage4d2DrawPlayerFallback = drawPlayer;
 drawPlayer = function drawStage4d2Player() {
   if (!player) return;
@@ -143,6 +164,7 @@ drawPlayer = function drawStage4d2Player() {
   if (!stage4d2DrawImage('guardian', player.x, player.y - 2 + bob, 48, 48, 0, false, blinkAlpha)) {
     stage4d2DrawPlayerFallback();
     phase13DrawReload();
+    phase13DrawSpearStep();
     return;
   }
 
@@ -172,6 +194,7 @@ drawPlayer = function drawStage4d2Player() {
   roundedRectangle(player.x - 22, player.y + 27, 44, 6, 4, 'rgba(61,41,31,.22)');
   roundedRectangle(player.x - 22, player.y + 27, 44 * healthRatio, 6, 4, healthRatio > 0.35 ? '#e86464' : '#ffb23e');
   phase13DrawReload();
+  phase13DrawSpearStep();
 };
 
 if (typeof drawStage4bDog === 'function') {
