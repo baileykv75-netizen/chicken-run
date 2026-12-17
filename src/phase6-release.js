@@ -273,6 +273,15 @@ drawWorld=function drawRouteAmbush(){
   context.save();
   context.textAlign='center';context.textBaseline='middle';
   context.font='bold 15px system-ui,sans-serif';
+  const warning=phase5.encounter?.warning;
+  if(warning&&phase4jVisible(warning.point,22)){
+    const {x,y}=warning.point;
+    const ready=warning.ready<=phase5.encounter.realClock;
+    context.fillStyle=ready?'rgba(128,68,39,.20)':'rgba(182,120,61,.20)';
+    context.strokeStyle='#915235';context.lineWidth=2;
+    context.beginPath();context.ellipse(x,y,21,12,0,0,2*Math.PI);context.fill();context.stroke();
+    context.fillStyle='#79452d';context.fillText('!',x,y-2);
+  }
   for(const fox of foxes){
     if(fox.dead||fox.carrying)continue;
     const shove=fox.phase8BruteTell;

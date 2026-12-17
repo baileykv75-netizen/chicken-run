@@ -496,14 +496,11 @@ updateDirector = function updatePhase5Director(dt) {
     }
     if (event&&free&&incoming.clock>=event.at&&(!announces||
         (incoming.warning&&incoming.realClock>=incoming.warning.ready))) {
-      // Don't spawn on the player if they run toward the announced position.
-      // Move farther down the same lane, then fall back to a terrain-safe spawn.
-      let point=incoming.warning?.point ?? phase6Incoming(event);
-      if(point&&Math.hypot(point.x-player.x,point.y-player.y)<225){
-        const d=Math.atan2(point.y-player.y,point.x-player.x),x=player.x+Math.cos(d)*260,y=player.y+Math.sin(d)*260;
-        point=x>50&&y>50&&x<world.width-50&&y<world.height-50&&phase4jReachable(x,y,25)?{x,y}:phase6Incoming(event);
-      }
-      if(point&&phase5SpawnThreat(event.type,true,point,event)) {
+      const point=incoming.warning?.point ?? phase6Incoming(event);
+      // An announced pack keeps its point even if the player cuts toward it.
+      // Wait while they pass nearby; never silently relocate to the escape lane.
+      // Unannounced wing spawns still use the original terrain-safe generator.
+      if(point&&distanceSquared(point,player)>=225**2&&phase5SpawnThreat(event.type,true,point,event)) {
         incoming.next++;incoming.warning=null;
         phase5.waveLeft=waveRemaining=incoming.plan.spawns.length-incoming.next;
       }
