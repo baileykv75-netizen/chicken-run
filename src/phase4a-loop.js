@@ -76,6 +76,7 @@ updateFoxes = function updateBalancedFoxes(deltaTime) {
       if (
         !fox.target ||
         fox.target.lost ||
+        fox.target.atCoop ||
         fox.target.carriedBy ||
         (fox.target.protectedFor || 0) > 0
       ) {
@@ -86,10 +87,16 @@ updateFoxes = function updateBalancedFoxes(deltaTime) {
       targetY = target.y;
     }
 
-    const direction = phase4jSteer(fox, targetX, targetY);
-    const carryingMultiplier = fox.carrying ? 1.08 : 1;
-    const speed = fox.speed * carryingMultiplier * deltaTime;
-    phase4jMoveEntity(fox, fox.x + direction.x * speed, fox.y + direction.y * speed, fox.radius || 14);
+    // Maintain contact instead of crossing the target and reversing every tick
+    // while its damage or pickup lock is active. Keep dummies and collisions intact.
+    const gap = Math.hypot(targetX - fox.x, targetY - fox.y);
+    const reach = fox.target && !fox.target.phase5Dummy
+      ? Math.max(0, (fox.radius || 14) + (fox.target.radius || 10) - 2) : 0;
+    const speed = Math.min(fox.speed * deltaTime, Math.max(0, gap - reach));
+    if (speed > 0) {
+      const direction = phase4jSteer(fox, targetX, targetY);
+      phase4jMoveEntity(fox, fox.x + direction.x * speed, fox.y + direction.y * speed, fox.radius || 14);
+    }
 
     if (
       !fox.carrying &&

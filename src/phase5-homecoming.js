@@ -1,6 +1,26 @@
 // Phase 5A/B: a single objective, player-carried eggs, safe coop and map.
 // Builds on the existing combat/director, without changing weapon growth.
 const PHASE5_GOAL = 10;
+const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, eggDrops:0, revives:0, rescued:0, lost:0, heaviestHit:0 });
+let phase5RunStats=phase5FreshStats();
+let phase5DebriefEntry=null;
+function phase5Debrief(won){
+  const safe=phase5SafeCount();
+  phase5DebriefEntry={
+    won, safe, routes:{...phase5RunStats.routes}, eggDrops:phase5RunStats.eggDrops,
+    saves:phase5RunStats.revives+phase5RunStats.rescued,
+    lost:chicks.filter(c=>c.lost).length,
+  };
+  const stage='归巢 '+safe+'/10 · 狐狸击退 '+foxesDefeated+' 只';
+  const route='路线完成：近径 '+phase5RunStats.routes.short+' · 林隙 '+phase5RunStats.routes.cover+' · 险滩 '+phase5RunStats.routes.risk;
+  const gear=typeof phase5RoleStats!=='undefined'&&Object.values(phase5RoleStats).some(n=>n>0)
+    ? '小队贡献：打断 '+phase5RoleStats.interrupts+' · 掩护 '+phase5RoleStats.guards+' · 追击 '+phase5RoleStats.punishes : '';
+  const recovery='救回 '+phase5DebriefEntry.saves+' 只 · 落蛋 '+phase5RunStats.eggDrops+' 次';
+  const hint=won?'':phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':
+    phase5RunStats.eggDrops?'下局先绕开重击，再拾回蛋。重拾不会引来第二轮。':
+    '下一趟可先走近径，留补给应对后半程。';
+  return [stage,route,recovery,gear,hint].filter(Boolean).join('\n');
+}
 const phase5 = { eggs: [], carried: null, runs: 0, waveTimer: 0, waveLeft: 0, gold: 0, encounter: null, dropped: null, deliveries: 0 };
 const phase5Map = document.createElement('canvas');
 phase5Map.id = 'phase5Map';
@@ -49,15 +69,17 @@ function phase5TryAttackChick(fox, chick) {
        && phase5GearPreventFatal(chick))return;
     if(typeof phase5GearOnHit==='function')phase5GearOnHit(chick,fox);
     if(chick.health===0) {
-      chick.downedFor=2.2;
-      phase4iMessage('小鸡倒地！赶快击退狐狸救援');
+      chick.downedFor=2.2;chick.reviveProgress=0;
+      phase4iMessage('小鸡倒地：赶走周围狐狸，贴近 1.5 秒扶起');
     }
     return;
   }
   fox.carrying=chick;
   chick.carriedBy=fox;
-  chick.downedFor=0;
+  chick.downedFor=0;chick.reviveProgress=0;
   fox.target=null;
+  fox.phase4jEscape=null;fox.phase4jEscapeFacing=null;fox.phase4jPickupFor=.65;
+  phase4iMessage('狐狸叼走了小鸡！击败它，或用重锤震落小鸡');
   addParticles(fox.x,fox.y,'!',2);
   playTone(170,.1,.04,'sawtooth');
 }
@@ -85,7 +107,7 @@ function phase5TriggerAmbush() {
     distance, speed: player.speed
   });
   phase5.runs++;
-  phase5.encounter = { plan, route:egg?.route||'short', next:0, clock:0 };
+  phase5.encounter = { plan, route:egg?.route||'short', next:0, clock:0, warning:null };
   phase5.waveLeft = waveRemaining = plan.count;
   phase5.waveTimer = 0;
   phase5.ambushUntil = elapsed + plan.duration;
@@ -119,6 +141,8 @@ function phase5Deliver() {
   if (phase5.carried) {
     routeBonus=phase5.carried.bonus||0;
     phase5.gold+=routeBonus;phase5.deliveries++;
+    if(phase5.carried.route in phase5RunStats.routes)phase5RunStats.routes[phase5.carried.route]++;
+    phase6.directionUntil=0;
     // Successful expeditions award one ration to the guardian. Idle time and
     // returning empty-handed never heal, and chicks still need paid treatment.
     player.health=Math.min(player.maxHealth,player.health+(phase5.deliveries<=2?36:28));
@@ -170,7 +194,7 @@ function phase5Victory() {
   ui.resultPanel.classList.remove('hidden');
   ui.resultEmoji.textContent='🏠';
   ui.resultTitle.textContent='十只小鸡，平安归巢！';
-  ui.resultText.textContent='成功保护并交付 '+phase5SafeCount()+' 只小鸡，完成 '+phase5.runs+' 次取蛋突围，击败 '+foxesDefeated+' 只狐狸。';
+  ui.resultText.textContent=phase5Debrief(true);
   ui.resultBest.textContent='归巢通关 · '+formatEndlessTime(elapsed)+' · 不限时';
   phase6RecordVictory();
   playTone(900,.25,.05,'sine');
@@ -180,6 +204,7 @@ function phase5Victory() {
 phase4iUpdateEgg = function phase5NoLegacyEggs(){};
 const phase5ResetBase = resetGame;
 resetGame = function resetPhase5() {
+  phase5RunStats=phase5FreshStats();phase5DebriefEntry=null;
   phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
@@ -214,7 +239,7 @@ updateChicks = function updatePhase5Chicks(dt) {
       c.reviveProgress=nearPlayer&&!threatened
         ? (c.reviveProgress||0)+dt : 0;
       if(c.reviveProgress>=1.5){
-        c.health=15;c.reviveProgress=0;c.invulnerableFor=1.5;
+        c.health=15;c.reviveProgress=0;c.downedFor=0;c.invulnerableFor=1.5;phase5RunStats.revives++;
         addParticles(c.x,c.y,'+',5);
         phase4iMessage('小鸡已被扶起，仅恢复15点生命');
       }
@@ -249,7 +274,7 @@ function phase5Difficulty(){
   const fragile=(player?.health||0)<(player?.maxHealth||100)*.32;
   return Math.max(1,Math.min(2.5,base*measured*team*(fragile?.88:1)));
 }
-function phase5SpawnThreat(forced=null,isAmbush=false,point=null){
+function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
   if(foxes.length>=currentFoxLimit())return false;
   const before=foxes.length;
   const created=spawnFox(forced);
@@ -261,7 +286,7 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null){
     const intensity=phase5Difficulty();
     // Higher health creates room for equipped chicks to actually fire their
     // independent weapons before the player clears every target alone.
-    const hpFactor=1.08+.31*(intensity-1)+(isAmbush?.11:0);
+    const hpFactor=1.08+.18*(intensity-1)+(isAmbush?.08:0);
     const speedFactor=1.02+.06*(intensity-1)+(isAmbush?.04:0);
     fox.health=Math.round(fox.health*hpFactor);
     fox.maxHealth=fox.health;
@@ -269,6 +294,7 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null){
     fox.phase5DamageScale=Math.min(1.78,1.02+progress*.063+(isAmbush?.09:0));
     fox.phase5Ambush=!!isAmbush;
     fox.phase6Route=isAmbush?phase5.encounter?.route:null;
+    fox.phase6Order=order;fox.phase6Run=isAmbush?phase5.runs:null;
     // Elite foxes introduce charge/control pressure after early homecomings,
     // without requiring an additional boss or exceeding the existing fox cap.
     if(isAmbush&&progress>=2&&!fox.phase4gKind
@@ -297,15 +323,38 @@ updateDirector = function updatePhase5Director(dt) {
     const event=incoming.plan.spawns[incoming.next];
     const active=foxes.filter(f=>!f.dead&&f.phase5Ambush).length;
     const packLimit=({short:5,cover:7,risk:10})[incoming.route]+Math.floor(progress/4);
-    if (event && incoming.clock>=event.at && active<packLimit && foxes.length<currentFoxLimit()) {
+    const free=active<packLimit&&foxes.length<currentFoxLimit();
+    const announces=event&&(event.first??incoming.next===0);
+    if (announces&&!incoming.warning&&free&&incoming.clock>=event.at-.95) {
       const point=phase6Incoming(event);
-      if(phase5SpawnThreat(event.type,true,point)) {
-        incoming.next++;
-        phase5.waveLeft=waveRemaining=incoming.plan.spawns.length-incoming.next;
-        if (point) {phase6.direction=point.angle;phase6.directionUntil=elapsed+1.3;}
+      if(point){
+        incoming.warning={point,ready:incoming.clock+.95};
+        phase6.directionUntil=elapsed+1.1;
+        phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
+        const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击退星标头狐，打散同队'}[incoming.route];
+        ui.waveNotice.textContent='⚠ 狐狸接近｜'+routeName;
+        ui.waveNotice.classList.remove('hidden');
+        waveNoticeTimer=Math.max(waveNoticeTimer,2.1);
       }
     }
-    if(incoming.clock>incoming.plan.duration+5){phase5.encounter=null;phase5.waveLeft=waveRemaining=0;}
+    if (incoming.warning) {
+      const p=incoming.warning.point;
+      phase6.direction=Math.atan2(p.y-player.y,p.x-player.x);
+    }
+    if (event&&free&&incoming.clock>=event.at&&(!incoming.warning||incoming.clock>=incoming.warning.ready)) {
+      // Don't spawn on the player if they run toward the announced position.
+      // Move farther down the same lane, then fall back to a terrain-safe spawn.
+      let point=incoming.warning?.point ?? phase6Incoming(event);
+      if(point&&Math.hypot(point.x-player.x,point.y-player.y)<225){
+        const d=Math.atan2(point.y-player.y,point.x-player.x),x=player.x+Math.cos(d)*260,y=player.y+Math.sin(d)*260;
+        point=x>50&&y>50&&x<world.width-50&&y<world.height-50&&phase4jReachable(x,y,25)?{x,y}:phase6Incoming(event);
+      }
+      if(phase5SpawnThreat(event.type,true,point,event)) {
+        incoming.next++;incoming.warning=null;
+        phase5.waveLeft=waveRemaining=incoming.plan.spawns.length-incoming.next;
+      }
+    }
+    if(incoming.clock>incoming.plan.duration+7){phase5.encounter=null;phase5.waveLeft=waveRemaining=0;}
   } else {
     phase5.waveLeft=waveRemaining=0;
   }
@@ -322,11 +371,12 @@ const phase5UpdateBase = update;
 update = function updatePhase5(dt) {
   const oldHp=player?.health;
   phase5UpdateBase(dt);
+  if(oldHp>player?.health)phase5RunStats.heaviestHit=Math.max(phase5RunStats.heaviestHit,oldHp-player.health);
   if (state!=='playing') return;
   if (phase5.carried && phase5.deliveries>=2 && oldHp-player.health>=16 && !phase5NearCoop()
         && elapsed>=phase6.dropReady) {
     phase5.dropped={...phase5.carried,x:player.x,y:player.y};
-    phase5.carried=null;
+    phase5.carried=null;phase5RunStats.eggDrops++;
     phase6.dropReady=elapsed+6;
     phase6.repickAt=elapsed+0.55;
     phase4iMessage('鸡蛋掉了！回到脚印处拾取，不会再引来一波狐狸');
@@ -408,7 +458,14 @@ drawWorld = function drawPhase5World() {
     context.fillRect(chick.x-14,chick.y-22,28*fraction,3);
     if((chick.health||0)<=0) {
       context.font='bold 12px sans-serif';context.textAlign='center';
-      context.fillStyle='#aa574a';context.fillText('救援!',chick.x,chick.y-32);
+      const revive=Math.min(1,(chick.reviveProgress||0)/1.5);
+      context.lineWidth=3;context.strokeStyle='#f7ebcb';
+      const action=(chick.downedFor||0)>0?'救援：先赶走狐狸':'救援：靠近扶起';
+      context.strokeText(action,chick.x,chick.y-32);context.fillStyle='#903e30';context.fillText(action,chick.x,chick.y-32);
+      if(revive>0){
+        context.fillStyle='#5b513e';context.fillRect(chick.x-20,chick.y-26,40,5);
+        context.fillStyle='#e4c36b';context.fillRect(chick.x-19,chick.y-25,38*revive,3);
+      }
     }
   }
   context.strokeStyle='rgba(112,137,81,.7)';
@@ -465,7 +522,8 @@ defeatFox = function defeatPhase5Fox(fox) {
   phase5DefeatBase(fox);
   if (rescued && fox.dead && !rescued.lost) {
     rescued.health=Math.max(18,rescued.health||0);
-    rescued.downedFor=0;rescued.invulnerableFor=1.2;
+    rescued.downedFor=0;rescued.reviveProgress=0;rescued.invulnerableFor=1.2;
+    phase5RunStats.rescued++;phase4iMessage('小鸡已抢回！拉开距离，再让队伍跟上');
   }
   if (wasAlive && fox.dead) phase5.gold+=fox.phase4gKind==='boss'?25:fox.phase4gKind?8:fox.type==='brute'?4:fox.type==='swift'?2:1;
 };

@@ -323,12 +323,32 @@ function phase4jDrawBushCanopy(){
   context.restore();
 }
 const phase4jWorldBase=drawWorld;
-drawWorld=function drawPhase4jWorld(){phase4jWorldBase();phase4jDrawBushCanopy();};
+drawWorld=function drawPhase4jWorld(){
+  phase4jWorldBase();phase4jDrawBushCanopy();
+  for(const fox of foxes){
+    if(fox.dead || !fox.carrying || !phase4jVisible(fox,80))continue;
+    context.save();
+    context.translate(fox.x,fox.y);
+    const facing=fox.phase4jEscapeFacing || nearestWorldEdgeVector(fox.x,fox.y);
+    if(fox.phase4gKind && typeof stage4d2DrawImage==='function')
+      stage4d2DrawImage('chick',-facing.y*13,facing.x*13-5,25,25,0);
+    // Draw after the bush canopy for both regular and elite abductors.
+    roundedRectangle(-31,-60,62,19,7,'rgba(91,47,37,.94)');
+    context.font='bold 12px sans-serif';context.textAlign='center';
+    context.textBaseline='middle';context.fillStyle='#fff2bc';
+    context.fillText(fox.phase4jPickupFor>0?'截住它':'追击救鸡',0,-50);
+    context.rotate(Math.atan2(facing.y,facing.x));
+    context.beginPath();context.moveTo(39,0);context.lineTo(30,-6);
+    context.lineTo(30,6);context.closePath();context.fill();
+    context.lineWidth=2;context.strokeStyle='#923e35';context.stroke();
+    context.restore();
+  }
+};
 // Shrubs are concealment, not collision or full invisibility.
 const phase4jFoxDrawBase=drawFox;
 drawFox=function drawPhase4jConcealedFox(fox){
   context.save();
-  if(phase4jBushAt(fox.x,fox.y) &&
+  if(!fox.carrying && phase4jBushAt(fox.x,fox.y) &&
     phase4jDistSq(player.x,player.y,fox.x,fox.y)>95**2)
     context.globalAlpha*=.46;
   phase4jFoxDrawBase(fox);
@@ -349,12 +369,35 @@ function phase4jLineClear(x1,y1,x2,y2,r=5) {
 const phase4jDamageFoxBase=damageFox;
 damageFox=function damagePhase4jFox(fox,damage,direction,knockback,stun=0) {
   if (player && !phase4jLineClear(player.x,player.y,fox.x,fox.y,5))return;
-  const startX=fox.x,startY=fox.y;
+  const startX=fox.x,startY=fox.y,priorHealth=fox.health;
   phase4jDamageFoxBase(fox,damage,direction,knockback,stun);
   if(fox.dead)return;
   const nx=fox.x,ny=fox.y;
   fox.x=startX;fox.y=startY;
   phase4jMoveEntity(fox,nx,ny,fox.radius||14);
+  if(!fox.carrying || fox.health>=priorHealth)return;
+  // A heavy stagger dislodges the chick at the original point of impact.
+  // Light hits keep the chase going; no kill, loot or XP is fabricated.
+  if(stun>=.55){
+    const chick=fox.carrying;
+    fox.carrying=null;fox.target=null;fox.phase4jEscape=null;
+    fox.phase4jEscapeFacing=null;fox.phase4jPickupFor=0;
+    if(fox.phase4gKind){
+      fox.phase4gMode='pursue';fox.phase4gClock=0;
+      fox.phase4gCooldown=Math.max(fox.phase4gCooldown||0,1.2);
+    }
+    chick.carriedBy=null;
+    chick.x=startX;chick.y=startY;chick.downedFor=0;chick.reviveProgress=0;
+    chick.health=Math.max(18,chick.health||0);chick.invulnerableFor=1.2;
+    addParticles(startX,startY,'+',4);playTone(640,.09,.04,'triangle');
+      if(typeof phase5RunStats!=='undefined')phase5RunStats.rescued++;
+    phase4iMessage('重击救回小鸡！带它撤出包围');
+  }else{
+    fox.carrying.x=fox.x;fox.carrying.y=fox.y+14;
+    const node=fox.phase4jEscape?.path[0];
+    if(node&&!phase4jLineClear(fox.x,fox.y,node.x,node.y,fox.radius||14))
+      fox.phase4jEscape=null;
+  }
 };
 // Knockback from older skills should not strand the player or chicks inside a rock.
 const phase4jUpdateBase=update;
@@ -441,6 +484,9 @@ function phase4jPlanEscape(fox) {
     if(best){
       const nodes=[];
       for(let i=best.i;i!==start&&i>=0;i=parents[i])nodes.push({x:cx(i),y:cy(i)});
+      // We checked fox -> start and start -> next, never fox -> next.
+      // Keep the start vertex until the first shortcut is proven clear.
+      nodes.push({x:cx(start),y:cy(start)});
       nodes.reverse();nodes.push(best.point);
       fox.phase4jEscape={target:best.point,path:nodes,stuckFor:0,lastX:fox.x,lastY:fox.y};
       return;
@@ -471,8 +517,16 @@ function phase4jUpdateCarryingFox(fox,dt,speedScale=1.08) {
   while(plan.path.length>1
     && phase4jLineClear(fox.x,fox.y,plan.path[1].x,plan.path[1].y,clearance))
     plan.path.shift();
-  while(plan.path.length>1 && Math.hypot(fox.x-plan.path[0].x,fox.y-plan.path[0].y)<12)
-    plan.path.shift();
+  // Only discard a corner from inside the segment we certified. A 12-pixel
+  // proximity test alone used to cut diagonally into a rock and replan forever.
+  if((fox.phase4jPickupFor||0)>0){
+    fox.phase4jPickupFor=Math.max(0,fox.phase4jPickupFor-dt);
+    const next=plan.path[0];
+    if(next && Math.hypot(next.x-fox.x,next.y-fox.y)>.01)
+      fox.phase4jEscapeFacing=normalized(next.x-fox.x,next.y-fox.y);
+    fox.carrying.x=fox.x;fox.carrying.y=fox.y+14;
+    return false;
+  }
   const waypoint=plan.path[0]||plan.target;
   const dx=waypoint.x-fox.x,dy=waypoint.y-fox.y,d=Math.hypot(dx,dy);
   if(d>0.01){
@@ -481,7 +535,7 @@ function phase4jUpdateCarryingFox(fox,dt,speedScale=1.08) {
     phase4jMoveEntity(fox,x+dx/d*velocity,y+dy/d*velocity,r);
     const moved=Math.hypot(fox.x-x,fox.y-y);
     if(moved>.001)fox.phase4jEscapeFacing={x:(fox.x-x)/moved,y:(fox.y-y)/moved};
-    plan.stuckFor=moved<.15?plan.stuckFor+dt:0;
+    plan.stuckFor=moved<Math.min(.15,velocity*.15)?plan.stuckFor+dt:0;
   }
   // Replan only after a sustained stall. Prevents side-switch jitter.
   if(plan.stuckFor>1.2) {

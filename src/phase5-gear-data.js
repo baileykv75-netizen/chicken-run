@@ -8,7 +8,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "⚙️",
     "cost": 25,
     "cooldown": 0.85,
-    "description": "自动连续射击；二级双弹道，三级多目标弹幕"
+    "description": "追击扑空或被控的狐狸，首发伤害 +50%；升级增加弹道"
   },
   {
     "id": "storm-spear",
@@ -53,7 +53,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "🛡️",
     "cost": 26,
     "cooldown": 0,
-    "description": "额外生命和减伤；二级强化护甲，三级低血量获得护盾"
+    "description": "为附近队友击退近身狐狸，冷却 6 秒。另加生命与减伤"
   },
   {
     "id": "orbit",
@@ -71,7 +71,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "🌵",
     "cost": 25,
     "cooldown": 0,
-    "description": "受到攻击时反伤；二级减速，三级触发反击震波"
+    "description": "受到攻击时反伤；二级眩晕，三级触发反击震波"
   },
   {
     "id": "frost",
@@ -80,7 +80,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "❄️",
     "cost": 26,
     "cooldown": 2.2,
-    "description": "区域减速；二级扩散，三级冻结普通狐狸"
+    "description": "冻结一片狐狸并制造破绽；可打断冲锋狐狸蓄力"
   },
   {
     "id": "pulse",
@@ -89,7 +89,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "🔋",
     "cost": 28,
     "cooldown": 2.8,
-    "description": "电击打断冲锋；二级弹跳，三级连锁打断"
+    "description": "优先打断冲锋狐狸的蓄力或突进，并制造破绽"
   },
   {
     "id": "gravity",
@@ -125,7 +125,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "💚",
     "cost": 30,
     "cooldown": 5,
-    "description": "周期治疗自身；二级附近友军，三级群体恢复"
+    "description": "仅交战时治疗自身，升级可治疗附近队友"
   },
   {
     "id": "shield",
@@ -143,7 +143,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "🚑",
     "cost": 32,
     "cooldown": 5.5,
-    "description": "治疗低血量队友或玩家；三级提高恢复量"
+    "description": "只在战斗中治疗生命比例最低的友军或守卫"
   },
   {
     "id": "banner",
@@ -170,7 +170,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "📡",
     "cost": 23,
     "cooldown": 0,
-    "description": "感知高危狐狸并在小地图标记；三级扩大侦测"
+    "description": "在战场上圈出精英狐狸；不占用小地图"
   },
   {
     "id": "salvager",
@@ -215,7 +215,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "☀️",
     "cost": 36,
     "cooldown": 5.5,
-    "description": "加速其他武器冷却；三级强化并爆发"
+    "description": "加速附近小鸡的装备冷却；升级扩大范围并延长持续时间"
   }
 ]);
 const PHASE5_GEAR_BY_ID = Object.fromEntries(PHASE5_GEAR.map(g=>[g.id,g]));

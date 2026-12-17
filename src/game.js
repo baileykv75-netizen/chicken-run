@@ -195,6 +195,7 @@ function playTone(frequency = 440, duration = 0.06, volume = 0.035, type = 'sine
 
 function updateSoundButton() {
   ui.soundButton.textContent = soundEnabled ? '🔊' : '🔇';
+  ui.soundButton.setAttribute('aria-pressed',String(soundEnabled));
 }
 
 function updateBestText() {
@@ -351,6 +352,14 @@ function startGame() {
   playTone(660, 0.1, 0.04);
 }
 
+const reduceCameraMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return;
+  keys.clear();
+  resetJoystick();
+  if(state==='playing')pauseGame();
+});
+window.addEventListener('blur',()=>{keys.clear();resetJoystick()});
 function pauseGame() {
   if (state !== 'playing') return;
   state = 'paused';
@@ -1521,7 +1530,7 @@ function draw() {
   context.clearRect(0, 0, width, height);
   context.save();
 
-  if (cameraShake > 0) {
+  if (cameraShake > 0&&!reduceCameraMotion?.matches) {
     context.translate(random(-cameraShake, cameraShake), random(-cameraShake, cameraShake));
   }
   context.translate(width / 2, height / 2);

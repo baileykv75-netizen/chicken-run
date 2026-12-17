@@ -135,13 +135,66 @@ function phase4gMove(fox, x, y, seconds, speedScale = 1) {
   const move = Math.min(distance, fox.speed * speedScale * seconds);
   phase4jMoveEntity(fox, fox.x + dir.x * move, fox.y + dir.y * move, fox.radius || 14);
 }
+// Lock the corridor at the tell. A changing target, haste or a boss health
+// threshold cannot rotate the attack or extend it past the telegraphed end.
+function phase4gLockCharge(fox,target,speed,duration) {
+  const face=normalized(target.x-fox.x,target.y-fox.y);
+  const dir=face.x||face.y ? face : fox.phase4gFacing || {x:1,y:0};
+  fox.phase4gFacing={...dir};
+  const origin={x:fox.x,y:fox.y};
+  const max=speed*duration;
+  let length=0;
+  for(let d=0;d<max;d+=5){
+    const next=Math.min(d+5,max);
+    if(!phase4jClear(origin.x+dir.x*next,origin.y+dir.y*next,fox.radius||15))break;
+    length=next;
+  }
+  fox.phase4gChargeStart=origin;
+  fox.phase4gTelegraph={dir:{...dir},length,speed,duration};
+}
+function phase4gStepCharge(fox,dt,damage) {
+  const lock=fox.phase4gTelegraph;
+  const origin=fox.phase4gChargeStart;
+  if(!lock||!origin){fox.phase4gMode='recover';fox.phase4gClock=0;return;}
+  const {dir,length,speed,duration}=lock;
+  const forward=(fox.x-origin.x)*dir.x+(fox.y-origin.y)*dir.y;
+  const lateral=Math.abs((fox.x-origin.x)*dir.y-(fox.y-origin.y)*dir.x);
+  const delta=Math.min(length-forward,speed*dt);
+  // Side knockback breaks the line rather than shifting it under a dodging player.
+  const x=fox.x+dir.x*delta,y=fox.y+dir.y*delta;
+  const moved=delta>.001 && lateral<4 && forward>=-4
+    && phase4jLineClear(fox.x,fox.y,x,y,fox.radius||15)
+    && phase4jMoveEntity(fox,x,y,fox.radius||15);
+  if(moved)phase4gDashHit(fox,damage,true);
+  if(!moved || fox.phase4gClock>=duration || forward+delta>=length-.01){
+    fox.phase4gMode='recover';fox.phase4gClock=0;
+  }
+}
+function phase4gDrawCharge(fox) {
+  const lock=fox.phase4gTelegraph;
+  if(!lock)return;
+  const start=fox.phase4gChargeStart;
+  context.save();
+  context.translate(start.x,start.y);
+  context.rotate(Math.atan2(lock.dir.y,lock.dir.x));
+  const radius=(fox.radius||15)+7;
+  context.fillStyle='rgba(174,69,45,.17)';
+  context.fillRect(0,-radius,lock.length,radius*2);
+  context.strokeStyle='#aa4938';context.lineWidth=3;
+  context.setLineDash([8,6]);context.beginPath();
+  context.moveTo(0,0);context.lineTo(lock.length,0);context.stroke();
+  context.setLineDash([]);context.beginPath();
+  context.moveTo(lock.length-9,-7);context.lineTo(lock.length,0);
+  context.lineTo(lock.length-9,7);context.stroke();
+  context.restore();
+}
 function phase4gDashHit(fox, damage, knockChicks = false) {
   if ((player.x - fox.x) ** 2 + (player.y - fox.y) ** 2 < (fox.radius + player.radius + 7) ** 2) {
     phase4gDamagePlayer(damage, fox);
   }
   if (knockChicks) {
     for (const chick of chicks) {
-      if (chick.lost || chick.carriedBy || chick.protectedFor > 0) continue;
+      if (chick.lost || chick.atCoop || chick.carriedBy || chick.protectedFor > 0) continue;
       if ((chick.x - fox.x) ** 2 + (chick.y - fox.y) ** 2 > (fox.radius + chick.radius + 8) ** 2) continue;
       const direction = normalized(chick.x - fox.x, chick.y - fox.y);
       phase4jMoveEntity(chick, chick.x + direction.x * 55,
@@ -181,23 +234,14 @@ function phase4gUpdateElite(fox, dt) {
   } else if (fox.phase4gKind === 'charger') {
     if (fox.phase4gMode === 'pursue' && fox.phase4gCooldown <= 0) {
       fox.phase4gMode = 'windup'; fox.phase4gClock = 0;
-      fox.phase4gFacing = normalized(target.x - fox.x, target.y - fox.y);
-      fox.phase4gChargeStart = { x: fox.x, y: fox.y };
+      phase4gLockCharge(fox,target,fox.speed*3.1,.44);
     }
     if (fox.phase4gMode === 'windup' && fox.phase4gClock >= 0.9) {
       fox.phase4gMode = 'dash'; fox.phase4gClock = 0;
     }
     if (fox.phase4gMode === 'dash') {
-      const step = fox.speed * 3.1 * dt;
-      const targetX = fox.x + fox.phase4gFacing.x * step;
-      const targetY = fox.y + fox.phase4gFacing.y * step;
-      const moved = phase4jLineClear(fox.x, fox.y, targetX, targetY, fox.radius || 15)
-        && phase4jMoveEntity(fox, targetX, targetY, fox.radius || 15);
-      if (!moved) { fox.phase4gMode = 'recover'; fox.phase4gClock = 0; }
-      else phase4gDashHit(fox, 13, true);
-      if (fox.phase4gClock >= 0.44) {
-        fox.phase4gMode = 'recover'; fox.phase4gClock = 0;
-      }
+      phase4gStepCharge(fox,dt,13);
+      return;
     } else if (fox.phase4gMode === 'recover') {
       if (fox.phase4gClock >= 0.55) {
         fox.phase4gMode = 'pursue'; fox.phase4gCooldown = 4.2;
@@ -236,7 +280,9 @@ function phase4gUpdateBoss(fox, dt) {
     if (fox.phase4gCooldown <= 0) {
       const dist = Math.hypot(player.x - fox.x, player.y - fox.y);
       fox.phase4gMode = dist < 125 ? 'swipeTell' : 'chargeTell';
-      fox.phase4gFacing = normalized(player.x - fox.x, player.y - fox.y);
+      if(fox.phase4gMode==='chargeTell')
+        phase4gLockCharge(fox,player,fox.speed*(enraged?4:3.3),.65);
+      else fox.phase4gFacing = normalized(player.x - fox.x, player.y - fox.y);
       fox.phase4gClock = 0;
     }
   } else if (fox.phase4gMode === 'swipeTell') {
@@ -252,16 +298,7 @@ function phase4gUpdateBoss(fox, dt) {
       fox.phase4gMode = 'charge'; fox.phase4gClock = 0;
     }
   } else if (fox.phase4gMode === 'charge') {
-    const step = fox.speed * (enraged ? 4.0 : 3.3) * dt;
-    const targetX = fox.x + fox.phase4gFacing.x * step;
-    const targetY = fox.y + fox.phase4gFacing.y * step;
-    const moved = phase4jLineClear(fox.x, fox.y, targetX, targetY, fox.radius || 35)
-      && phase4jMoveEntity(fox, targetX, targetY, fox.radius || 35);
-    if (!moved) { fox.phase4gMode = 'recover'; fox.phase4gClock = 0; }
-    else phase4gDashHit(fox, enraged ? 22 : 17, true);
-    if (fox.phase4gClock >= 0.65) {
-      fox.phase4gMode = 'recover'; fox.phase4gClock = 0;
-    }
+    phase4gStepCharge(fox,dt,enraged?22:17);
   } else if (fox.phase4gMode === 'recover') {
     if (fox.phase4gClock >= (enraged ? 0.65 : 1.0)) {
       fox.phase4gMode = 'approach'; fox.phase4gClock = 0;
@@ -357,29 +394,15 @@ drawFox = function drawPhase4gFox(fox) {
   const boss = fox.phase4gKind === 'boss';
   const kind = fox.phase4gKind;
   const radius = boss ? 37 : 22;
-  const face = fox.phase4gFacing || { x: 1, y: 0 };
+  const face = (fox.carrying && fox.phase4jEscapeFacing) || fox.phase4gFacing || { x: 1, y: 0 };
   context.save();
   if (kind === 'stalker' && fox.phase4gMode === 'sneak') context.globalAlpha = 0.42;
-  if (kind === 'charger' && fox.phase4gMode === 'windup') {
-    context.strokeStyle = 'rgba(190,103,82,.72)';
-    context.lineWidth = 5; context.setLineDash([12, 10]);
-    context.beginPath(); context.moveTo(fox.x, fox.y);
-    context.lineTo(fox.x + face.x * 240, fox.y + face.y * 240); context.stroke();
-    context.setLineDash([]);
-  }
-  if (boss && (fox.phase4gMode === 'chargeTell' || fox.phase4gMode === 'swipeTell')) {
-    context.fillStyle = 'rgba(190,102,78,.15)';
-    context.strokeStyle = 'rgba(162,83,63,.65)';
-    context.lineWidth = 3;
-    context.beginPath();
-    if (fox.phase4gMode === 'swipeTell') {
-      context.arc(fox.x, fox.y, 116, 0, Math.PI * 2);
-    } else {
-      const angle = Math.atan2(face.y, face.x);
-      context.moveTo(fox.x,fox.y); context.arc(fox.x,fox.y,240,angle-.16,angle+.16);
-      context.closePath();
-    }
-    context.fill(); context.stroke();
+  if(!fox.carrying && ['windup','chargeTell'].includes(fox.phase4gMode))phase4gDrawCharge(fox);
+  if(boss && fox.phase4gMode==='swipeTell'){
+    context.fillStyle='rgba(190,102,78,.15)';
+    context.strokeStyle='rgba(162,83,63,.65)';
+    context.lineWidth=3;context.beginPath();context.arc(fox.x,fox.y,116,0,Math.PI*2);
+    context.fill();context.stroke();
   }
   context.translate(fox.x, fox.y);
   context.rotate(Math.atan2(face.y, face.x));

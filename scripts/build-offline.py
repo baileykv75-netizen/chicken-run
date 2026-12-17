@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Produce one equivalent, network-free HTML file from the existing static game."""
+from pathlib import Path
+from base64 import b64encode
+import re
+import sys
+
+root = Path(__file__).resolve().parent.parent
+output = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "chicken-run-offline.html"
+
+def read(ref):
+    return (root / ref.split("?")[0]).read_text(encoding="utf-8")
+
+def embed_asset(match):
+    rel = match.group().split("?")[0]
+    path = root / rel
+    return "data:image/svg+xml;base64," + b64encode(path.read_bytes()).decode("ascii")
+
+def inline_script(match):
+    return "<script>\n" + re.sub(r"(?i)</script", lambda _: r"<\/script", read(match[1])) + "\n</script>"
+
+page = read("index.html")
+page = re.sub(r'<link rel="stylesheet" href="([^"]+)"\s*/>', lambda m: "<style>\n"+read(m[1])+"\n</style>", page)
+page = re.sub(r'<script src="([^"]+)"></script>', inline_script, page)
+page = re.sub(r'\./assets/[\w/.-]+\.svg(?:\?v=[\w.-]+)?', embed_asset, page)
+for forbidden in ('<script src=', 'rel="stylesheet"', './assets/'):
+    if forbidden in page:
+        raise SystemExit(f"Unpackaged resource: {forbidden}")
+output.write_text(page, encoding="utf-8")
+print(output)

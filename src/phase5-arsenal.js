@@ -135,15 +135,49 @@ function phase5GearImage(item){
   const gear=PHASE5_GEAR_BY_ID[item.id];
   return '<span class="p5-gear-image p5-quality-'+item.level+'" aria-label="'+gear.name+' '+item.level+'级"><span class="p5-gear-symbol">'+gear.icon+'</span><span class="p5-gear-level">Lv.'+item.level+'</span></span>';
 }
+function phase5RoleName(item){
+  return ({rotary:'追击',armor:'护卫',pulse:'破冲',frost:'冻控'})[item.id]||
+    PHASE5_GEAR_BY_ID[item.id].category;
+}
+function phase5RoleLine(chick){
+  const roles=[...new Set(phase5ChickItems(chick).map(phase5RoleName))];
+  return roles.length?'<small class="p5-build">'+roles.join(' · ')+'</small>':'';
+}
+function phase5SwapGear(chick,incomingUid,outgoingUid){
+  const next=phase5FindItem(incomingUid),prev=phase5FindItem(outgoingUid);
+  if(!chick||chick.lost||!chick.atCoop||!next||!prev||next.ownerId!==null||
+    prev.ownerId!==chick.id||next.level>(chick.trainingLevel||1))return false;
+  const slot=chick.equipment.indexOf(prev.uid);
+  if(slot<0)return false;
+  // One refresh: do not round HP twice or disturb any of the other slots.
+  chick.equipment[slot]=next.uid;prev.ownerId=null;next.ownerId=chick.id;
+  phase5RefreshChickHp(chick);
+  return true;
+}
+function phase5GearCompare(item,owner){
+  const chick=phase5SelectedChick();
+  if(owner||!chick||phase5Arsenal.tab!=='equip')return '';
+  if(item.level>chick.trainingLevel)return '<p>需要小鸡 Lv.'+item.level+'，请先升级或换一只小鸡。</p>';
+  const held=phase5ChickItems(chick);
+  if(held.length<4)return '<div class="p5-actions">'+
+    phase5ShopCard('给 #'+chick.id+' 装上','equip:'+item.uid,false,'p5-primary')+'</div>';
+  const armorHp=i=>i.id==='armor'?i.level*30:0;
+  return '<p><b>四槽已满，选择要换下的装备：</b></p><div class="p5-compare">'+held.map(prev=>{
+    const delta=armorHp(item)-armorHp(prev);
+    return phase5ShopCard('换下 '+PHASE5_GEAR_BY_ID[prev.id].name+' Lv.'+prev.level+
+      '<small>'+phase5RoleName(prev)+' → '+phase5RoleName(item)+' · 生命上限 '+
+      (delta>0?'+':'')+(delta||'不变')+'</small>','swap:'+item.uid+':'+prev.uid);
+  }).join('')+'</div>';
+}
 function phase5ShopItemInfo(item){
   const gear=PHASE5_GEAR_BY_ID[item.id];
-  return phase5GearImage(item)+'<span class="p5-gear-name">'+gear.name+'</span>';
+  return phase5GearImage(item)+'<span class="p5-gear-name">'+gear.name+'<small class="p5-build">'+phase5RoleName(item)+'</small></span>';
 }
 const PHASE5_GEAR_LEVEL_EFFECTS = {
   "rotary": [
-    "单发自动射击",
-    "双弹道连续射击",
-    "四发轮射弹幕"
+    "单发 13；对扑空或被冰、电击中的目标首发 +50%",
+    "双发，每发 17；优先追击破绽，首发 +50%",
+    "四发，每发 21；优先追击破绽，首发 +50%"
   ],
   "storm-spear": [
     "贯穿最多4名直线目标",
@@ -166,9 +200,9 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     "群体重击附加短暂眩晕"
   ],
   "armor": [
-    "额外生命上限与伤害减免",
-    "增强生命与伤害减免",
-    "低生命触发一次紧急防护"
+    "生命上限 +30，减伤 4.5%；为 110 内队友击退近身狐狸，每 6 秒一次",
+    "生命上限 +60，减伤 9%；护卫范围 130，同鸡共用 6 秒冷却",
+    "生命上限 +90，减伤 13.5%；护卫范围 150，低血量时每次出战自保一次"
   ],
   "orbit": [
     "周期性近身旋刃",
@@ -177,18 +211,18 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
   ],
   "thorns": [
     "被攻击时反击",
-    "反击附带短暂减速",
+    "反击附带 0.16 秒眩晕",
     "受击触发范围反击波"
   ],
   "frost": [
-    "对目标周围敌人施加减速",
-    "更大范围寒冷与少量伤害",
-    "扩大范围并短暂冻结"
+    "范围冻结 0.25 秒，打断冲锋蓄力，留下 1.2 秒破绽",
+    "冻结 0.33 秒，打断蓄力，造成 12 伤害，留下 1.2 秒破绽",
+    "冻结 0.48 秒，打断蓄力，造成 15 伤害，留下 1.2 秒破绽"
   ],
   "pulse": [
-    "电击附近两只狐狸",
-    "电击三只并打断冲锋",
-    "连锁四只，控制更强"
+    "电击 2 只；打断蓄力或突进，留下 1.2 秒破绽",
+    "电击 3 只；打断冲锋，留下 1.2 秒破绽",
+    "电击 4 只；打断冲锋，留下 1.2 秒破绽"
   ],
   "gravity": [
     "牵引狐狸至集结点",
@@ -206,9 +240,9 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     "进一步提高吸血比例"
   ],
   "heal": [
-    "冷却后恢复自身生命",
-    "也治疗附近受伤队友",
-    "更大范围的群体恢复"
+    "战斗中每次恢复自身 11 点生命",
+    "战斗中治疗周围受伤小鸡各 14 点",
+    "战斗中大范围治疗小鸡各 18 点"
   ],
   "shield": [
     "低血量触发短暂防护",
@@ -216,9 +250,9 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     "触发时击退近身狐狸"
   ],
   "drone": [
-    "自动治疗附近低血量队友或玩家",
-    "提高治疗量与范围",
-    "再提升治疗量与范围"
+    "战斗中治疗周围生命比例最低的友军 22 点",
+    "战斗中治疗 34 点，范围 265",
+    "战斗中治疗 46 点，范围 315"
   ],
   "banner": [
     "为附近小鸡提高攻击伤害",
@@ -231,9 +265,9 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     "诱饵消失时发生爆炸"
   ],
   "radar": [
-    "标记附近危险精英狐狸",
-    "延长高危目标探测距离",
-    "进一步扩大探测范围"
+    "在战场上圈出 550 内的精英狐狸",
+    "战场侦测范围增至 750",
+    "战场侦测范围增至 950"
   ],
   "salvager": [
     "击败狐狸额外获得1金币",
@@ -275,8 +309,9 @@ function phase5GearDetails(item){
     phase5ShopCard('收起','detail:none')+'</div>'+
     '<p><b>当前 Lv.'+item.level+'：</b>'+(effects[item.level-1]||gear.description)+'</p>'+
     (item.level<3?'<p><b>下一级：</b>'+effects[item.level]+'</p>':'')+
-    '<div class="p5-detail-stats"><span>移动速度 +12 / 件</span><span>最多同时装备4件</span><span>装备满级 Lv.3</span>'+
-    (gear.cooldown>0?'<span>基础技能冷却 '+gear.cooldown+'秒</span>':'<span>被动效果 · 无主动冷却</span>')+'</div>'+
+    '<div class="p5-detail-stats"><span>移动速度 +12 / 件，最高与守卫持平</span><span>最多同时装备4件</span><span>装备满级 Lv.3</span>'+
+    (gear.cooldown>0?'<span>当前冷却 '+Number((gear.cooldown*(item.level>=2?.88:1)).toFixed(2))+'秒</span>':'<span>被动效果</span>')+'</div>'+
+    phase5GearCompare(item,owner)+
     '<div class="p5-detail-actions">'+phase5ShopCard(item.level<3?'强化 · 🪙'+cost:'已满级','upgrade:'+item.uid,item.level>=3||phase5.gold<cost||owner&&owner.trainingLevel<=item.level,'p5-primary')+
     phase5ShopCard('出售 · 🪙'+Math.floor(phase5GearValue(item)*.65),'sell:'+item.uid,owner&&!owner.atCoop)+'</div></section>';
 }
@@ -298,9 +333,9 @@ function phase5ShopRender(){
   html+='</nav>';
   if(tab==='equip'&&selected&&!phase6.starter&&!held.length){
     html+='<section class="p5-start-kit"><strong>第一套护送装备 · 任选一件，购买后直接装上</strong><div>'+
-      phase5ShopCard('⚙ 火力 · 25','starter:rotary',phase5.gold<25)+
-      phase5ShopCard('❄ 掩护 · 25','starter:frost',phase5.gold<25)+
-      phase5ShopCard('🛡 守护 · 25','starter:armor',phase5.gold<25)+'</div></section>';
+      phase5ShopCard('⚙ 追击破绽 · 25','starter:rotary',phase5.gold<25)+
+      phase5ShopCard('❄ 冻结打断 · 25','starter:frost',phase5.gold<25)+
+      phase5ShopCard('🛡 击退护卫 · 25','starter:armor',phase5.gold<25)+'</div></section>';
   }
   if(tab==='equip'){
     const deployed=chicks.filter(c=>!c.atCoop&&!c.lost&&!c.carriedBy);
@@ -311,14 +346,14 @@ function phase5ShopRender(){
       phase5EnsureChick(chick);
       const armCount=(chick.equipment||[]).length;
       html+='<div class="p5-chick-card" draggable="true" data-drag-chick="'+chick.id+'">'+
-        '<span>🐥 #'+chick.id+' · Lv.'+chick.trainingLevel+'<small>装备 '+armCount+'/4 · '+Math.round(chick.health)+' HP</small></span>'+
+        '<span>🐥 #'+chick.id+' · Lv.'+chick.trainingLevel+'<small>装备 '+armCount+'/4 · '+Math.round(chick.health)+' HP</small>'+phase5RoleLine(chick)+'</span>'+
         phase5ShopCard('出战 →','deploy:'+chick.id,false,'p5-primary')+'</div>';
     }
     if(!survivors.length)html+='<small>鸡棚里没有小鸡</small>';
     html+='</div></div><div class="p5-roster-col p5-drop-zone" data-drop-roster="deployed"><b>⚔️ 野外出战</b><div class="p5-chicks">';
     for(const chick of deployed){
       html+='<div class="p5-chick-card"><span>🐥 #'+chick.id+' · Lv.'+(chick.trainingLevel||1)+
-      '<small>装备 '+(chick.equipment||[]).length+'/4 · '+Math.round(chick.health||0)+' HP</small></span>'+
+      '<small>装备 '+(chick.equipment||[]).length+'/4 · '+Math.round(chick.health||0)+' HP</small>'+phase5RoleLine(chick)+'</span>'+
       phase5ShopCard(Math.hypot(chick.x-player.x,chick.y-player.y)<=260?'← 留守':'尚未到棚','recall:'+chick.id,Math.hypot(chick.x-player.x,chick.y-player.y)>260)+'</div>';
     }
     if(!deployed.length)html+='<div class="p5-roster-empty">把小鸡放到这里出战</div>';
@@ -355,13 +390,13 @@ function phase5ShopRender(){
         }else html+='<span class="p5-placeholder">空装备槽</span>';
         html+='</div>';
       }
-      html+='</div><div class="p5-section-head"><b>背包 · 可装备 '+available.length+'件</b><small>点击「装上」分配给当前小鸡</small></div>';
+      html+='</div><div class="p5-section-head"><b>背包 · 未穿戴 '+available.length+'件</b><small>点击图标查看技能或替换装备</small></div>';
       html+='<div class="p5-inventory">';
       if(!available.length)html+='<div class="p5-empty">背包为空。可以去「购买武器」选购，或去野外开箱。</div>';
       for(const item of available) {
         html+='<div class="p5-inventory-row"><button type="button" class="p5-gear-preview" data-action="detail:'+item.uid+'">'+phase5ShopItemInfo(item)+'</button>';
         const locked=item.level>selected.trainingLevel;
-        html+=phase5ShopCard(locked?'需要小鸡Lv.'+item.level:'装上','equip:'+item.uid,locked||held.length>=4,'p5-primary');
+        html+=phase5ShopCard(locked?'需要小鸡Lv.'+item.level:held.length>=4?'换装':'装上',(held.length>=4?'detail:':'equip:')+item.uid,locked,'p5-primary');
         html+='</div>';
       }
       html+='</div>';
@@ -459,6 +494,10 @@ phase5ShopPanel.addEventListener('click',ev=>{
   }
   else if(action.startsWith('buy:'))phase5BuyGear(action.slice(4));
   else if(action.startsWith('equip:'))phase5EquipItem(selected,Number(action.slice(6)));
+  else if(action.startsWith('swap:')){
+    const [,incoming,outgoing]=action.split(':');
+    if(phase5SwapGear(selected,Number(incoming),Number(outgoing)))phase5Arsenal.detailId=null;
+  }
   else if(action.startsWith('detail:'))phase5Arsenal.detailId=action.slice(7)==='none'?null:Number(action.slice(7));
   else if(action.startsWith('deploy:'))phase5DispatchChick(phase5ChickById(Number(action.slice(7))));
   else if(action.startsWith('recall:'))phase5RecallChick(phase5ChickById(Number(action.slice(7))));
@@ -471,6 +510,8 @@ phase5ShopPanel.addEventListener('click',ev=>{
   else if(action==='level')phase5UpgradeChick(selected);
   else if(action==='heal')phase5HealChick(selected);
   phase5ShopRender();
+  if(action.startsWith('detail:')&&phase5Arsenal.detailId!==null)
+    phase5ShopPanel.querySelector('.p5-detail')?.scrollIntoView({block:'nearest'});
 });
 const phase5ArsenalResetBase=resetGame;
 resetGame=function resetPhase5Arsenal(){

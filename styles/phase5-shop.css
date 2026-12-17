@@ -87,3 +87,12 @@
 .p5-gear-image{width:43px;height:43px}.p5-gear-symbol{font-size:24px}
 .p5-detail{padding:10px}.p5-detail-stats span{font-size:11px}
 }
+
+/* Role summaries and inventory comparisons stay inside the existing shop. */
+.p5-build,.p5-chick-card .p5-build,.p5-inventory-row .p5-build{display:block;font-size:11px;font-weight:600;line-height:1.4;color:#44684e;margin-top:3px}
+.p5-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.p5-compare .p5-action{text-align:left;font-size:13px;padding:7px}
+.p5-compare small{display:block;font-size:11px;color:#685633}
+.p5-detail{max-height:70vh;overflow:auto;overscroll-behavior:contain}
+.p5-detail-actions{flex-wrap:wrap}
+.p5-chick-card{width:100%}

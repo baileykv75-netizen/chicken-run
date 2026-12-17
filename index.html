@@ -15,8 +15,8 @@
   <link rel="stylesheet" href="./styles/phase4e.css" />
   <link rel="stylesheet" href="./styles/phase4g.css" />
   <link rel="stylesheet" href="./styles/phase4h.css" />
-  <link rel="stylesheet" href="./styles/phase5-shop.css" />
-  <link rel="stylesheet" href="./styles/phase6-release.css?v=100" />
+  <link rel="stylesheet" href="./styles/phase5-shop.css?v=110p1" />
+  <link rel="stylesheet" href="./styles/phase6-release.css?v=110p1" />
 </head>
 <body>
   <main id="app">
@@ -51,9 +51,9 @@
       <div class="hero-chick" aria-hidden="true">
         <img class="hero-chick-image" src="./assets/sprites/chick.svg?v=100" alt="" />
       </div>
-      <div class="phase6-kicker">牧场护送生存 · 正式版</div>
+      <div class="phase6-kicker">牧场护送生存 · 打磨试玩</div>
       <h1>小鸡快跑<span>归巢之战</span></h1>
-      <p class="subtitle">背蛋回家之前，狐狸会先堵你的路。</p>
+      <p class="subtitle">选路线、取蛋、带小队突围。把十只小鸡送回家。</p>
 
       <div class="weapon-select" id="weaponSelect" aria-label="选择初始武器">
         <button class="weapon-card selected" data-weapon="sword" type="button">
@@ -76,10 +76,10 @@
       <div class="instructions">
         <span>电脑：WASD / 方向键移动</span>
         <span>手机：按住画面任意位置生成摇杆</span>
-        <span>地图上选近路、掩护或险路；路线越险，归巢奖金越多</span>
+        <span>① 近径绕截击　② 林隙借地形甩敌　③ 险滩优先处理头狐</span>
         <span>带蛋回鸡棚孵化；出战小鸡能用装备护送你</span>
-        <span>没有通关时限；让鸡棚安全归巢的小鸡达到10只即可获胜</span>
-        <span>每次升级可刷新一次技能选项</span>
+        <span>没有通关时限；十只安全归巢即可获胜</span>
+        <span>攻击自动进行。小鸡被叼走时追击携带者，别让它出界。</span>
       </div>
       <div class="phase6-seed"><label for="phase6Seed">挑战种子</label><input id="phase6Seed" maxlength="24" placeholder="留空随机" autocomplete="off" /><button id="phase6Daily" type="button">今日地图</button></div>
       <button id="startButton" class="primary-button" type="button">开始归巢之旅</button>
@@ -133,7 +133,7 @@
     <section id="resultPanel" class="panel hidden">
       <div id="resultEmoji" class="result-emoji" aria-hidden="true">🛡️</div>
       <h2 id="resultTitle">本次坚持结束</h2>
-      <p id="resultText"></p>
+      <p id="resultText" aria-live="polite"></p>
       <p id="resultBest" class="result-best"></p>
       <button id="phase6Replay" class="secondary-button hidden" type="button">用同一种子重玩</button>
       <button id="restartButton" class="primary-button" type="button">再来一局</button>
@@ -147,13 +147,13 @@
       </div>
     </div>
 
-    <button id="soundButton" class="sound-button" type="button" aria-label="切换声音">🔊</button>
+    <button id="soundButton" class="sound-button" type="button" aria-label="切换声音" aria-pressed="true">🔊</button>
   </main>
 
-  <script src="./src/game.js?v=100"></script>
+  <script src="./src/game.js?v=110p1"></script>
   <script src="./src/phase4a-core.js"></script>
-  <script src="./src/phase4a-combat.js"></script>
-  <script src="./src/phase4a-loop.js?v=100"></script>
+  <script src="./src/phase4a-combat.js?v=110p1"></script>
+  <script src="./src/phase4a-loop.js?v=110p1"></script>
   <script src="./src/phase4b-core.js"></script>
   <script src="./src/phase4b-systems.js"></script>
   <script src="./src/phase4b-guns.js"></script>
@@ -170,16 +170,16 @@
   <script src="./src/phase4e2-progression.js"></script>
   <script src="./src/phase4e3-cauldron-feedback.js"></script>
   <script src="./src/phase4f-director.js"></script>
-  <script src="./src/phase4g-enemies-boss.js"></script>
+  <script src="./src/phase4g-enemies-boss.js?v=110p1"></script>
   <script src="./src/phase4h-events.js"></script>
   <script src="./src/phase4i-growth.js"></script>
-  <script src="./src/phase4j-terrain.js?v=100"></script>
+  <script src="./src/phase4j-terrain.js?v=110p1"></script>
   <script src="./src/phase4l-effects.js"></script>
-  <script src="./src/phase6-routes.js?v=100"></script>
-  <script src="./src/phase6-release.js?v=100"></script>
-  <script src="./src/phase5-homecoming.js?v=100"></script>
-  <script src="./src/phase5-gear-data.js"></script>
-  <script src="./src/phase5-arsenal.js?v=100"></script>
-  <script src="./src/phase5-arsenal-combat.js"></script>
+  <script src="./src/phase6-routes.js?v=110p1"></script>
+  <script src="./src/phase6-release.js?v=110p1"></script>
+  <script src="./src/phase5-homecoming.js?v=110p1"></script>
+  <script src="./src/phase5-gear-data.js?v=110p1"></script>
+  <script src="./src/phase5-arsenal.js?v=110p1"></script>
+  <script src="./src/phase5-arsenal-combat.js?v=110p1"></script>
 </body>
 </html>

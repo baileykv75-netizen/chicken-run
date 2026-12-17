@@ -4,11 +4,11 @@
   'use strict';
   const profiles = {
     short: {label:'近径', color:'#aa622e', bonus:14, band:[.27,.39], count:10,
-      pattern:'截路', hint:'正面截路，向侧翼突围'},
+      pattern:'截路', hint:'绕开拦截线，从两翼突围'},
     cover: {label:'林隙', color:'#347966', bonus:24, band:[.46,.60], count:10,
-      pattern:'侧袭', hint:'单侧追击，借岩石掩护撤退'},
+      pattern:'侧袭', hint:'借岩石、倒木或灌丛甩开侧袭'},
     risk: {label:'险滩', color:'#904b75', bonus:42, band:[.68,.87], count:13,
-      pattern:'合围', hint:'多轮夹击，提前找好突破口'}
+      pattern:'合围', hint:'击退星标头狐，打散同队追兵'}
   };
   function rng(seed) {
     let state = 2166136261;
@@ -84,18 +84,23 @@
     const packs = route === 'short' ? 2 : route === 'cover' ? 3 : 3 + (stage === 2 ? 1 : 0);
     const duration = Math.max(count * .15, seconds * (route === 'short' ? .60 : .74));
     const interval = duration / (count - 1);
+    const role = {short:'block', cover:'flank', risk:'pincer'}[route];
     const spawns = [];
     for (let i = 0; i < count; i++) {
       const pack = Math.floor(i * packs / count);
       const side = i % 2 === 0 ? sign : -sign;
       const first = i === Math.ceil(pack * count / packs);
-      let angle = side * (.23 + .58 * random()); // default: block the direct return
+      // Canvas angles increase clockwise. gapSide = +1 means turn right
+      // relative to the homeward bearing; neither angle is a compass heading.
+      const threatSide = route === 'cover' ? (stage === 2 && pack === 2 ? -sign : sign)
+        : pack % 2 ? -sign : sign;
+      const gapSide = -threatSide;
+      let angle = side * (.12 + .40 * random()) + threatSide * .16;
       if (route === 'cover') {
         // One flank stays open. Late patrols change sides between packs.
-        const flank = stage === 2 && pack === 2 ? -sign : sign;
-        angle = flank * (.71 + random() * 1.38);
+        angle = threatSide * (.71 + random() * 1.38);
       } else if (route === 'risk') {
-        angle = side * (pack % 2 ? 1.35 + .94 * random() : .40 + .75 * random());
+        angle = (first ? threatSide : side) * (pack % 2 ? 1.12 + .96 * random() : .40 + .75 * random());
       } else if (pack && stage > 0 && i % 3 === 0) {
         angle = side * 1.42;
       }
@@ -104,9 +109,9 @@
       if (first && (pack > 0 || stage > 0)) type = pack % 2 ? 'swift' : 'brute';
       if (!i && route === 'short' && !stage) type = 'normal';
       const at = duration * (.62 * i / (count - 1) + .38 * pack / (packs - 1));
-      spawns.push({at, angle, type});
+      spawns.push({at, angle, type, pack, first, role, gapSide});
     }
-    return {count, interval, duration, bonus:p.bonus, pattern:p.pattern, spawns};
+    return {count, interval, duration, packs, gapSide:spawns[0].gapSide, bonus:p.bonus, pattern:p.pattern, spawns};
   }
 
   const api = Object.freeze({rng, plan, encounter});

@@ -38,3 +38,6 @@
 #hud .timer {position:static;transform:none;margin-inline:4px}
 @media(min-width:700px) and (min-height:461px) { #phase6Direction {left:14px;transform:none} }
 @media(max-height:460px) and (orientation:landscape) { #phase6Direction {left:12px;top:90px;transform:none} }
+
+/* Field report line breaks are data, not multiple UI panels. */
+#resultText { white-space: pre-line; line-height: 1.58; }

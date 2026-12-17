@@ -13,7 +13,7 @@ function phase6SeedText(value) {
 }
 function phase6ReadRecords() {
   try {
-    const data=JSON.parse(localStorage.getItem('chicken-run-v1-records')||'{}');
+    const data=JSON.parse(localStorage.getItem('chicken-run-v11-records')||'{}');
     return data&&typeof data==='object'&&!Array.isArray(data)?data:{};
   } catch (_) { return {}; }
 }
@@ -29,6 +29,9 @@ function phase6Reset(){
   };
   phase6.dropReady=phase6.repickAt=phase6.directionUntil=0;
   phase6.starter=false;
+  phase6.brokenPacks=new Map();
+  phase6.tacticUntil=0;
+  phase6.tacticMessage='';
   world.width=4200;world.height=3300;
 }
 function phase6RecordVictory(){
@@ -40,7 +43,7 @@ function phase6RecordVictory(){
   if(isRecord){
     delete r[key];
     r[key]=seconds;
-    try{localStorage.setItem('chicken-run-v1-records',JSON.stringify(Object.fromEntries(Object.entries(r).slice(-64))));}catch(_){}
+    try{localStorage.setItem('chicken-run-v11-records',JSON.stringify(Object.fromEntries(Object.entries(r).slice(-64))));}catch(_){}
   }
   updateBestText();
   ui.resultBest.textContent='用时 '+formatEndlessTime(seconds)+' · '+(isRecord?'个人新纪录':'当前最佳 '+formatEndlessTime(previous))+' · 种子 '+phase6.seed;
@@ -71,7 +74,7 @@ finishGame=function finishHomecoming(){
   if(state==='result')return;
   phase6OriginalFinish();
   ui.resultTitle.textContent='这次没能归巢';
-  ui.resultText.textContent='安全归巢 '+phase5SafeCount()+'/10 · 完成取蛋 '+phase5.deliveries+' 次 · 击退 '+foxesDefeated+' 只狐狸';
+  ui.resultText.textContent=phase5Debrief(false);
   ui.resultBest.textContent='下局可以先走近径；受伤时回鸡棚买补给。种子 '+phase6.seed;
   document.querySelector('#phase6Replay').classList.remove('hidden');
 };
@@ -80,9 +83,120 @@ function phase6UIFrame(){
   if(!playing)phase5ShopButton.style.display='none';
   const nearGoal=playing&&phase5SafeCount()===9&&chicks.some(c=>!c.atCoop&&!c.lost&&!c.carriedBy&&c.equipment?.length);
   const label=nearGoal?'还差一只：可以回鸡棚把出战小鸡调回留守。':
-    '① 近径 · ② 林隙 · ③ 险滩';
+    phase6RouteLegend();
   phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   phase6Directions.hidden=!playing||elapsed>=phase6.directionUntil;
   if(!phase6Directions.hidden)phase6Directions.style.setProperty('--direction',phase6.direction+'rad');
 }
+
+// Only foxes assigned to an egg ambush use these roles. The world, chick
+// following, capture escape, decoys and the regular director remain independent.
+function phase6RouteLegend(){
+  if(!player || phase5.dropped)return '① 近径 · ② 林隙 · ③ 险滩';
+  if(phase5.carried){
+    if(elapsed<phase6.tacticUntil)return phase6.tacticMessage;
+    return phase5.carried.hint||'背蛋回鸡棚';
+  }
+  const nearby=phase5.eggs.find(e=>Math.hypot(player.x-e.x,player.y-e.y)<285);
+  return nearby ? nearby.label+' +'+nearby.bonus+' 金 · '+nearby.hint :
+    '① 近径 · ② 林隙 · ③ 险滩';
+}
+function phase6Tactic(message,seconds){
+  phase6.tacticMessage=message;
+  phase6.tacticUntil=elapsed+seconds;
+}
+function phase6PackKey(fox){
+  return (fox.phase6Run??phase5.runs)+':'+fox.phase6Order.pack;
+}
+
+// Each blocker commits to a fixed point across the return line instead of
+// sliding sideways with the player. Flanking it makes the sentry miss its stop.
+function phase6Intercept(fox,order){
+  const home=phase5Coop();
+  const d=Math.hypot(home.x-player.x,home.y-player.y)||1;
+  const nx=(home.x-player.x)/d,ny=(home.y-player.y)/d;
+  const across=Math.sign(order.angle||1)*Math.min(74,Math.abs(order.angle)*135)-order.gapSide*30;
+  const ahead=Math.min(248,Math.max(0,d-185));
+  const x=player.x+nx*ahead-ny*across,y=player.y+ny*ahead+nx*across;
+  if(ahead<115||!phase4jReachable(x,y,22))return null;
+  return {x,y,until:elapsed+1.85};
+}
+const phase6OriginalSteer=phase4jSteer;
+phase4jSteer=function steerRouteFox(fox,tx,ty){
+  const order=fox.phase6Order;
+  if(!order || !fox.phase5Ambush || fox.carrying || fox.phase4gKind ||
+     fox.target?.phase5Dummy || (!phase5.carried && !phase5.dropped)){
+    return phase6OriginalSteer(fox,tx,ty);
+  }
+  const range=Math.hypot(fox.x-tx,fox.y-ty);
+  if(order.role==='block'){
+    if(fox.phase6Post===undefined)fox.phase6Post=phase6Intercept(fox,order);
+    const post=fox.phase6Post;
+    if(post && elapsed<post.until && range>105){
+      if(Math.hypot(fox.x-post.x,fox.y-post.y)<15)return {x:0,y:0};
+      return phase6OriginalSteer(fox,post.x,post.y);
+    }
+    if(post){fox.phase6Post=null;fox.phase4jWaypoint=fox.phase4jPath=null;}
+  } else if(order.role==='flank'){
+    // A real sight break buys one window per fox. It cannot be maintained
+    // forever by camping inside a shrub, and does not protect nearby chicks.
+    if(!fox.phase6BlindUntil && range>86 && range<370 &&
+        (phase4jBushAt(tx,ty)||!phase4jLineClear(fox.x,fox.y,tx,ty,4))){
+      fox.phase6BlindUntil=elapsed+1.45;
+      phase6Tactic('侧袭狐丢了视野，趁机撤离',1.35);
+    }
+    if(elapsed<fox.phase6BlindUntil && range>86)return {x:0,y:0};
+  } else if(order.role==='pincer' && !order.first){
+    // Followers arriving just after a leader fell also hesitate, but never
+    // longer than the original break. No XP or gold is awarded for this.
+    const until=phase6.brokenPacks?.get(phase6PackKey(fox));
+    if(until>elapsed)return {x:0,y:0};
+  }
+  return phase6OriginalSteer(fox,tx,ty);
+};
+const phase6BeforeLeaderKill=defeatFox;
+defeatFox=function breakRoutePack(fox){
+  const leader=fox && !fox.dead && fox.phase6Order?.first && fox.phase6Order.role==='pincer';
+  phase6BeforeLeaderKill(fox);
+  if(!leader||!fox.dead||!phase6.brokenPacks)return;
+  const key=phase6PackKey(fox),until=elapsed+1.7;
+  phase6.brokenPacks.set(key,until);
+  for(const other of foxes){
+    if(other.dead||other.carrying||other.phase6Order?.role!=='pincer'||
+       phase6PackKey(other)!==key)continue;
+    other.stunnedFor=Math.max(other.stunnedFor||0,until-elapsed);
+  }
+  addParticles(fox.x,fox.y,'✦',5);
+  phase6Tactic('头狐倒下！同队追兵失去阵形',1.7);
+};
+
+// World-space feedback avoids cluttering the minimap or showing hidden chests.
+const phase6RouteWorldBase=drawWorld;
+drawWorld=function drawRouteAmbush(){
+  phase6RouteWorldBase();
+  if(!player)return;
+  context.save();
+  context.textAlign='center';context.textBaseline='middle';
+  context.font='bold 15px system-ui,sans-serif';
+  for(const fox of foxes){
+    if(fox.dead||!fox.phase6Order || fox.carrying)continue;
+    const post=fox.phase6Post;
+    if(post && elapsed<post.until && phase4jVisible(post)){
+      context.strokeStyle='rgba(155,76,44,.72)';
+      context.lineWidth=2.5;
+      context.beginPath();context.arc(post.x,post.y,14,0,2*Math.PI);context.stroke();
+      context.beginPath();context.moveTo(post.x-8,post.y);context.lineTo(post.x+8,post.y);context.stroke();
+    }
+    const leader=fox.phase6Order.role==='pincer' && fox.phase6Order.first;
+    const blind=fox.phase6BlindUntil>elapsed;
+    if((leader||blind) && phase4jVisible(fox)){
+      const y=fox.y-(fox.radius||14)-21;
+      context.fillStyle=leader?'#713c57':'#29644d';
+      context.beginPath();context.arc(fox.x,y,11,0,Math.PI*2);context.fill();
+      context.fillStyle=leader?'#ffe197':'#fff8dd';
+      context.fillText(leader?'★':'?',fox.x,y+.5);
+    }
+  }
+  context.restore();
+};
