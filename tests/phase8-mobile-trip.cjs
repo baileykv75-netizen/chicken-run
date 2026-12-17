@@ -58,17 +58,25 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   }
   await release();
   console.log('Real mobile touch:',summary);
-  assert.equal(summary.state,'playing');assert.equal(summary.deliveries,1);assert.equal(summary.runs,1);
+  assert.ok(['playing','upgrading'].includes(summary.state),summary.state);
+  assert.equal(summary.deliveries,1);assert.equal(summary.runs,1);
   assert.ok(summary.tick>8);assert.ok(summary.health>0);
-  // Player can cross the gate ahead of the escort. Wait in the yard before
-  // opening the pausing shop; an armed chick must physically catch up.
-  const escort=await page.waitForFunction(()=>state==='playing'&&!chicks[0].lost&&!chicks[0].carriedBy&&
-    phase5WithinRecallRange(chicks[0]),null,{timeout:6000}).catch(async error=>{
-      console.error('Returning escort state',await page.evaluate(()=>({id:chicks[0].id,
-        hp:chicks[0].health,gap:Math.round(Math.hypot(chicks[0].x-player.x,chicks[0].y-player.y)),
-        lost:chicks[0].lost,captured:!!chicks[0].carriedBy,playing:state})));throw error;
-  });
-  await escort.dispose();
+  // Combat/arrival XP can open a draft after the escort crosses the gate.
+  // Dismiss it with an actual tap, then verify the same physical recall rule.
+  const escortReady=()=>page.evaluate(()=>({state,eligible:!chicks[0].lost&&!chicks[0].carriedBy&&
+    (typeof phase13CoopCanGather==='function'?phase13CoopCanGather(chicks[0]):phase5WithinRecallRange(chicks[0])),
+    hp:chicks[0].health,gap:Math.round(Math.hypot(chicks[0].x-player.x,chicks[0].y-player.y))}));
+  let status,ready=false;
+  for(let i=0;i<60;i++){
+    status=await escortReady();
+    if(status.state==='upgrading'){
+      await page.locator('#upgradeChoices button').first().tap({timeout:2500});
+    }else if(status.state==='playing'&&status.eligible){
+      ready=true;break;
+    }else if(status.state!=='playing')break;
+    await new Promise(r=>setTimeout(r,100));
+  }
+  assert.ok(ready,'Returning escort state '+JSON.stringify(status));
   await page.locator('#phase5ShopButton').tap();
   await page.locator('[data-action^="recall:"]:enabled').first().tap();
   await page.locator('[data-action="close"]').tap();

@@ -9,7 +9,10 @@ const { chromium } = require('playwright');
     page.on('requestfailed',req=>console.error('NETWORK ERROR',req.url(),req.failure()?.errorText));
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:8765/',{waitUntil:'load'});
     await page.click('#startButton');
-    await page.waitForTimeout(2400);
+    // This is a liveness check, not a wall-clock frame-rate benchmark.
+    // Wait for the same simulation threshold; keep the deadline bounded.
+    await page.waitForFunction(()=>typeof elapsed==='number'&&elapsed>=1.5&&
+      document.querySelector('#timer')?.textContent!=='00:00',null,{timeout:8000});
     const info=await page.evaluate(()=>({
       timer:document.querySelector('#timer')?.textContent,
       startHidden:document.querySelector('#startPanel')?.classList.contains('hidden'),

@@ -138,7 +138,8 @@ function phase6UIFrame(){
   const captureChoice=rescue&&withEgg&&(rescueName+(!phase4jVisible(rescue,12)?
     '被叼往'+phase4iCompass(rescue.x,rescue.y):'被叼走')+' · 打倒狐狸救援，或先送蛋');
   const help=rescue?(captureChoice||'救'+rescueName+' · 追上叼鸡狐，重击或打倒'):fallen
-    ? fallenName+'倒地 · 赶开狐狸，靠近 1.5 秒扶起' : patient?'装备鸡负伤 · 可在鸡棚付费治伤':'';
+    ? (phase5NearCoop()&&phase13CoopCanGather(fallen)?fallenName+'倒在棚内 · 可在整备栏接回并治疗':
+       fallenName+'倒地 · 赶开狐狸，靠近 1.5 秒扶起') : patient?'装备鸡负伤 · 可在鸡棚付费治伤':'';
   const tactic=withEgg&&elapsed<phase6.tacticUntil&&phase6.tacticMessage;
   const finalHint=freeTravel&&!deferFallen&&phase5SafeCount()===9?phase6FinalEscortHint():'';
   const lagHint=lagging?'装备鸡还在'+phase4iCompass(lagging.x,lagging.y)+' · 等它跟上再留守':'';
@@ -171,14 +172,18 @@ function phase6FinalEscortHint(){
     const captured=escorts.find(c=>c.carriedBy);
     return captured?'还差一只：'+phase5EscortName(captured,true)+'被叼走，抢回它，或另寻鸡蛋。':'';
   }
+  const nearCoop=phase5NearCoop();
   const down=free.find(c=>c.health<=0);
-  if(down&&!free.some(c=>c.health>0)&&( !phase5NearCoop()||!phase5WithinRecallRange(down) )){
+  if(nearCoop){
+    const available=free.filter(phase13CoopCanGather);
+    if(available.some(c=>c.health>0))return '还差一只：打开鸡棚，在出战栏选「留守」。';
+    if(available.length)return '还差一只：打开鸡棚，在出战栏选「接回鸡棚」。';
+  }
+  if(down&&(nearCoop||!free.some(c=>c.health>0))){
     const steps=Math.round(Math.hypot(down.x-player.x,down.y-player.y));
     return '还差一只：'+phase5EscortName(down,true)+'倒在'+phase4iCompass(down.x,down.y)+' '+steps+' 步；扶起它，或另寻蛋。';
   }
-  if(!phase5NearCoop())return '还差一只：带出战小鸡一起回鸡棚。';
-  if(free.some(c=>phase5WithinRecallRange(c)))
-    return '还差一只：打开鸡棚，在出战栏选「留守」。';
+  if(!nearCoop)return '还差一只：带出战小鸡一起回鸡棚。';
   return '还差一只：出战小鸡还没到棚，先让它跟上。';
 }
 

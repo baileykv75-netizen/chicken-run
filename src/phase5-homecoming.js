@@ -235,7 +235,7 @@ function phase5Deliver() {
   }
   for (const chick of chicks) {
     if (chick.lost || chick.atCoop || chick.carriedBy || chick.phase5Departing ||
-        !phase5WithinRecallRange(chick)) continue;
+        !phase13CoopCanGather(chick)) continue;
     // Equipped escorts keep their expedition assignment on every return.
     // Only unarmed rescued/follower chicks are deposited automatically.
     // A player can deliberately recall an equipped chick from the coop panel.
@@ -583,7 +583,7 @@ update = function updatePhase5(dt) {
   if(phase5CoopButton.style.display!=='none')phase5CoopButton.style.display='none';
 };
 function phase5DispatchChick(chick){
-  if(!chick || chick.lost || !chick.atCoop || chick.carriedBy) return false;
+  if(!chick || chick.lost || !chick.atCoop || chick.carriedBy || (chick.health??100)<=0) return false;
   chick.atCoop=false;
   chick.phase5Departing=true;
   // A quick recall/redeploy should not reset defensive consumables.
@@ -596,9 +596,15 @@ function phase5DispatchChick(chick){
 function phase5WithinRecallRange(chick){
   return !!chick&&Math.hypot(chick.x-player.x,chick.y-player.y)<=260;
 }
+// A follower can walk toward the coop from the established recall range.
+// A fallen chick cannot: only bring it inside if it actually fell in the yard.
+function phase13CoopCanGather(chick){
+  return phase5WithinRecallRange(chick)&&((chick.health??100)>0||
+    distanceSquared(chick,phase5Coop())<=PHASE4I.deliveryRadius**2);
+}
 function phase5RecallChick(chick){
   if(!chick || chick.lost || chick.atCoop || chick.carriedBy || !phase5NearCoop())return false;
-  if(!phase5WithinRecallRange(chick))return false;
+  if(!phase13CoopCanGather(chick))return false;
   chick.atCoop=true;chick.phase5Departing=false;
   chick.x=phase5Coop().x+20;chick.y=phase5Coop().y+20;
   for(const fox of foxes)if(fox.target===chick)fox.target=null;

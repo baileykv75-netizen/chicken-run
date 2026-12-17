@@ -401,8 +401,9 @@ function phase5GearDetails(item){
 const phase5ChickPortrait='<img class="p5-portrait" src="./assets/sprites/chick.svg" alt="" draggable="false">';
 function phase5RosterEntry(chick,selected,home){
   const captured=!home&&!!chick.carriedBy;
-  const canRecall=!home&&!captured&&phase5WithinRecallRange(chick);
-  const status=captured?'被狐狸叼走':chick.health<=0?'倒地':'生命 '+Math.ceil(chick.health||0);
+  const canRecall=!home&&!captured&&phase13CoopCanGather(chick);
+  const downed=chick.health<=0;
+  const status=captured?'被狐狸叼走':downed?'倒地':'生命 '+Math.ceil(chick.health||0);
   const receipt=phase13EscortReceipt(chick);
   const report=receipt?'<small class="p5-escort-credit">本局 '+receipt+'</small>':'';
   const info=phase5ChickPortrait+'<span><b>#'+phase5RosterNumber(chick)+' · Lv.'+(chick.trainingLevel||1)+'</b>'+
@@ -412,13 +413,13 @@ function phase5RosterEntry(chick,selected,home){
     const note=captured?'返回牧场，打倒叼鸡狐':!canRecall?
       (chick.health<=0?'回牧场赶走狐狸，再靠近扶起':'回牧场等它跟上'):'';
     return '<div class="p5-chick-card"><span class="p5-name">'+info+'</span><span class="p5-roster-actions">'+
-      phase5ShopCard(captured?'待救援':canRecall?'留守':'未到棚','recall:'+chick.id,!canRecall)+
+      phase5ShopCard(captured?'待救援':downed?(canRecall?'接回鸡棚':'待扶起'):canRecall?'留守':'未到棚','recall:'+chick.id,!canRecall)+
       (care?phase5ShopCard('治伤 '+phase5Coins(care),'care:'+chick.id,phase5.gold<care):'')+
       '</span>'+(note?'<small class="p5-arrival-note">'+note+'</small>':'')+'</div>';
   }
   return '<div class="p5-chick-card'+(selected===chick?' p5-selected':'')+'" draggable="true" data-drag-chick="'+chick.id+'">'+
     '<button type="button" class="p5-name" aria-pressed="'+(selected===chick)+'" data-action="select:'+chick.id+'">'+info+'</button>'+
-    phase5ShopCard('出战','deploy:'+chick.id,false,'p5-primary')+'</div>';
+    phase5ShopCard(downed?'先治疗':'出战','deploy:'+chick.id,downed,'p5-primary')+'</div>';
 }
 function phase5ShopRoster(selected,survivors){
   const deployed=chicks.filter(c=>!c.atCoop&&!c.lost);
