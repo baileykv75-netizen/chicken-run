@@ -53,7 +53,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "🛡️",
     "cost": 26,
     "cooldown": 0,
-    "description": "为附近队友击退近身狐狸，冷却 6 秒。另加生命与减伤"
+    "description": "击退贴近同伴的狐狸，短暂露出破绽；冷却 6 秒，并提供生命与减伤"
   },
   {
     "id": "orbit",
@@ -80,7 +80,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "❄️",
     "cost": 26,
     "cooldown": 2.2,
-    "description": "冻结一片狐狸并制造破绽；可打断冲锋狐狸蓄力"
+    "description": "冻结一片狐狸并暴露破绽；优先冻结蓄势或呼援，拦不住已扑出的狐狸"
   },
   {
     "id": "pulse",
@@ -89,7 +89,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "🔋",
     "cost": 28,
     "cooldown": 2.8,
-    "description": "优先打断冲锋狐狸的蓄力或突进，并制造破绽"
+    "description": "近距离优先打断蓄势、突进、扑击或呼援，并暴露破绽"
   },
   {
     "id": "gravity",
@@ -206,7 +206,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "🔥",
     "cost": 42,
     "cooldown": 0,
-    "description": "每次出征阻止一次致命伤害；二三级提高恢复"
+    "description": "每次出征阻止一次致命伤害；触发 28 秒后再次出征才可重装。升级提高恢复"
   },
   {
     "id": "overdrive",

@@ -5,7 +5,7 @@ const PHASE4G = Object.freeze({
   elites: {
     stalker: { name: '潜行狐狸', hp: 2.0, speed: 1.10, xp: 2.5 },
     charger: { name: '冲锋狐狸', hp: 2.4, speed: 0.96, xp: 3 },
-    caller:  { name: '号令狐狸', hp: 2.15, speed: 0.88, xp: 3.5 },
+    caller:  { name: '号令狐狸', hp: 1.82, speed: 0.86, xp: 3.1 },
   },
 });
 let phase4g = null;
@@ -67,6 +67,11 @@ function phase4gSpawnMinions(count, center) {
       const clear = phase4jFindObjective(center.x + Math.cos(angle) * 105,
         center.y + Math.sin(angle) * 105, fox.radius || 20);
       fox.x = clear.x; fox.y = clear.y;
+      if(center.phase5Ambush){
+        fox.phase5Ambush=true;
+        fox.phase6Route=center.phase6Route;
+        fox.phase6Run=center.phase6Run;
+      }
     }
   } finally { phase4g.suppressElite = false; }
 }
@@ -150,9 +155,10 @@ function phase4gLockCharge(fox,target,speed,duration) {
     length=next;
   }
   fox.phase4gChargeStart=origin;
+  fox.phase8ContactedPlayer=false;
   fox.phase4gTelegraph={dir:{...dir},length,speed,duration};
 }
-function phase4gStepCharge(fox,dt,damage) {
+function phase4gStepCharge(fox,dt,damage,hunter=false) {
   const lock=fox.phase4gTelegraph;
   const origin=fox.phase4gChargeStart;
   if(!lock||!origin){fox.phase4gMode='recover';fox.phase4gClock=0;return;}
@@ -165,7 +171,21 @@ function phase4gStepCharge(fox,dt,damage) {
   const moved=delta>.001 && lateral<4 && forward>=-4
     && phase4jLineClear(fox.x,fox.y,x,y,fox.radius||15)
     && phase4jMoveEntity(fox,x,y,fox.radius||15);
-  if(moved)phase4gDashHit(fox,damage,true);
+  if(moved){
+    if(!fox.phase8ContactedPlayer&&circlesOverlap(fox,player,7)&&phase4jLineClear(fox.x,fox.y,player.x,player.y,3)){
+      phase4gDamagePlayer(damage,fox);fox.phase8ContactedPlayer=true;
+    }
+    if(!hunter)phase4gKnockChicks(fox);
+    if(hunter&&!fox.phase8PounceLanded){
+      // No pounce damage or snag through solid terrain, and only one chick
+      // contact is permitted during a pounce.
+      const victim=fox.phase8PounceTarget;
+      if(victim&&!victim.atCoop&&!victim.lost&&!victim.carriedBy&&
+         circlesOverlap(fox,victim,4)&&phase4jLineClear(fox.x,fox.y,victim.x,victim.y,3)){
+        phase5TryAttackChick(fox,victim);fox.phase8PounceLanded=true;
+      }
+    }
+  }
   if(!moved || fox.phase4gClock>=duration || forward+delta>=length-.01){
     fox.phase4gMode='recover';fox.phase4gClock=0;
   }
@@ -190,18 +210,20 @@ function phase4gDrawCharge(fox) {
 }
 function phase4gDashHit(fox, damage, knockChicks = false) {
   if ((player.x - fox.x) ** 2 + (player.y - fox.y) ** 2 < (fox.radius + player.radius + 7) ** 2) {
-    phase4gDamagePlayer(damage, fox);
+    if(phase4jLineClear(fox.x,fox.y,player.x,player.y,3))phase4gDamagePlayer(damage, fox);
   }
-  if (knockChicks) {
+  if (knockChicks) phase4gKnockChicks(fox);
+}
+function phase4gKnockChicks(fox){
     for (const chick of chicks) {
       if (chick.lost || chick.atCoop || chick.carriedBy || chick.protectedFor > 0) continue;
       if ((chick.x - fox.x) ** 2 + (chick.y - fox.y) ** 2 > (fox.radius + chick.radius + 8) ** 2) continue;
+      if(!phase4jLineClear(fox.x,fox.y,chick.x,chick.y,3))continue;
       const direction = normalized(chick.x - fox.x, chick.y - fox.y);
       phase4jMoveEntity(chick, chick.x + direction.x * 55,
         chick.y + direction.y * 55, chick.radius || 10);
       chick.protectedFor = 0.45;
     }
-  }
 }
 function phase4gUpdateElite(fox, dt) {
   fox.hitFlash = Math.max(0, fox.hitFlash - dt);
@@ -216,21 +238,31 @@ function phase4gUpdateElite(fox, dt) {
   fox.phase4gClock += dt;
   const target = phase4gChickTarget(fox);
   if (fox.phase4gKind === 'stalker') {
-    if (fox.phase4gMode === 'pursue' && fox.phase4gCooldown <= 0) {
-      fox.phase4gMode = 'sneak'; fox.phase4gClock = 0;
+    const dist=Math.hypot(target.x-fox.x,target.y-fox.y);
+    if(fox.phase4gMode==='recover'){
+      if(fox.phase4gClock>=.85){fox.phase4gMode='pursue';fox.phase4gCooldown=4.6;fox.phase4gTelegraph=null;}
+      return;
     }
-    if (fox.phase4gMode === 'sneak') {
-      phase4gMove(fox, target.x, target.y, dt, 1.25);
-      if (fox.phase4gClock >= 2 || Math.hypot(target.x-fox.x,target.y-fox.y) < 75) {
-        fox.phase4gMode = 'reveal'; fox.phase4gClock = 0;
-      }
-    } else if (fox.phase4gMode === 'reveal') {
-      // Visible tell before the sudden approach.
-      if (fox.phase4gClock >= 0.55) {
-        fox.phase4gMode = 'pursue'; fox.phase4gClock = 0; fox.phase4gCooldown = 5;
-        phase4gMove(fox, target.x, target.y, dt, 1.6);
-      }
-    } else phase4gMove(fox, target.x, target.y, dt);
+    if(fox.phase4gMode==='pounce'){
+      phase4gStepCharge(fox,dt,10,true);
+      return;
+    }
+    if(fox.phase4gMode==='stalkTell'){
+      if(fox.phase4gClock>=.64){fox.phase4gMode='pounce';fox.phase4gClock=0;}
+      return;
+    }
+    const pounceSpeed=fox.speed*2.85;
+    if(fox.phase4gCooldown<=0&&dist<=pounceSpeed*.36+(target.radius||10)+fox.radius&&dist>=70&&
+       phase4jLineClear(fox.x,fox.y,target.x,target.y,fox.radius||17)){
+      fox.phase4gMode='stalkTell';fox.phase4gClock=0;
+      fox.phase8PounceTarget=target===player?null:target;fox.phase8PounceLanded=false;
+      phase4gLockCharge(fox,target,pounceSpeed,.36);
+      addParticles(fox.x,fox.y,'◇',2);
+      playTone(267,.10,.025,'triangle');
+      return;
+    }
+    fox.phase4gMode=(dist>145&&fox.phase4gCooldown<=.4)?'sneak':'pursue';
+    phase4gMove(fox,target.x,target.y,dt,fox.phase4gMode==='sneak'?1.08:1);
   } else if (fox.phase4gKind === 'charger') {
     if (fox.phase4gMode === 'pursue' && fox.phase4gCooldown <= 0) {
       fox.phase4gMode = 'windup'; fox.phase4gClock = 0;
@@ -248,19 +280,34 @@ function phase4gUpdateElite(fox, dt) {
       }
     } else if (fox.phase4gMode === 'pursue') phase4gMove(fox, target.x, target.y, dt);
   } else if (fox.phase4gKind === 'caller') {
-    if (fox.phase4gCooldown <= 0) {
-      fox.phase4gCooldown = 9;
-      for (const nearby of foxes) {
-        if (nearby === fox || !phase4gAlive(nearby) || nearby.phase4gKind === 'boss') continue;
-        if ((nearby.x-fox.x)**2 + (nearby.y-fox.y)**2 < 200**2) {
-          nearby.phase4gHasteFor = Math.max(nearby.phase4gHasteFor || 0, 3.3);
-        }
-      }
-      phase4gSpawnMinions(2, fox);
-      addParticles(fox.x, fox.y, '♪', 4);
-      playTone(520, 0.11, 0.035, 'triangle');
+    if(fox.phase4gMode==='recover'){
+      if(fox.phase4gClock>=.82){fox.phase4gMode='pursue';fox.phase4gCooldown=6.7;}
+      return;
     }
-    phase4gMove(fox, target.x, target.y, dt, 0.85);
+    if(fox.phase4gMode==='callTell'){
+      if(fox.phase4gClock>=.88){
+        for(const nearby of foxes){
+          if(nearby===fox||!phase4gAlive(nearby)||nearby.phase4gKind==='boss'||nearby.carrying)continue;
+          if((nearby.x-fox.x)**2+(nearby.y-fox.y)**2<205**2&&
+            phase4jLineClear(fox.x,fox.y,nearby.x,nearby.y,3)){
+            nearby.phase4gHasteFor=Math.max(nearby.phase4gHasteFor||0,2.1);
+          }
+        }
+        if(!fox.phase8Called&&Math.hypot(player.x-fox.x,player.y-fox.y)>115){
+          phase4gSpawnMinions(1,fox);fox.phase8Called=true;
+        }
+        addParticles(fox.x,fox.y,'♪',4);
+        playTone(520,.11,.035,'triangle');
+        fox.phase4gMode='recover';fox.phase4gClock=0;
+      }
+      return;
+    }
+    if(fox.phase4gCooldown<=0&&Math.hypot(player.x-fox.x,player.y-fox.y)<=350){
+      fox.phase4gMode='callTell';fox.phase4gClock=0;
+      playTone(341,.17,.03,'triangle');
+      return;
+    }
+    phase4gMove(fox,target.x,target.y,dt,.84);
   }
   if (fox.phase4gMode !== 'windup' && fox.phase4gMode !== 'recover') {
     phase4gGrabChick(fox);
@@ -397,7 +444,16 @@ drawFox = function drawPhase4gFox(fox) {
   const face = (fox.carrying && fox.phase4jEscapeFacing) || fox.phase4gFacing || { x: 1, y: 0 };
   context.save();
   if (kind === 'stalker' && fox.phase4gMode === 'sneak') context.globalAlpha = 0.42;
-  if(!fox.carrying && ['windup','chargeTell'].includes(fox.phase4gMode))phase4gDrawCharge(fox);
+  if(!fox.carrying && ['windup','chargeTell','stalkTell'].includes(fox.phase4gMode))phase4gDrawCharge(fox);
+  if(!fox.carrying&&fox.phase4gMode==='callTell'){
+    context.lineWidth=2.5;context.strokeStyle='rgba(65,105,93,.85)';
+    context.setLineDash([6,8]);context.beginPath();context.arc(fox.x,fox.y,205,0,Math.PI*2);context.stroke();
+    context.setLineDash([]);context.beginPath();context.arc(fox.x,fox.y,18+187*Math.min(1,fox.phase4gClock/.88),0,Math.PI*2);context.stroke();
+  }
+  if(!fox.carrying&&fox.phase4gMode==='recover'){
+    context.fillStyle='#4a4535';context.font='bold 13px system-ui,sans-serif';context.textAlign='center';
+    context.fillText('✧',fox.x,fox.y-radius-16);
+  }
   if(boss && fox.phase4gMode==='swipeTell'){
     context.fillStyle='rgba(190,102,78,.15)';
     context.strokeStyle='rgba(162,83,63,.65)';

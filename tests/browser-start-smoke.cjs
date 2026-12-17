@@ -612,7 +612,8 @@ const { chromium } = require('playwright');
       foxes=[];
       player.level=16;
       phase4f.multiplier=1.5;
-      const later=phase5SpawnThreat('normal',true);
+      phase5.encounter={route:'risk'};
+      const later=phase5SpawnThreat('normal',true,null,{first:false,pack:0,slot:1});
       const lateFox=foxes.at(-1);
       const late={health:lateFox.health,speed:lateFox.speed,
         damage:lateFox.phase5DamageScale,elite:!!lateFox.phase4gKind};

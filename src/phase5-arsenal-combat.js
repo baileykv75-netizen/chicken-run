@@ -10,14 +10,17 @@ function phase5RolePing(fox,label,color){
   phase5RolePings.push({x:fox.x,y:fox.y-34,label,color,until:elapsed+.68});
 }
 function phase5Charging(fox){
-  return !fox.carrying&&fox.phase4gKind==='charger'&&
-    (fox.phase4gMode==='windup'||fox.phase4gMode==='dash');
+  if(fox.carrying||!fox.phase4gKind||fox.phase4gKind==='boss')return false;
+  return ['windup','dash','stalkTell','pounce','callTell'].includes(fox.phase4gMode);
+}
+function phase5Windup(fox){
+  return phase5Charging(fox)&&['windup','stalkTell','callTell'].includes(fox.phase4gMode);
 }
 function phase5BreakCharge(fox,allowDash){
   if(fox.dead||fox.health<=0)return;
   // The opening can also be exploited against ordinary stunned foxes.
   fox.phase5OpeningUntil=elapsed+1.2;
-  if(!phase5Charging(fox)||(!allowDash&&fox.phase4gMode==='dash'))return;
+  if(!phase5Charging(fox)||(!allowDash&&['dash','pounce'].includes(fox.phase4gMode)))return;
   fox.phase4gMode='recover';fox.phase4gClock=0;fox.phase4gTelegraph=null;
   fox.phase4gCooldown=4.2;
   phase5RoleStats.interrupts++;
@@ -49,6 +52,7 @@ function phase5ArmorGuard(chick,item){
   for(let i=0;i<4+item.level;i++)
     phase4jMoveEntity(foe,foe.x+v.x*8,foe.y+v.y*8,foe.radius||14);
   foe.stunnedFor=.24;
+  foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.95);
   chick.phase5GuardReady=elapsed+6;
   phase5RoleStats.guards++;
   phase5RolePing(foe,'护卫','#ffdf95');
@@ -104,7 +108,7 @@ function phase5GearPreventFatal(chick){
   if(chick.phase5PhoenixUsed)return false;
   const phoenix=phase5ChickHas(chick,'phoenix')[0];
   if(!phoenix)return false;
-  chick.phase5PhoenixUsed=true;
+  chick.phase5PhoenixUsed=true;chick.phase8PhoenixReady=elapsed+28;
   chick.health=15+phoenix.level*17;
   chick.invulnerableFor=1+phoenix.level*.25;
   addParticles(chick.x,chick.y,'✦',10);
@@ -114,7 +118,7 @@ function phase5GearOnHit(chick,fox){
   // Tier-3 plate armor supplies one emergency barrier per sortie.
   if(!chick.phase5ArmorGuardUsed && chick.health<=chick.maxHealth*.25
       && phase5ChickHas(chick,'armor').some(item=>item.level>=3)){
-    chick.phase5ArmorGuardUsed=true;
+    chick.phase5ArmorGuardUsed=true;chick.phase8PlateReady=elapsed+28;
     chick.invulnerableFor=Math.max(chick.invulnerableFor||0,1.35);
     addParticles(chick.x,chick.y,'◇',5);
   }
@@ -212,17 +216,18 @@ function phase5GearActive(chick,item){
       if(!target)return false;
       const focus=phase5HostileFoxes(chick.x,chick.y,260+level*40)
         .filter(f=>phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
-        .sort((a,b)=>Number(phase5Charging(b)&&b.phase4gMode==='windup')-
-          Number(phase5Charging(a)&&a.phase4gMode==='windup')||
+        .sort((a,b)=>Number(phase5Windup(b))-Number(phase5Windup(a))||
           distanceSquared(chick,a)-distanceSquared(chick,b))[0];
       if(!focus)return false;
+      let affected=false;
       for(const f of phase5HostileFoxes(focus.x,focus.y,70+level*22)){
-        if(!phase4jLineClear(focus.x,focus.y,f.x,f.y,5))continue;
+        if(['dash','pounce'].includes(f.phase4gMode)||!phase4jLineClear(focus.x,focus.y,f.x,f.y,5))continue;
+        affected=true;
         f.stunnedFor=Math.max(f.stunnedFor||0,level>=3?.48:.17+level*.08);
         phase5BreakCharge(f,false);
         if(level>=2)phase5Deal(chick,f,6+level*3,0);
       }
-      addParticles(focus.x,focus.y,'❄',3);return true;
+      if(affected)addParticles(focus.x,focus.y,'❄',3);return affected;
     }
     case 'pulse':{
       const enemies=phase5HostileFoxes(chick.x,chick.y,180+level*22)

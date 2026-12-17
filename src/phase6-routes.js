@@ -109,7 +109,7 @@
       if (first && (pack > 0 || stage > 0)) type = pack % 2 ? 'swift' : 'brute';
       if (!i && route === 'short' && !stage) type = 'normal';
       const at = duration * (.62 * i / (count - 1) + .38 * pack / (packs - 1));
-      spawns.push({at, angle, type, pack, first, role, gapSide});
+      spawns.push({at, angle, type, pack, slot:i-Math.ceil(pack*count/packs), first, role, gapSide});
     }
     return {count, interval, duration, packs, gapSide:spawns[0].gapSide, bonus:p.bonus, pattern:p.pattern, spawns};
   }

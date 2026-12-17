@@ -21,6 +21,22 @@ function phase5Debrief(won){
     '下一趟可先走近径，留补给应对后半程。';
   return [stage,route,recovery,gear,hint].filter(Boolean).join('\n');
 }
+// One deliberately composed special per selected pack, never an invisible
+// upgrade triggered merely by having left a browser tab open.
+function phase8PackSpecial(order,progress,route){
+  if(!order||order.first||order.slot!==1||progress<2)return null;
+  if(route==='short')return progress>=6&&order.pack===1?'charger':null;
+  if(route==='cover'){
+    if(order.pack===1)return 'stalker';
+    return progress>=6&&order.pack===2?'caller':null;
+  }
+  if(route==='risk'){
+    if(order.pack===0)return 'charger';
+    if(order.pack===1)return progress>=5?'caller':null;
+    if(order.pack===2&&progress>=6)return 'stalker';
+  }
+  return null;
+}
 const phase5 = { eggs: [], carried: null, runs: 0, waveTimer: 0, waveLeft: 0, gold: 0, encounter: null, dropped: null, deliveries: 0 };
 const phase5Map = document.createElement('canvas');
 phase5Map.id = 'phase5Map';
@@ -188,7 +204,7 @@ function phase5Deliver() {
 function phase5Victory() {
   if (state!=='playing') return;
   state='result';
-  phase5CoopButton.style.display='none';
+  if(phase5CoopButton.style.display!=='none')phase5CoopButton.style.display='none';
   ui.hud.classList.add('hidden');
   ui.upgradePanel.classList.add('hidden');
   ui.resultPanel.classList.remove('hidden');
@@ -277,7 +293,11 @@ function phase5Difficulty(){
 function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
   if(foxes.length>=currentFoxLimit())return false;
   const before=foxes.length;
-  const created=spawnFox(forced);
+  const eliteSuppressed=phase4g.suppressElite;
+  phase4g.suppressElite=true;
+  let created;
+  try{created=spawnFox(forced);}
+  finally{phase4g.suppressElite=eliteSuppressed;}
   if(!created||foxes.length<=before)return false;
   const fox=foxes[foxes.length-1];
   if(point){fox.x=point.x;fox.y=point.y;}
@@ -295,13 +315,12 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
     fox.phase5Ambush=!!isAmbush;
     fox.phase6Route=isAmbush?phase5.encounter?.route:null;
     fox.phase6Order=order;fox.phase6Run=isAmbush?phase5.runs:null;
-    // Elite foxes introduce charge/control pressure after early homecomings,
-    // without requiring an additional boss or exceeding the existing fox cap.
-    if(isAmbush&&progress>=2&&!fox.phase4gKind
-       &&(waveRemaining+phase5.runs*3)%Math.max(5,11-progress)===0
-       &&typeof phase4gMakeElite==='function'){
-      const types=['charger','stalker','caller'];
-      phase4gMakeElite(fox,types[(phase5.runs+waveRemaining)%types.length]);
+    if(isAmbush&&!fox.phase4gKind){
+      // Head foxes keep their route-specific behavior. Adjacent escorts add
+      // charge, pounce or rally pressure that can be countered by the squad.
+      const scripted=phase8PackSpecial(order,progress,fox.phase6Route);
+      const localElites=foxes.filter(f=>!f.dead&&f.phase5Ambush&&f.phase4gKind).length;
+      if(scripted&&localElites<(progress>=5?2:1))phase4gMakeElite(fox,scripted);
     }
   }
   return true;
@@ -360,7 +379,9 @@ updateDirector = function updatePhase5Director(dt) {
   }
   spawnTimer-=dt;
   const roaming=foxes.filter(f=>!f.dead&&!f.phase5Ambush).length;
-  if (spawnTimer<=0 && roaming<4+Math.floor(progress/2) && foxes.length<currentFoxLimit()) {
+  // No extra offscreen roaming spawn while managing the coop. Existing
+  // enemies aren't destroyed and the player isn't made invulnerable.
+  if (spawnTimer<=0 && !phase5NearCoop() && roaming<4+Math.floor(progress/2) && foxes.length<currentFoxLimit()) {
     const forced=progress>=4&&phase6.random.world()<.21?'swift':'normal';
     phase5SpawnThreat(forced,false);
     const fragile=player.health<player.maxHealth*.32;
@@ -398,15 +419,15 @@ update = function updatePhase5(dt) {
   }
   phase5Deliver();
   // All deployment and recall now happens in the coop management panel.
-  phase5CoopButton.style.display='none';
+  if(phase5CoopButton.style.display!=='none')phase5CoopButton.style.display='none';
 };
 function phase5DispatchChick(chick){
   if(!chick || chick.lost || !chick.atCoop || chick.carriedBy) return false;
   chick.atCoop=false;
   chick.phase5Departing=true;
-  chick.phase5PhoenixUsed=false;
-  chick.phase5ShieldReady=0;
-  chick.phase5ArmorGuardUsed=false;
+  // A quick recall/redeploy should not reset defensive consumables.
+  if(elapsed>=(chick.phase8PhoenixReady||0))chick.phase5PhoenixUsed=false;
+  if(elapsed>=(chick.phase8PlateReady||0))chick.phase5ArmorGuardUsed=false;
   chick.x=player.x+30;chick.y=player.y+30;
   // Deployed chicks need to leave the safety region before they can be delivered again.
   return true;
@@ -441,11 +462,13 @@ updateHud = function updatePhase5Hud(force=false) {
   if(!player) return;
   const safe=phase5SafeCount();
   const next=phase5.carried ? ' · 背蛋归巢' : ' · 地图寻蛋';
-  phase4iPill.textContent='归巢 '+safe+'/'+PHASE5_GOAL+next;
-  phase4iPill.title='拾取鸡蛋自动触发狐狸潮，亲自背回鸡棚孵化；鸡棚内小鸡安全';
-  phase5Status.textContent=phase5.dropped?'遗落的蛋 · 跟随红色标记':
-    phase5.carried ? '背蛋中 · '+(phase5.carried.label||'归巢') : '归巢 '+safe+'/'+PHASE5_GOAL+' · 地图选蛋';
-  ui.chicksAlive.textContent=String(safe);
+  const pill='归巢 '+safe+'/'+PHASE5_GOAL+next;
+  if(phase4iPill.textContent!==pill)phase4iPill.textContent=pill;
+  const status=phase5.dropped?'遗落的蛋 · 跟随红色标记':
+    phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):'归巢 '+safe+'/'+PHASE5_GOAL+' · 地图选蛋';
+  if(phase5Status.textContent!==status)phase5Status.textContent=status;
+  const safeText=String(safe);
+  if(ui.chicksAlive.textContent!==safeText)ui.chicksAlive.textContent=safeText;
 };
 const phase5DrawBase = drawWorld;
 drawWorld = function drawPhase5World() {
