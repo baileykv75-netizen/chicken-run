@@ -53,11 +53,11 @@ const {resolve}=require('node:path');
   // Old balance: 1 gold for normal/4 brute. Deployed magnets add 1+3, then only 1 after recall.
   assert.deepEqual([first,duplicate,second,third],[5,5,8,2]);
   assert.deepEqual([salvaged,damage],[8,0]);
-  assert.deepEqual(receipts,['磁环 +2 金','磁环 +6 金','','','','']);
-  assert.equal(bank,'磁环 +8 金');
+  assert.deepEqual(receipts,['磁环 +2\u00a0金','磁环 +6\u00a0金','','','','']);
+  assert.equal(bank,'磁环 +8\u00a0金');
   assert.equal(duplicateBank,'');
-  assert.match(debrief,/小队贡献：磁环 \+8 金/);
-  assert.match(roster,/本局 磁环 \+2 金/);
+  assert.match(debrief,/小队贡献：磁环 \+8\u00a0金/);
+  assert.match(roster,/本局 磁环 \+2\u00a0金/);
   assert.deepEqual([newRun,newReceipt],[0,'']);
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}

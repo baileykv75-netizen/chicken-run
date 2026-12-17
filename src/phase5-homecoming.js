@@ -410,12 +410,10 @@ updateChicks = function updatePhase5Chicks(dt) {
 };
 const phase5NearestBase = nearestAvailableChick;
 nearestAvailableChick = function phase5NearestOutside(fox) {
-  const all=chicks;
   if((fox.phase10GuardTargetUntil||0)>elapsed)return null;
-  let target;
-  chicks=all.filter(c=>!c.atCoop);
-  try { target=phase5NearestBase(fox); }
-  finally { chicks=all; }
+  // The underlying selection already skips coop occupants. Keep one pass:
+  // guardian-targeting foxes can ask again every tick without a chick target.
+  const target=phase5NearestBase(fox);
   // Ordinary pack members split their pressure if a close escort is already
   // occupied. Swift/elite hunters, isolated or downed allies still get
   // pursued. This shifts the extra threat onto the guardian, not off the map.

@@ -13,13 +13,15 @@ function phase13Credit(chick,kind,amount=1){
   if(!stats){stats=Object.create(null);phase13EscortCredits.set(chick,stats);}
   stats[kind]=(stats[kind]||0)+amount;
 }
+// Keep the currency unit next to the amount in narrow cards and summaries.
+const phase14SalvagerText=gold=>'磁环 +'+gold+'\u00a0金';
 function phase13EscortReceipt(chick){
   const stats=phase13EscortCredits.get(chick);
   if(!stats)return '';
   const labels=[['kills','击退'],['guards','掩护'],['interrupts','打断'],['snares','截逃'],
     ['healed','战斗治疗'],['boosted','旗阵加伤'],['controls','牵制'],['punishes','追击']];
   const skills=labels.filter(([key])=>stats[key]>=1).map(([key,title])=>title+' '+Math.round(stats[key]));
-  const money=stats.salvaged?'磁环 +'+stats.salvaged+' 金':'';
+  const money=stats.salvaged?phase14SalvagerText(stats.salvaged):'';
   if(money)return [...skills.slice(0,1),money].join(' · ');
   return skills.slice(0,2).join(' · ')||(stats.damage>=1?'伤害 '+Math.round(stats.damage):'');
 }
@@ -116,7 +118,7 @@ function phase10SquadReport(stats,earlier=null) {
   return [amount('kills')?'击退 '+amount('kills'):'',amount('guards')?'掩护 '+amount('guards'):'',
     amount('interrupts')?'打断 '+amount('interrupts'):'',amount('controls')?'牵制 '+amount('controls'):'',amount('punishes')?'追击 '+amount('punishes'):'',
     amount('snares')?'截逃 '+amount('snares'):'',amount('healed')>=1?'战斗治疗 '+Math.round(amount('healed')):'',amount('boosted')>=1?'旗阵加伤 '+Math.round(amount('boosted')):'',amount('damage')>=1?'伤害 '+Math.round(amount('damage')):'',
-    amount('salvaged')?'磁环 +'+amount('salvaged')+' 金':''].filter(Boolean).join(' · ');
+    amount('salvaged')?phase14SalvagerText(amount('salvaged')):''].filter(Boolean).join(' · ');
 }
 function phase10BankSquadTrip(){
   const note=phase10SquadReport(phase5RoleStats,phase10SquadTrip);

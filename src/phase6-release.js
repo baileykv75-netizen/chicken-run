@@ -83,7 +83,11 @@ document.querySelector('#phase6Replay').addEventListener('click',()=>{
 const requestSeed=new URLSearchParams(location.search).get('seed');
 if(requestSeed)phase6Input.value=phase6SeedText(requestSeed);
 document.querySelector('#phase6Daily').addEventListener('click',()=>{
-  phase6Input.value='DAY-'+new Date().toISOString().slice(0,10);
+  const today=new Date();
+  // Players read "today" in their own calendar, not at a UTC rollover.
+  const month=String(today.getMonth()+1).padStart(2,'0');
+  const day=String(today.getDate()).padStart(2,'0');
+  phase6Input.value='DAY-'+today.getFullYear()+'-'+month+'-'+day;
   phase6Input.focus();
 });
 updateBestText=function updateHomecomingBest(){
