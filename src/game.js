@@ -374,14 +374,19 @@ function pauseGame() {
   if (state !== 'playing') return;
   state = 'paused';
   cameraShake = 0;
+  keys.clear();
   resetJoystick();
   ui.pausePanel.classList.remove('hidden');
+  if(!document.hidden)ui.resumeButton.focus({preventScroll:true});
 }
 
 function resumeGame() {
   if (state !== 'paused') return;
   state = 'playing';
+  keys.clear();
+  const leavingPanel=ui.pausePanel.contains(document.activeElement);
   ui.pausePanel.classList.add('hidden');
+  if(leavingPanel)ui.pauseButton.focus({preventScroll:true});
   previousTime = performance.now();
 }
 
@@ -1566,11 +1571,13 @@ function gameLoop(currentTime) {
 }
 
 function handleKeyDown(event) {
-  if (event.target?.matches?.("input,textarea,[contenteditable]")) return;
   const key = event.key.toLowerCase();
+  if (event.target?.matches?.("input,textarea,[contenteditable]")&&
+      !(event.target.id==='lightEffects'&&key==='escape'&&state==='paused'))return;
   if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','escape',' '].includes(key)) {
     event.preventDefault();
   }
+  if(event.repeat&&(key==='escape'||key===' '))return;
   keys.add(key);
   if ((key === 'escape' || key === ' ') && state === 'playing') pauseGame();
   else if ((key === 'escape' || key === ' ') && state === 'paused') resumeGame();
@@ -1581,7 +1588,7 @@ function handleKeyUp(event) {
 }
 
 function beginJoystick(event) {
-  if (state !== 'playing' || !isTouchDevice() || event.pointerType === 'mouse') return;
+  if (state !== 'playing' || joystick.active || !isTouchDevice() || event.pointerType === 'mouse') return;
   event.preventDefault();
   joystick.active = true;
   joystick.pointerId = event.pointerId;
@@ -1639,6 +1646,7 @@ canvas.addEventListener('pointerdown', beginJoystick, { passive: false });
 canvas.addEventListener('pointermove', moveJoystick, { passive: false });
 canvas.addEventListener('pointerup', endJoystick);
 canvas.addEventListener('pointercancel', endJoystick);
+canvas.addEventListener('lostpointercapture', endJoystick);
 ui.weaponSelect.addEventListener('click', chooseWeapon);
 ui.startButton.addEventListener('click', startGame);
 ui.pauseButton.addEventListener('click', pauseGame);

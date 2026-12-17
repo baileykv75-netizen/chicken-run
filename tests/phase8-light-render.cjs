@@ -25,6 +25,8 @@ const {pathToFileURL}=require('node:url');
   assert.equal(await toggle.isChecked(),true);
   const target=await page.locator('#resumeButton').boundingBox();
   assert.ok(target&&target.height>=24&&target.y>=0);
+  await toggle.press('Escape');
+  assert.equal(await page.evaluate(()=>state),'playing');
   await page.reload();
   assert.equal(await toggle.isChecked(),true);
   await page.locator('#startButton').tap();

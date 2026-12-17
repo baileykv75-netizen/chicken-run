@@ -104,7 +104,25 @@ const assert=require('node:assert/strict');
    phase4j.solids=[];
    phase4gDamagePlayer(13,target);
    const impact=behindRock&&player.health<81&&phase5RunStats.lastImpact?.pattern==='冲锋';
-   return {impact,sourceLos,counts,networks,anchored,tell,dodged,singleHit,blocked,callWarn,canceled,rally,cap,routes,followup,rapid,recharge,physicalDelivery};
+   // Late risk pack has one genuine, interruptible lane cutter. Shift the
+   // guardian after it commits: the point must not follow the player.
+   phase4j.reachable=phase4jNavBuild();
+   Object.assign(player,{x:1440,y:1100});
+   phase5.carried={route:'risk'};phase5.deliveries=5;
+   const order={pack:1,slot:2,role:'pincer',first:false,angle:.7,gapSide:-1};
+   const wing={x:1260,y:1040,health:110,radius:14,phase5Ambush:true,phase6Order:order,phase6Run:8};
+   const chief={x:1240,y:975,health:138,radius:14,xp:0,phase5Ambush:true,phase6Order:{...order,first:true},phase6Run:8};
+   foxes=[wing,chief];
+   phase4jSteer(wing,player.x,player.y);
+   const cutoff=wing.phase6Post;
+   player.y+=90;
+   phase4jSteer(wing,player.x,player.y);
+   const fixedLane=!!cutoff&&cutoff===wing.phase6Post&&phase6.tacticMessage.includes('截路');
+   defeatFox(chief);
+   const scattered=phase4jSteer(wing,player.x,player.y);
+   const brokeFormation=chief.dead&&scattered.x===0&&scattered.y===0&&wing.phase6Post===null&&phase5RunStats.brokenPacks===1;
+   return {impact,sourceLos,counts,networks,anchored,tell,dodged,singleHit,blocked,callWarn,canceled,rally,cap,routes,
+      followup,rapid,recharge,physicalDelivery,fixedLane,brokeFormation};
   });
   console.log('Expedition:',result);
   const {counts,networks,routes,anchored,...checks}=result;

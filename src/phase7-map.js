@@ -43,13 +43,11 @@ const phase7RouteChoice=(()=>{
     event.preventDefault();event.stopImmediatePropagation();
     if(!event.repeat)toggle(routes[Number(event.key)-1]);
   },true);
-  function sync(px,py){
+  function sync(px,py,box){
     if(field!==phase4j||!phase5.eggs.some(e=>e.id===selectedId))selectedId=null;
     field=phase4j;
     layer.hidden=!ready();
     if(layer.hidden)return;
-    // One geometry measurement on objective change or window resize only.
-    const box=phase5Map.getBoundingClientRect();
     layer.style.cssText='left:'+box.x+'px;top:'+box.y+'px;width:'+box.width+'px;height:'+box.height+'px';
     routes.forEach((route,index)=>{
       const button=buttons[index], egg=phase5.eggs.find(e=>e.route===route);
@@ -71,6 +69,34 @@ const phase7RouteChoice=(()=>{
 function phase7SelectedEgg(){return phase7RouteChoice.selected();}
 function phase7RouteCaption(){return phase7RouteChoice.caption();}
 
+// In portrait, draw urgent tells through the ink instead of moving the
+// tap targets. Reuse the pin layout box; no frame-by-frame layout reads.
+let phase7Ink=0;
+function phase7ClearField(box){
+  let mask=0; // map 1, status + hint 2, direction 4
+  if(width<=430&&height>=width){
+    const zoom=camera.zoom;
+    for(let i=-1;i<foxes.length;i++){
+      const f=i<0?player:foxes[i];
+      if(i>=0&&(f.dead||f.carrying||(!f.phase8BruteTell&&!f.phase4gKind)))continue;
+      const y=height/2+(f.y-camera.y)*zoom;
+      if(y<box.top-22||y>box.bottom+27)continue;
+      const x=width/2+(f.x-camera.x)*zoom;
+      if(x<0||x>width)continue;
+      if(i>=0&&f.phase4gKind!=='boss'&&!phase5Charging(f))continue;
+      if(x>box.left-18&&y<=box.bottom+26)mask|=1;
+      if(x<=box.left+12&&y>=box.top+26&&y<=box.bottom+21)mask|=2;
+      if(x<=box.left+12&&y<=box.top+62)mask|=4;
+    }
+  }
+  if(mask===phase7Ink)return;
+  const changed=phase7Ink^mask;
+  if(changed&1)phase5Map.classList.toggle('under-attack',!!(mask&1));
+  if(changed&2)phase6Legend.classList.toggle('under-attack',!!(mask&2));
+  if(changed&4)phase6Directions.classList.toggle('under-attack',!!(mask&4));
+  phase7Ink=mask;
+}
+
 // Pocket field sketch. The cached paint layer uses actual terrain only:
 // no loot, chests, enemies, gameplay RNG calls or invented obstacles.
 const phase7DrawMap = (() => {
@@ -81,7 +107,7 @@ const phase7DrawMap = (() => {
   const px=x=>7+scaleX(x), py=y=>7+scaleY(y);
   const ink='#554434', paper='#fff0c7';
   const numbers={short:'1',cover:'2',risk:'3'};
-  let terrain, mapW, mapH, stamp=-Infinity, egg0, egg1, egg2, lost, carrying;
+  let mapBox, terrain, mapW, mapH, stamp=-Infinity, egg0, egg1, egg2, lost, carrying;
   let lastX, lastY, lastHeading, labels, choice=null, resized=false;
   const washes={
     stone:['#f8f1cfa8','#96895d8a'], hedge:['#89ac68a8','#598454aa'],
@@ -232,6 +258,8 @@ const phase7DrawMap = (() => {
       phase5.dropped!==lost||phase5.carried!==carrying;
     if(!changed && now-stamp<50)return;
     stamp=now;
+    if(dirty||resized||!mapBox?.width)mapBox=phase5Map.getBoundingClientRect();
+    phase7ClearField(mapBox);
     const heading=Math.atan2(player.facing?.y||0,player.facing?.x||0);
     if(!changed && player.x===lastX && player.y===lastY && lastHeading===heading)return;
     lastX=player.x;lastY=player.y;lastHeading=heading;
@@ -246,7 +274,7 @@ const phase7DrawMap = (() => {
     }
     if(changed){
       choice=target;resized=false;
-      phase7RouteChoice.sync(px,py);
+      phase7RouteChoice.sync(px,py,mapBox);
     }
     const c=phase5Map.getContext('2d');
     c.save();c.setTransform(2,0,0,2,0,0);c.drawImage(sheet,0,0,width,height);

@@ -363,7 +363,7 @@ function phase5GearDetails(item){
     phase5ShopCard('收起','detail:none')+'</div>'+
     '<p><b>当前 Lv.'+item.level+'：</b>'+(effects[item.level-1]||gear.description)+'</p>'+
     (item.level<3?'<p><b>下一级：</b>'+effects[item.level]+'</p>':'')+
-    '<div class="p5-detail-stats"><span>'+phase5GearTiming(item,gear)+'</span><span>移动速度 +12 / 件，不超过守卫</span></div>'+
+    '<div class="p5-detail-stats"><span>'+phase5GearTiming(item,gear)+'</span><span>首件移速最高 182；之后 +12 / 件，最多守卫移速</span></div>'+
     phase5GearCompare(item,owner)+
     '<div class="p5-detail-actions">'+phase5ShopCard(label,'upgrade:'+item.uid,item.level>=3||phase5.gold<cost||inField||needsLevel,'p5-primary')+
     phase5ShopCard('出售 '+phase5Coins(Math.floor(phase5GearValue(item)*.65)),'sell:'+item.uid,owner&&!owner.atCoop)+'</div></section>';
@@ -431,7 +431,7 @@ function phase5ShopWorkbench(selected,held,available){
       phase5ShopCard('卸下','equip:'+item.uid)+'</div></div>';
   }
   html+='</div><div class="p5-section-head"><b>背包 · '+available.length+' 件</b><small>点图标查看技能或换装</small></div><div class="p5-inventory">';
-  if(!available.length)html+='<div class="p5-empty">背包还是空的。去「购买武器」挑一件，或出门找宝箱。</div>';
+  if(!available.length)html+='<div class="p5-empty">背包还是空的。去「购买装备」挑一件，或出门找宝箱。</div>';
   for(const item of available){
     const locked=item.level>selected.trainingLevel;
     html+='<div class="p5-inventory-row"><button type="button" class="p5-gear-preview" data-action="detail:'+item.uid+'">'+phase5ShopItemInfo(item)+'</button>'+
@@ -446,11 +446,14 @@ function phase5PreviewGear(type){
   const rows=PHASE5_GEAR_LEVEL_EFFECTS[type.id];
   const item={id:type.id,level:1};
   const shortfall=type.cost-phase5.gold;
+  const timing=type.cooldown?
+    '冷却：Lv.1 '+Number(type.cooldown.toFixed(2))+' 秒 · Lv.2/3 '+Number((type.cooldown*.88).toFixed(2))+' 秒':
+    phase5GearTiming(item,type);
   return '<section class="p5-detail" role="dialog" aria-modal="true" aria-label="'+type.name+'预览">'+
     '<div class="p5-detail-header">'+phase5GearImage(item)+'<div><b>'+type.name+'</b><p>'+type.category+' · 购买后放入背包</p></div>'+
     phase5ShopCard('收起','detail:none')+'</div>'+
     rows.map((row,i)=>'<p class="p5-tier-effect"><b class="p5-quality-'+(i+1)+'">Lv.'+(i+1)+'</b><span>'+row+'</span></p>').join('')+
-    '<div class="p5-detail-stats"><span>'+phase5GearTiming(item,type)+'</span><span>强化花费 25 / 55 金</span></div>'+
+    '<div class="p5-detail-stats"><span>'+timing+'</span><span>强化花费 25 / 55 金</span></div>'+
     '<div class="p5-detail-actions">'+phase5ShopCard('购买 '+phase5Coins(type.cost),'buy:'+type.id,shortfall>0,'p5-primary')+
     '<small>'+(shortfall>0?'还差 '+shortfall+' 金':'购买后剩余 '+(phase5.gold-type.cost)+' 金')+'</small></div></section>';
 }
@@ -491,7 +494,7 @@ function phase5ShopRender(detailOnly=false){
     '<div class="p5-summary"><strong>'+phase5Coins(phase5.gold)+'</strong><span>归巢 '+phase5SafeCount()+'/10</span><span>装备 '+phase5Arsenal.items.length+' 件</span>'+
     phase5ShopCard(player.health>=player.maxHealth?'守卫满血':'守卫补给 '+phase5Coins(rationCost),'ration',player.health>=player.maxHealth||phase5.gold<rationCost)+'</div>'+
     phase5ShopCard('返回牧场','close',false,'p5-close')+'</div><nav class="p5-tabs" aria-label="鸡棚功能">';
-  for(const [key,label] of [['equip','装备小鸡'],['buy','购买武器'],['sell','出售装备']])
+  for(const [key,label] of [['equip','装备小鸡'],['buy','购买装备'],['sell','出售装备']])
     html+=phase5ShopCard(label,'tab:'+key,false,tab===key?'p5-active':'');
   html+='</nav><div class="p5-body" data-page="'+tab+'">';
   if(tab==='equip'){
@@ -548,7 +551,8 @@ window.addEventListener('keydown',ev=>{
     if(phase5ShopPanel.querySelector('.p5-detail')){phase5Arsenal.detailId=null;phase5PreviewId=null;phase5ShopRender(true);return;}
     phase5ShopClose();phase5ShopButton.focus();
   }else if(ev.key===' '){
-    ev.preventDefault();ev.stopImmediatePropagation();
+    ev.stopImmediatePropagation();
+    if(!ev.target?.closest?.('#phase5ShopPanel button:not(:disabled)'))ev.preventDefault();
   }else if(ev.key==='Tab'){
     const scope=phase5ShopPanel.querySelector('.p5-detail')||phase5ShopPanel;
     const buttons=scope.querySelectorAll('button:not(:disabled)');

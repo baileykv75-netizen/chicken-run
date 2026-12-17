@@ -67,6 +67,33 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   const got=await page.evaluate(()=>({safe:phase5SafeCount(),touch:joystick.active,x:joystick.x,y:joystick.y,
     gear:phase5ChickItems(chicks[0])[0]?.id}));
   assert.deepEqual(got,{safe:2,touch:false,x:0,y:0,gear:'frost'});
+  // A second finger on empty ground must not steal the moving thumb's stick.
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const stick=()=>page.evaluate(()=>[joystick.pointerId,joystick.x,joystick.y,joystick.active]);
+  const right={...mid,x:mid.x+68},up={...mid,y:mid.y-68},other={id:2,x:310,y:562};
+  await touch('touchStart',mid);
+  await touch('touchMove',right);
+  await page.waitForFunction(()=>joystick.x===1,null,{timeout:2000});
+  const [owner]=await stick();
+  assert.notEqual(owner,null);
+  await touch('touchStart',right,other);
+  assert.deepEqual(await stick(),[owner,1,0,true]);
+  await touch('touchMove',up,other);
+  await page.waitForFunction(()=>joystick.y===-1,null,{timeout:2000});
+  assert.deepEqual(await stick(),[owner,0,-1,true]);
+  await touch('touchEnd');
+  assert.deepEqual(await stick(),[null,0,0,false]);
+
+  // A capture loss outside normal up/cancel must not leave movement latched.
+  await touch('touchStart',mid);
+  await touch('touchMove',right);
+  await page.waitForFunction(()=>joystick.x===1,null,{timeout:2000});
+  await page.evaluate(()=>canvas.releasePointerCapture(joystick.pointerId));
+  await touch('touchMove',up);
+  await page.waitForFunction(()=>!joystick.active,null,{timeout:2000});
+  assert.deepEqual(await stick(),[null,0,0,false]);
+  await touch('touchCancel');
+
   assert.deepEqual(errors,[]);assert.deepEqual(net,[]);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

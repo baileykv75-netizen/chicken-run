@@ -249,12 +249,19 @@ window.addEventListener('keydown', event => {
   const move = ['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(key);
   if (!confirm && !move && key !== 'Escape' && key !== 'Tab' && !['w','a','s','d'].includes(key.toLowerCase())) return;
   event.stopImmediatePropagation();
-  if (reading && move) return; // native vertical scrolling in the ledger
-  event.preventDefault();
   if (reading) {
-    if ((key === 'Escape' || confirm) && !event.repeat) stage4dCloseBuildPanel();
+    if (move || (confirm && ui.buildPanel.contains(document.activeElement))) return;
+    event.preventDefault();
+    if (key === 'Escape' && !event.repeat) stage4dCloseBuildPanel();
+    if (key === 'Tab') {
+      const items=[...ui.buildPanel.querySelectorAll('button:not(:disabled),summary')];
+      const index=items.indexOf(document.activeElement);
+      const next=index<0?(event.shiftKey?items.length-1:0):(index+(event.shiftKey?-1:1)+items.length)%items.length;
+      items[next]?.focus();
+    }
     return;
   }
+  event.preventDefault();
   // A mid-fight Space/Escape or held movement key must not spend a level.
   if (key === 'Escape') return;
   if (confirm) {

@@ -34,19 +34,24 @@ function phase5RolePing(fox,label,color){
   phase5RolePings.push({x:fox.x,y:fox.y-34,label,color,until:elapsed+.68});
 }
 function phase5Charging(fox){
-  if(fox.carrying||!fox.phase4gKind||fox.phase4gKind==='boss')return false;
-  return ['windup','dash','stalkTell','pounce','callTell'].includes(fox.phase4gMode);
+  if(fox.carrying||fox.phase4gKind==='boss')return false;
+  if(fox.phase8BruteTell)return true;
+  return !!fox.phase4gKind&&['windup','dash','stalkTell','pounce','callTell'].includes(fox.phase4gMode);
 }
 function phase5Windup(fox){
-  return phase5Charging(fox)&&['windup','stalkTell','callTell'].includes(fox.phase4gMode);
+  return phase5Charging(fox)&&(!!fox.phase8BruteTell||['windup','stalkTell','callTell'].includes(fox.phase4gMode));
 }
 function phase5BreakCharge(fox,allowDash){
   if(fox.dead||fox.health<=0)return;
   // The opening can also be exploited against ordinary stunned foxes.
   fox.phase5OpeningUntil=elapsed+1.2;
   if(!phase5Charging(fox)||(!allowDash&&['dash','pounce'].includes(fox.phase4gMode)))return;
-  fox.phase4gMode='recover';fox.phase4gClock=0;fox.phase4gTelegraph=null;
-  fox.phase4gCooldown=4.2;
+  if(fox.phase8BruteTell){
+    fox.phase8BruteTell=null;fox.phase8BruteReady=elapsed+PHASE8_BRUTE.recovery;
+  }else{
+    fox.phase4gMode='recover';fox.phase4gClock=0;fox.phase4gTelegraph=null;
+    fox.phase4gCooldown=4.2;
+  }
   phase5RoleStats.interrupts++;
   phase5RolePing(fox,'打断','#d0f2fb');
 }

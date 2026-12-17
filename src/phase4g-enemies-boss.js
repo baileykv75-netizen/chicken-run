@@ -173,6 +173,17 @@ function phase4gLockCharge(fox,target,speed,duration) {
   fox.phase8ContactedPlayer=false;
   fox.phase4gTelegraph={dir:{...dir},length,speed,duration};
 }
+function phase8StartCommittedTell(fox, target, lead, speed, duration, mode) {
+  phase4gLockCharge(fox,phase8ThreatAim(fox,target,lead),speed,duration);
+  // A thin sightline can clear a tree trunk while the fox's full hitbox
+  // wouldn't fit. Don't raise a tiny, harmless attack tell at that edge.
+  if(fox.phase4gTelegraph.length<Math.max(32,fox.radius*1.6)){
+    fox.phase4gTelegraph=null;fox.phase4gChargeStart=null;fox.phase4gCooldown=.28;
+    return false;
+  }
+  fox.phase4gMode=mode;fox.phase4gClock=0;phase8Tell(fox);
+  return true;
+}
 function phase4gStepCharge(fox,dt,damage,hunter=false) {
   const lock=fox.phase4gTelegraph;
   const origin=fox.phase4gChargeStart;
@@ -284,10 +295,9 @@ function phase4gUpdateElite(fox, dt) {
     }
     const pounceSpeed=fox.speed*2.85;
     if(fox.phase4gCooldown<=0&&dist<=pounceSpeed*.36+(target.radius||10)+fox.radius&&dist>=70&&
-       phase4jLineClear(fox.x,fox.y,target.x,target.y,fox.radius||17)){
-      fox.phase4gMode='stalkTell';fox.phase4gClock=0;phase8Tell(fox);
+       phase4jLineClear(fox.x,fox.y,target.x,target.y,fox.radius||17)&&
+       phase8StartCommittedTell(fox,target,.22,pounceSpeed,.36,'stalkTell')){
       fox.phase8PounceTarget=target===player?null:target;fox.phase8PounceLanded=false;
-      phase4gLockCharge(fox,phase8ThreatAim(fox,target,.22),pounceSpeed,.36);
       addParticles(fox.x,fox.y,'◇',2);
       playTone(267,.10,.025,'triangle');
       return;
@@ -297,9 +307,8 @@ function phase4gUpdateElite(fox, dt) {
   } else if (fox.phase4gKind === 'charger') {
     const range=distanceSquared(fox,target);
     if(fox.phase4gMode==='pursue'&&fox.phase4gCooldown<=0&&
-       range<=315**2&&range>=55**2&&phase4jLineClear(fox.x,fox.y,target.x,target.y,3)) {
-      fox.phase4gMode = 'windup'; fox.phase4gClock = 0;phase8Tell(fox);
-      phase4gLockCharge(fox,phase8ThreatAim(fox,target,.27),fox.speed*3.1,.44);
+       range<=315**2&&range>=55**2&&phase4jLineClear(fox.x,fox.y,target.x,target.y,3)&&
+       phase8StartCommittedTell(fox,target,.27,fox.speed*3.1,.44,'windup')) {
       if(range<260**2)playTone(196,.12,.025,'triangle');
     }
     if (fox.phase4gMode === 'windup' && fox.phase4gClock >= 0.9) {

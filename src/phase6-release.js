@@ -184,7 +184,26 @@ phase4jSteer=function steerRouteFox(fox,tx,ty){
     // Followers arriving just after a leader fell also hesitate, but never
     // longer than the original break. No XP or gold is awarded for this.
     const until=phase6.brokenPacks?.get(phase6PackKey(fox));
-    if(until>elapsed)return {x:0,y:0};
+    if(until>elapsed){
+      if(fox.phase6Post){fox.phase6Post=null;fox.phase4jWaypoint=fox.phase4jPath=null;}
+      return {x:0,y:0};
+    }
+    // A single follower in a late risk pack tries to cut across the escape
+    // lane. Commit once to an observable point; leave the other side open
+    // rather than steering the net around the player in real time.
+    if(phase5.carried&&phase6Progress()>=4&&order.pack>=1&&order.slot===2){
+      if(fox.phase6Post===undefined){
+        const spot=phase6Intercept(fox,order);
+        fox.phase6Post=spot&&distanceSquared(fox,spot)<310**2?spot:null;
+        if(fox.phase6Post)phase6Tactic('险滩 · 狐狸在截路，换侧突围',1.55);
+      }
+      const spot=fox.phase6Post;
+      if(spot&&elapsed<spot.until&&range>96){
+        if(Math.hypot(fox.x-spot.x,fox.y-spot.y)<15)return {x:0,y:0};
+        return phase6OriginalSteer(fox,spot.x,spot.y);
+      }
+      if(spot){fox.phase6Post=null;fox.phase4jWaypoint=fox.phase4jPath=null;}
+    }
   }
   return phase6OriginalSteer(fox,tx,ty);
 };

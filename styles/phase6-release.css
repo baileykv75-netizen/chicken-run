@@ -70,3 +70,27 @@
 .p6-light-effects input{width:20px;height:20px;flex:none;accent-color:#4e6e55;}
 .p6-light-effects b,.p6-light-effects small{display:block;line-height:1.3;}
 .p6-light-effects small{margin-top:2px;font-size:12px;}
+
+/* Leave the centre free for the egg, warning lanes and close pounces.
+   Map pins keep their 150 × 110 board; warnings share the hint's slot. */
+@media (max-width:430px) and (orientation:portrait) {
+  #app {--farm-top:max(10px,env(safe-area-inset-top));--farm-rail:min(198px,calc(100vw - 183px))}
+  #phase5Map {top:calc(var(--farm-top) + 50px)!important}
+  #phase6Direction {top:calc(var(--farm-top) + 65px)}
+  #phase5Status,#phase6Legend,#waveNotice {
+    right:auto!important;left:10px;max-width:var(--farm-rail);text-align:left;
+    line-height:1.35!important;padding:4px 7px!important;border-radius:7px!important;
+  }
+  #phase5Status {top:calc(var(--farm-top) + 94px)!important}
+  #phase6Legend {top:calc(var(--farm-top) + 121px);text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+  #waveNotice {
+    top:calc(var(--farm-top) + 121px);font-size:11px;letter-spacing:0;
+    min-width:0;white-space:normal;border-width:2px;box-shadow:0 2px 0 #8a5b39;
+    animation:none;transform:none;
+  }
+  #waveNotice::before,#waveNotice::after {display:none}
+  #phase6Legend:has(~#waveNotice:not(.hidden)) {visibility:hidden}
+  #phase5Map.under-attack,#phase6Legend.under-attack,
+  #phase6Legend.under-attack~#phase5Status,#phase6Legend.under-attack~#waveNotice,
+  #phase6Direction.under-attack {opacity:.20}
+}

@@ -23,6 +23,7 @@ const url=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
       await press('#startButton');
       await page.waitForFunction(()=>state==='playing'&&elapsed>0);
       await press('#phase5ShopButton');
+      await page.locator('[data-action="tab:equip"]').focus();
       await page.keyboard.press('Space');
       assert.equal(await page.evaluate(()=>phase5Arsenal.shopOpen&&state==='paused'),true);
       assert.match(await page.innerText('.p5-status-title'),/#1\b/);
@@ -60,7 +61,9 @@ const url=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
       assert.equal(new Set(previews.icons).size,24);
       assert.equal(previews.noCharge,true);
       assert.deepEqual(previews.errors,[]);
-      await action('preview:rotary');
+      await page.locator('[data-action="preview:rotary"]').focus();
+      await page.keyboard.press('Space');
+      assert.equal(await page.locator('.p5-detail').count(),1);
       await page.keyboard.press('Shift+Tab');
       assert.equal(await page.evaluate(()=>document.activeElement.closest('.p5-detail')!==null),true);
       await press('.p5-detail [data-action="buy:rotary"]');

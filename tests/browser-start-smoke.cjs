@@ -514,7 +514,7 @@ const { chromium } = require('playwright');
       const tiers=itemButtons.map(button=>Number(button.querySelector('.p5-gear-level')?.textContent.slice(3)));
       itemButtons[0]?.click();
       const details=!!phase5ShopPanel.querySelector('.p5-detail')&&
-        phase5ShopPanel.querySelector('.p5-detail')?.textContent.includes('移动速度 +12')&&
+        phase5ShopPanel.querySelector('.p5-detail')?.textContent.includes('之后 +12 / 件')&&
         phase5ShopPanel.querySelector('.p5-detail')?.textContent.includes('当前 Lv.3');
       phase5ShopPanel.querySelector('[data-action="deploy:'+stored.id+'"]').click();
       const deployed=!stored.atCoop &&

@@ -69,14 +69,22 @@ const url = process.env.GAME_URL || pathToFileURL(resolve(__dirname, '../index.h
       for(let i=0;i<100&&charger.phase4gMode!=='recover';i++)phase4gUpdateElite(charger,.016);
       const locked=!!corridor && corridor.dir.x>.99 && charger.x>700 && charger.x<767 && charger.y===500
         && charger.phase4gMode==='recover' && charger.x<=700+corridor.length+.001;
+      const {fox:stub,chick:behind}=fight();
+      behind.atCoop=true;
+      Object.assign(stub,{x:700,y:500,speed:140,phase4gKind:'charger',phase4gMode:'pursue',
+        phase4gClock:0,phase4gCooldown:0,phase4gFacing:{x:1,y:0}});
+      player.x=920;player.y=500;
+      phase4j.solids=[{kind:'rock',x:736,y:539,r:35}];
+      phase4gUpdateElite(stub,.016);
+      const ignoresStub=!stub.phase4gTelegraph&&stub.phase4gMode==='pursue';
       const {fox:guard,chick:wounded}=fight();
       guard.x+=150;wounded.downedFor=2.2;
       for(let i=0;i<94;i++)updateChicks(1/60);
       const revived=wounded.health===15 && wounded.downedFor===0 && !wounded.carriedBy;
-      return {drift,grabbed,hold,light,heavy,wall,locked,revived};
+      return {drift,grabbed,hold,light,heavy,wall,locked,ignoresStub,revived};
     });
     console.log('Escort capture:',result);
-    assert.deepEqual(result,{drift:0,grabbed:true,hold:true,light:true,heavy:true,wall:true,locked:true,revived:true});
+    assert.deepEqual(result,{drift:0,grabbed:true,hold:true,light:true,heavy:true,wall:true,locked:true,ignoresStub:true,revived:true});
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

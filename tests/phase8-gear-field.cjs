@@ -58,8 +58,11 @@ const {resolve}=require('node:path');
       setup();
       const lureElite=fox(1000,900,{phase4gKind:'stalker'});
       const noLureWaste=!phase5GearActive(c,gear('lure'))&&phase5Decoys.length===0&&!lureElite.target;
+      setup();
+      const ordinary=fox(925,900),bru=fox(1080,900,{type:'brute',phase8BruteTell:{x:1080,y:900,dx:-1,dy:0,left:.25}});
+      const knocksBrute=phase5GearActive(c,gear('frost'))&&phase5RoleStats.interrupts===1&&!bru.phase8BruteTell&&ordinary.stunnedFor===0;
       return {safeIdle,holdsSpear,farWait,castsSpear,echoes,echoesBetter,overdrives,noBeneficiary,lured,
-        placedWithoutWall,throughWall,notAcrossWall,noLureWaste};
+        placedWithoutWall,throughWall,notAcrossWall,noLureWaste,knocksBrute};
     });
     console.log('Field gear:',outcomes);
     for(const [name,result] of Object.entries(outcomes))assert.equal(result,name!=='throughWall',name);
