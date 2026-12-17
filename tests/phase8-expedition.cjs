@@ -108,7 +108,7 @@ const assert=require('node:assert/strict');
    // guardian after it commits: the point must not follow the player.
    phase4j.reachable=phase4jNavBuild();
    Object.assign(player,{x:1440,y:1100});
-   phase5.carried={route:'risk'};phase5.deliveries=5;
+   phase5.carried={route:'risk'};phase5.deliveries=5;phase5.runs=8;
    const order={pack:1,slot:2,role:'pincer',first:false,angle:.7,gapSide:-1};
    const wing={x:1260,y:1040,health:110,radius:14,phase5Ambush:true,phase6Order:order,phase6Run:8};
    const chief={x:1240,y:975,health:138,radius:14,xp:0,phase5Ambush:true,phase6Order:{...order,first:true},phase6Run:8};

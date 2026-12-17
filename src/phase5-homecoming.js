@@ -90,7 +90,7 @@ function phase5TryAttackChick(fox, chick) {
   if (chick.health>0) {
     const baseDamage=fox.type==='brute'?34:fox.phase4gKind?30:22;
     const armor=typeof phase5GearDamageReduction==='function'?phase5GearDamageReduction(chick):0;
-    const threatScale=fox.phase5DamageScale||1;
+    const threatScale=fox.phase9EscortScale??fox.phase5DamageScale??1;
     phase5RunStats.chickStrikes[fox.phase4gMode==='pounce'?'pounce':'contact']++;
     chick.health=Math.max(0,chick.health-Math.max(2,Math.round(baseDamage*threatScale*(1-armor))));
     chick.invulnerableFor=.8;
@@ -134,10 +134,10 @@ function phase5TriggerAmbush() {
   const distance = Math.hypot(player.x-home.x,player.y-home.y);
   const plan = ChickRoutes.encounter({
     seed: phase6.seed, round: phase5.deliveries, route: egg?.route || 'short',
-    distance, speed: player.speed
+    distance, speed: player.speed, pressure:phase4f.pressure
   });
   phase5.runs++;
-  phase5.encounter = { plan, route:egg?.route||'short', next:0, clock:0, warning:null };
+  phase5.encounter = { plan, route:egg?.route||'short', next:0, clock:0, realClock:0, warning:null };
   phase5.waveLeft = waveRemaining = plan.count;
   phase5.waveTimer = 0;
   phase5.ambushUntil = elapsed + plan.duration;
@@ -168,6 +168,7 @@ function phase5Deliver() {
   }
   let delivered = 0;
   let routeBonus = 0;
+  let pursuit = false;
   if (phase5.carried) {
     routeBonus=phase5.carried.bonus||0;
     phase5.gold+=routeBonus;phase5.deliveries++;
@@ -176,12 +177,10 @@ function phase5Deliver() {
     // Successful expeditions award one ration to the guardian. Idle time and
     // returning empty-handed never heal, and chicks still need paid treatment.
     player.health=Math.min(player.maxHealth,player.health+(phase5.deliveries<=2?36:28));
-    for(const fox of foxes) {
-      if(!fox.phase5Ambush || fox.dead || fox.carrying)continue;
-      // The pack was after the egg. Close this encounter without farming XP.
-      fox.dead=true;fox.health=0;
-      if(Math.hypot(fox.x-player.x,fox.y-player.y)<600)addParticles(fox.x,fox.y,'·',2);
-    }
+    // Banking closes only the reinforcement queue. The chasing foxes
+    // keep their HP, targets (unless the target went safely inside) and tells.
+    pursuit=foxes.some(fox=>!fox.dead&&!fox.carrying&&fox.phase5Ambush&&
+      distanceSquared(fox,player)<480**2);
     phase5.carried = phase5.dropped = phase5.encounter = null;
     phase5.waveLeft=waveRemaining=0;
     // Already-safe hatchling: never count the same chick twice.
@@ -211,7 +210,8 @@ function phase5Deliver() {
   }
   if (delivered) {
     addParticles(phase5Coop().x,phase5Coop().y,'✿',8);
-    phase4iMessage('安全归巢 +' + delivered + ' · 鸡棚 ' + phase5SafeCount()+'/'+PHASE5_GOAL+(routeBonus?' · +'+routeBonus+' 金币 · 守卫补给':''));
+    phase4iMessage('安全归巢 +' + delivered + ' · 鸡棚 ' + phase5SafeCount()+'/'+PHASE5_GOAL+(routeBonus?' · +'+routeBonus+' 金币 · 守卫补给':'')+
+      (pursuit?' · 追兵还在！':''));
     phase5RefillEggs();
   }
   if (phase5SafeCount() >= PHASE5_GOAL) phase5Victory();
@@ -240,6 +240,7 @@ resetGame = function resetPhase5() {
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
   phase5ResetBase();
+  phase4f.pressure=36;phase4f.phase='threat';phase4f.lastDecision='动态压力：警戒';
   phase4i.egg=null;
   player.x=phase5Coop().x;player.y=phase5Coop().y+35;
   camera.x=player.x;camera.y=player.y;
@@ -296,6 +297,18 @@ nearestAvailableChick = function phase5NearestOutside(fox) {
 // the new one-goal egg ambush loop; keep regular roaming foxes for XP and gold.
 // Strength and pacing scale with homecomings, combat progression and actual
 // director measurements. Time alone never raises the challenge indefinitely.
+function phase5AdjustPressure(){
+  const hp=Math.max(1,player.maxHealth);
+  const active=!phase5NearCoop()||foxes.some(f=>!f.dead&&!f.carrying&&distanceSquared(f,player)<240**2);
+  const next=ChickRoutes.pressureStep({score:phase4f.pressure,round:phase6Progress(),active,
+    carrying:!!(phase5.carried||phase5.dropped),health:player.health/hp,damage:phase4f.damage/hp,
+    kills:phase4f.killed,grabs:phase4f.grabs,losses:phase4f.lost});
+  phase4f.pressure=next.score;
+  phase4f.phase=ChickRoutes.pressureBudget(next.score).phase;
+  phase4f.lastDecision=next.reason;
+  phase4f.multiplier=.90+next.score*.008;
+  phase4f.spawned=phase4f.killed=phase4f.damage=phase4f.lost=phase4f.grabs=0;
+}
 function phase5Difficulty(){
   const progress=phase6Progress();
   const equipped=chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy)
@@ -327,14 +340,19 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
     fox.health=Math.round(fox.health*hpFactor);
     fox.maxHealth=fox.health;
     fox.speed*=speedFactor;
-    fox.phase5DamageScale=Math.min(1.78,1.02+progress*.063+(isAmbush?.09:0));
+    const heat=ChickRoutes.pressureBudget(phase4f.pressure);
+    fox.phase5DamageScale=Math.min(2.05,(1.10+progress*.070+(isAmbush?.13:0))*heat.damage);
+    // Extra bodies already make a short escort harder to protect. Do not
+    // also spike per-hit chick damage in the first two outings.
+    fox.phase9EscortScale=progress<2?1.02+progress*.063+(isAmbush?.09:0):
+      Math.min(1.82,fox.phase5DamageScale*.96);
     fox.phase5Ambush=!!isAmbush;
     fox.phase6Route=isAmbush?phase5.encounter?.route:null;
     fox.phase6Order=order;fox.phase6Run=isAmbush?phase5.runs:null;
     if(isAmbush&&!fox.phase4gKind){
       // Head foxes keep their route-specific behavior. Adjacent escorts add
       // charge, pounce or rally pressure that can be countered by the squad.
-      const scripted=phase8PackSpecial(order,progress,fox.phase6Route);
+      const scripted=phase8PackSpecial(order,progress+(phase4f.pressure>=64?1:0),fox.phase6Route);
       const localElites=foxes.filter(f=>!f.dead&&f.phase5Ambush&&f.phase4gKind).length;
       if(scripted&&localElites<(progress>=5?2:1))phase4gMakeElite(fox,scripted);
     }
@@ -343,27 +361,25 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
 }
 updateDirector = function updatePhase5Director(dt) {
   const progress=phase6Progress(),difficulty=phase5Difficulty();
-  dangerLevel=Math.min(10,2+Math.floor(progress*.85)+Math.floor((difficulty-1)*1.4));
-  if (phase4f) {
-    phase4f.phase=progress>=6?'hard':progress>=3?'threat':'easy';
-    phase4f.activeBuff=null;
-  }
+  const heat=ChickRoutes.pressureBudget(phase4f.pressure);
+  dangerLevel=Math.min(10,2+Math.floor(progress*.65)+Math.floor(phase4f.pressure/23));
   if (waveNoticeTimer>0) {
     waveNoticeTimer=Math.max(0,waveNoticeTimer-dt);
     if (waveNoticeTimer===0) ui.waveNotice.classList.add('hidden');
   }
   const incoming=phase5.encounter;
   if (incoming && (phase5.carried||phase5.dropped)) {
-    incoming.clock+=dt;
+    incoming.clock+=dt*heat.pace;
+    incoming.realClock=(incoming.realClock||0)+dt;
     const event=incoming.plan.spawns[incoming.next];
-    const active=foxes.filter(f=>!f.dead&&f.phase5Ambush).length;
-    const packLimit=({short:5,cover:7,risk:10})[incoming.route]+Math.floor(progress/4);
+    const active=foxes.filter(f=>!f.dead&&f.phase5Ambush&&f.phase6Run===phase5.runs).length;
+    const packLimit=({short:5,cover:7,risk:10})[incoming.route]+Math.floor(progress/4)+heat.pack;
     const free=active<packLimit&&foxes.length<currentFoxLimit();
     const announces=event&&(event.first??incoming.next===0);
-    if (announces&&!incoming.warning&&free&&incoming.clock>=event.at-.95) {
+    if (announces&&!incoming.warning&&free&&incoming.clock>=event.at-.95*heat.pace) {
       const point=phase6Incoming(event);
       if(point){
-        incoming.warning={point,ready:incoming.clock+.95};
+        incoming.warning={point,ready:incoming.realClock+.95};
         phase6.directionUntil=elapsed+1.1;
         phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
         const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击退星标头狐，打散同队'}[incoming.route];
@@ -377,7 +393,7 @@ updateDirector = function updatePhase5Director(dt) {
       phase6.direction=Math.atan2(p.y-player.y,p.x-player.x);
     }
     if (event&&free&&incoming.clock>=event.at&&(!announces||
-        (incoming.warning&&incoming.clock>=incoming.warning.ready))) {
+        (incoming.warning&&incoming.realClock>=incoming.warning.ready))) {
       // Don't spawn on the player if they run toward the announced position.
       // Move farther down the same lane, then fall back to a terrain-safe spawn.
       let point=incoming.warning?.point ?? phase6Incoming(event);
@@ -390,7 +406,7 @@ updateDirector = function updatePhase5Director(dt) {
         phase5.waveLeft=waveRemaining=incoming.plan.spawns.length-incoming.next;
       }
     }
-    if(incoming.clock>incoming.plan.duration+7){phase5.encounter=null;phase5.waveLeft=waveRemaining=0;}
+    if(incoming.realClock>incoming.plan.duration+9){phase5.encounter=null;phase5.waveLeft=waveRemaining=0;}
   } else {
     phase5.waveLeft=waveRemaining=0;
   }
@@ -398,11 +414,11 @@ updateDirector = function updatePhase5Director(dt) {
   const roaming=foxes.filter(f=>!f.dead&&!f.phase5Ambush).length;
   // No extra offscreen roaming spawn while managing the coop. Existing
   // enemies aren't destroyed and the player isn't made invulnerable.
-  if (spawnTimer<=0 && !phase5NearCoop() && roaming<4+Math.floor(progress/2) && foxes.length<currentFoxLimit()) {
+  if (spawnTimer<=0 && !phase5NearCoop() && roaming<4+Math.floor(progress/2)+heat.roaming && foxes.length<currentFoxLimit()) {
     const forced=progress>=4&&phase6.random.world()<.21?'swift':'normal';
     phase5SpawnThreat(forced,false);
     const fragile=player.health<player.maxHealth*.32;
-    spawnTimer=Math.max(2.3,(4.9-progress*.22)/Math.sqrt(difficulty))*(fragile?1.25:1)*(phase5.carried?1.4:1);
+    spawnTimer=Math.max(1.85,(4.6-progress*.24)/(Math.sqrt(difficulty)*heat.pace))*(fragile?1.25:1)*(phase5.carried?1.4:1);
   }
 };
 const phase5UpdateBase = update;

@@ -167,7 +167,7 @@ function phase6Intercept(fox,order){
 const phase6OriginalSteer=phase4jSteer;
 phase4jSteer=function steerRouteFox(fox,tx,ty){
   const order=fox.phase6Order;
-  if(!order || !fox.phase5Ambush || fox.carrying || fox.phase4gKind ||
+  if(!order || !fox.phase5Ambush || fox.phase6Run!==phase5.runs || fox.carrying || fox.phase4gKind ||
      fox.target?.phase5Dummy || (!phase5.carried && !phase5.dropped)){
     return phase6OriginalSteer(fox,tx,ty);
   }

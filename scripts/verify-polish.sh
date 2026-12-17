@@ -39,7 +39,7 @@ for test in browser-start-smoke phase6-release phase7-loadouts phase7-capture ph
   node "tests/$test.cjs"
 done
 python3 scripts/build-offline.py "$scratch/chicken-run-offline.html"
-for test in phase7-offline phase8-portable phase8-playable phase8-mobile-trip phase8-map-seeds phase8-shop phase8-corners; do
+for test in phase7-offline phase8-portable phase8-playable phase9-pressure phase8-mobile-trip phase8-map-seeds phase8-shop phase8-corners; do
   node "tests/$test.cjs" "$scratch/chicken-run-offline.html"
 done
 if [ "${RUN_MATRIX:-0}" = 1 ]; then

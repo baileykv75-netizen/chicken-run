@@ -79,15 +79,35 @@
     return eggs;
   }
 
+  // Adapt reinforcements, not foxes that are already on the board. Uncontested
+  // time in the coop never raises or resets the pressure score.
+  function pressureStep({score=36, round=0, active=false, carrying=false,
+    health=1, damage=0, kills=0, grabs=0, losses=0}={}) {
+    const progress=Math.min(8,trip(round));
+    if (health<=.30) return {score:Math.max(22,score-12),reason:'守卫重伤，减缓后续增援'};
+    if (grabs||losses||damage>=.19) return {score:Math.max(24,score-9),reason:'护送受挫，减缓后续增援'};
+    if (!active) return {score,reason:'鸡棚不加压，现有追兵不会消失'};
+    const clean=health>=.68&&damage<.09&&(kills>=2||carrying);
+    const target=clamp(47+progress*3.4+(clean?16:0)+(kills>=4?8:0)-(health<.55?12:0),30,88);
+    const next=clamp(score+clamp(target-score,-7,clean?10:7),22,88);
+    return {score:next,reason:next>score?'护送顺利，后续攻势增强':next<score?'受压，后续攻势放缓':'压力稳定'};
+  }
+  function pressureBudget(score=36) {
+    const p=clamp((score-22)/66,0,1);
+    return {phase:score>=58?'hard':score>=33?'threat':'easy',
+      pace:.95+p*.58, pack:Math.floor(p*4), planned:Math.floor(p*5),
+      roaming:Math.floor(p*3), damage:.96+p*.26};
+  }
+
   // Angle in radians relative to the direction from player to coop. Times
   // in game seconds from pickup; pause and loadout screens must freeze them.
-  function encounter({seed = 0, round = 0, route = 'short', distance, speed = 205} = {}) {
+  function encounter({seed = 0, round = 0, route = 'short', distance, speed = 205, pressure = null} = {}) {
     if (!Object.prototype.hasOwnProperty.call(profiles, route)) route = 'short';
     const p = profiles[route];
     const n = trip(round), stage = n >= 6 ? 2 : n >= 3 ? 1 : 0;
     const random = rng('ambush/' + [seed, n, route].join(':'));
     const sign = random() < .5 ? -1 : 1;
-    const count = p.count + Math.min(n, 8) + (route === 'risk' ? stage : 0);
+    const count = p.count + Math.min(n, 8) + (route === 'risk' ? stage : 0) + (pressure===null?0:pressureBudget(pressure).planned);
     const range = distance > 0 ? distance : {short:1280, cover:2100, risk:3050}[route];
     const seconds = clamp((range - 105) / Math.max(100, speed || 205), 3, 22);
     // A gap between packs gives the player a readable window to change course.
@@ -124,7 +144,7 @@
     return {count, interval, duration, packs, gapSide:spawns[0].gapSide, bonus:p.bonus, pattern:p.pattern, spawns};
   }
 
-  const api = Object.freeze({rng, plan, encounter});
+  const api = Object.freeze({rng, plan, encounter, pressureStep, pressureBudget});
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ChickRoutes = api;
 })(globalThis);

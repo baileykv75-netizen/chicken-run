@@ -247,11 +247,12 @@ update = function updatePhase4fGame(deltaTime) {
   phase4f.adjustClock += deltaTime;
   if (phase4f.sampleClock >= PHASE4F.sampleEvery) {
     phase4f.sampleClock %= PHASE4F.sampleEvery;
-    phase4fMeasure();
+    if (typeof phase5AdjustPressure==='function') phase5AdjustPressure();
+    else phase4fMeasure();
   }
   if (phase4f.adjustClock >= PHASE4F.adjustEvery) {
     phase4f.adjustClock %= PHASE4F.adjustEvery;
-    if (elapsed >= PHASE4F.warmup) phase4fAdjust();
+    if (elapsed >= PHASE4F.warmup && typeof phase5AdjustPressure!=='function') phase4fAdjust();
   }
 };
 
