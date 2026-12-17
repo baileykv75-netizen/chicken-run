@@ -3,7 +3,15 @@
 let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[];
 // Only deployed, living chicks contribute. These counters describe actual plays,
 // not equipment purchases; use them to explain a run after returning home.
-const phase5RoleStats={interrupts:0,guards:0,punishes:0};
+const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0};
+let phase10GearContext=null;
+let phase10SquadTrip={damage:0,kills:0,controls:0,interrupts:0,guards:0,punishes:0};
+let phase10SquadSignals=new WeakMap();
+const PHASE10_TEAM_INK=Object.freeze({
+  rotary:'#ffedaa',sniper:'#fff3d1','storm-spear':'#b3daf6',frost:'#c4ecf8',
+  pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',
+  armor:'#edcb78',drone:'#d4e9a5',heal:'#d4e9a5',
+});
 const phase5RolePings=[];
 const phase8EmptyGear=Object.freeze([]);
 let phase8GearMemo=new WeakMap(),phase8GearInventory=null,phase8GearCount=-1,phase8GearSerial=-1;
@@ -29,9 +37,30 @@ function phase8CombatLoadout(chick){
 function phase8CombatItems(chick,id){
   return phase8CombatLoadout(chick).byType[id]||phase8EmptyGear;
 }
-function phase5RolePing(fox,label,color){
+function phase5RolePing(fox,label,color,gear=phase10GearContext) {
+  const name=PHASE5_GEAR_BY_ID[gear]?.name;
   if(phase5RolePings.length>=8)phase5RolePings.shift();
-  phase5RolePings.push({x:fox.x,y:fox.y-34,label,color,until:elapsed+.68});
+  phase5RolePings.push({x:fox.x,y:fox.y-34,label:name?name+' · '+label:label,color,until:elapsed+1.15});
+}
+function phase10SquadAction(chick,foe,item,ended,source=chick) {
+  // Keep normal fire quiet: one visual cue per chick, while decisive plays
+  // get an explicit caption. This is feedback only, not a new attack.
+  const previous=phase10SquadSignals.get(chick);
+  if(previous&&(!ended||previous.ended)&&previous.item===item&&elapsed<previous.until-.18)return;
+  const cue={fromX:source.x,fromY:source.y-5,toX:foe.x,toY:foe.y-4,until:elapsed+.44,ended,item};
+  phase10SquadSignals.set(chick,cue);
+  if(ended)phase5RolePing(foe,'小鸡击退','#f7cf8b',item);
+}
+function phase10SquadReport(stats,earlier=null) {
+  const amount=k=>stats[k]-(earlier?.[k]||0);
+  return [amount('kills')?'击退 '+amount('kills'):'',amount('guards')?'掩护 '+amount('guards'):'',
+    amount('interrupts')?'打断 '+amount('interrupts'):'',amount('controls')?'牵制 '+amount('controls'):'',amount('punishes')?'追击 '+amount('punishes'):'',
+    amount('damage')>=1?'伤害 '+Math.round(amount('damage')):''].filter(Boolean).join(' · ');
+}
+function phase10BankSquadTrip(){
+  const note=phase10SquadReport(phase5RoleStats,phase10SquadTrip);
+  phase10SquadTrip={...phase5RoleStats};
+  return note;
 }
 function phase5Charging(fox){
   if(fox.carrying||fox.phase4gKind==='boss')return false;
@@ -42,10 +71,10 @@ function phase5Windup(fox){
   return phase5Charging(fox)&&(!!fox.phase8BruteTell||['windup','stalkTell','callTell'].includes(fox.phase4gMode));
 }
 function phase5BreakCharge(fox,allowDash){
-  if(fox.dead||fox.health<=0)return;
+  if(fox.dead||fox.health<=0)return false;
   // The opening can also be exploited against ordinary stunned foxes.
   fox.phase5OpeningUntil=elapsed+1.2;
-  if(!phase5Charging(fox)||(!allowDash&&['dash','pounce'].includes(fox.phase4gMode)))return;
+  if(!phase5Charging(fox)||(!allowDash&&['dash','pounce'].includes(fox.phase4gMode)))return false;
   if(fox.phase8BruteTell){
     fox.phase8BruteTell=null;fox.phase8BruteReady=elapsed+PHASE8_BRUTE.recovery;
   }else{
@@ -54,6 +83,7 @@ function phase5BreakCharge(fox,allowDash){
   }
   phase5RoleStats.interrupts++;
   phase5RolePing(fox,'打断','#d0f2fb');
+  return true;
 }
 function phase5Exposed(fox){
   return fox.phase4gMode==='recover'||fox.phase5OpeningUntil>elapsed;
@@ -84,7 +114,8 @@ function phase5ArmorGuard(chick,item){
   foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.95);
   chick.phase5GuardReady=elapsed+6;
   phase5RoleStats.guards++;
-  phase5RolePing(foe,'护卫','#ffdf95');
+  phase5RolePing(foe,'替队友挡下','#ffdf95',item.id);
+  phase10SquadAction(chick,ward,item.id,false,ward);
   addParticles(ward.x,ward.y,'◇',3);
 }
 function phase5HostileFoxes(x,y,range=Infinity){
@@ -94,7 +125,7 @@ function phase5HostileFoxes(x,y,range=Infinity){
 function phase5ClosestFox(x,y,range=Infinity,preferElite=false){
   let target=null,best=Infinity;
   for(const foe of phase5HostileFoxes(x,y,range)){
-    const priority=(preferElite&&!foe.phase4gKind?1e8:0)+(foe.x-x)**2+(foe.y-y)**2;
+    const priority=(foe.carrying?-2e8:preferElite&&!foe.phase4gKind?1e8:0)+(foe.x-x)**2+(foe.y-y)**2;
     if(priority>=best||!phase4jLineClear(x,y,foe.x,foe.y,4))continue;
     best=priority;target=foe;
   }
@@ -121,6 +152,12 @@ function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
   const dir=normalized(fox.x-source.x,fox.y-source.y);
   damageFox(fox,damage*phase5GearOwnerDamage(chick),dir,knockback,stun,source);
   const dealt=Math.max(0,previous-Math.max(0,fox.health));
+  if(dealt>0){
+    const ended=!!(fox.dead||fox.health<=0);
+    phase5RoleStats.damage+=dealt;
+    if(ended)phase5RoleStats.kills++;
+    phase10SquadAction(chick,fox,phase10GearContext,ended,source);
+  }
   const siphons=phase8CombatItems(chick,'leech');
   if(siphons.length&&dealt>0&&!chick.lost&&!chick.atCoop&&!chick.carriedBy&&chick.health>0){
     const fraction=Math.min(.32,siphons.reduce((s,i)=>s+.025+i.level*.025,0));
@@ -169,6 +206,12 @@ function phase5GearOnHit(chick,fox){
   }
 }
 function phase5GearActive(chick,item){
+  const prior=phase10GearContext;
+  phase10GearContext=item.id;
+  try{return phase10ResolveGear(chick,item);}
+  finally{phase10GearContext=prior;}
+}
+function phase10ResolveGear(chick,item){
   const level=item.level;
   const pickTarget=()=>phase5ClosestFox(chick.x,chick.y,260+level*40);
   const direct=(damage,range=260,knock=8,stun=0,elite=false)=>{
@@ -188,7 +231,7 @@ function phase5GearActive(chick,item){
     case 'rotary': {
       const enemies=phase5HostileFoxes(chick.x,chick.y,270+level*30)
         .filter(f=>phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
-        .sort((a,b)=>Number(phase5Exposed(b))-Number(phase5Exposed(a))||
+        .sort((a,b)=>Number(!!b.carrying)-Number(!!a.carrying)||Number(phase5Exposed(b))-Number(phase5Exposed(a))||
           distanceSquared(chick,a)-distanceSquared(chick,b));
       if(!enemies.length)return false;
       const shots=level===3?4:level===2?2:1;
@@ -249,15 +292,24 @@ function phase5GearActive(chick,item){
         .sort((a,b)=>Number(phase5Windup(b))-Number(phase5Windup(a))||
           distanceSquared(chick,a)-distanceSquared(chick,b))[0];
       if(!focus)return false;
-      let affected=false;
+      let affected=false,held=0;
       for(const f of phase5HostileFoxes(focus.x,focus.y,70+level*22)){
         if(['dash','pounce'].includes(f.phase4gMode)||!phase4jLineClear(focus.x,focus.y,f.x,f.y,5))continue;
         affected=true;
-        f.stunnedFor=Math.max(f.stunnedFor||0,level>=3?.48:.17+level*.08);
-        phase5BreakCharge(f,false);
+        const fresh=(f.stunnedFor||0)<.16&&
+          (distanceSquared(f,chick)<140**2||distanceSquared(f,player)<138**2);
+        f.stunnedFor=Math.max(f.stunnedFor||0,.30+level*.085);
+        if(!phase5BreakCharge(f,false)&&fresh){
+          phase5RoleStats.controls++;held++;
+        }
         if(level>=2)phase5Deal(chick,f,6+level*3,0);
       }
-      if(affected)addParticles(focus.x,focus.y,'❄',3);return affected;
+      if(held)phase5RolePing(focus,'冻住 '+held+' 只追兵','#d0f2fb');
+      if(affected){
+        addParticles(focus.x,focus.y,'❄',3);
+        phase10SquadAction(chick,focus,item.id,false);
+      }
+      return affected;
     }
     case 'pulse':{
       const enemies=phase5HostileFoxes(chick.x,chick.y,180+level*22)
@@ -301,7 +353,7 @@ function phase5GearActive(chick,item){
           phase5Heal(ally,level===3?18:level===2?14:11);healed=true;
         }
       }
-      if(healed)addParticles(chick.x,chick.y,'+',3);
+      if(healed){addParticles(chick.x,chick.y,'+',3);phase10SquadAction(chick,chick,item.id,false);}
       return healed;
     }
     case 'drone':{
@@ -312,7 +364,7 @@ function phase5GearActive(chick,item){
       if(!friends.length)return false;
       friends.sort((a,b)=>(a.health/a.maxHealth)-(b.health/b.maxHealth));
       phase5Heal(friends[0],10+level*12);
-      addParticles(friends[0].x,friends[0].y,'+',4);return true;
+      addParticles(friends[0].x,friends[0].y,'+',4);phase10SquadAction(chick,friends[0],item.id,false);return true;
     }
     case 'lure':{
       const range=125+level*30;
@@ -371,6 +423,20 @@ function phase5GearActive(chick,item){
     default:return false; // Remaining items are on-hit/on-kill/always-on passives.
   }
 }
+function phase10ShouldSpendControl(chick,item) {
+  if(item.id!=='frost'&&item.id!=='pulse')return true;
+  const range=item.id==='frost'?260+item.level*40:180+item.level*22;
+  for(const f of foxes){
+    if(f.dead||f.health<=0||f.carrying||distanceSquared(f,chick)>range**2)continue;
+    const target=f.target&&!f.target.phase5Dummy?f.target:player;
+    // Save the cooldown for a real attack tell or a fox already threatening
+    // the squad. Don't spend it on the first distant roaming fox in sight.
+    const closing=f.stunnedFor<=.1&&(distanceSquared(f,chick)<128**2||
+      (!target.atCoop&&distanceSquared(f,target)<112**2));
+    if((closing||phase5Charging(f))&&phase4jLineClear(chick.x,chick.y,f.x,f.y,5))return true;
+  }
+  return false;
+}
 function phase5UpdateGearCombat(dt){
   for(const decoy of phase5Decoys) {
     decoy.life-=dt;
@@ -414,7 +480,7 @@ function phase5UpdateGearCombat(dt){
     for(const item of layout.ordered){
       const type=PHASE5_GEAR_BY_ID[item.id];
       item.cooldown=Math.max(0,(item.cooldown||0)-dt*(chick.phase5OverdriveUntil>elapsed?1.65:1));
-      if(item.cooldown>0)continue;
+      if(item.cooldown>0||!phase10ShouldSpendControl(chick,item))continue;
       if(phase5GearActive(chick,item)){
         item.cooldown=type.cooldown*(item.level>=2?.88:1);
       }
@@ -443,7 +509,8 @@ currentSkillDefinitions=function phase5EquipmentSkills(){
 const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];
-  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0});
+  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0});
+  phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;
   phase5GearResetBase();
 };
@@ -488,6 +555,24 @@ drawWorld=function drawPhase5GearFields(){
       context.beginPath();context.ellipse(f.x,f.y+7,(f.radius||14)+9,10,0,0,Math.PI*2);context.stroke();
     }
   }
+  for(const c of chicks){
+    const cue=phase10SquadSignals.get(c);
+    if(!cue||cue.until<=elapsed||c.atCoop||c.lost)continue;
+    const f=(cue.until-elapsed)/.44;
+    context.globalAlpha=Math.min(1,f*1.45);
+    context.strokeStyle=PHASE10_TEAM_INK[cue.item]||'#ffe8b2';
+    context.lineWidth=cue.item==='sniper'?2.8:1.8;
+    if(cue.item==='armor'||cue.item==='heal'||cue.item==='drone'||cue.item==='hammer'||cue.item==='orbit'){
+      context.beginPath();context.ellipse(cue.toX,cue.toY+13,12+(1-f)*17,7+(1-f)*9,0,0,Math.PI*2);context.stroke();
+    }else{
+      context.beginPath();context.moveTo(cue.fromX,cue.fromY);
+      context.lineTo(cue.toX,cue.toY);context.stroke();
+      if(cue.item==='frost'||cue.item==='pulse'){
+        context.beginPath();context.arc(cue.toX,cue.toY,7+(1-f)*13,0,Math.PI*2);context.stroke();
+      }
+    }
+  }
+  context.globalAlpha=1;
   context.textAlign='center';context.font='bold 15px sans-serif';
   context.lineWidth=3;context.strokeStyle='#3c3327';
   for(let i=phase5RolePings.length-1;i>=0;i--){

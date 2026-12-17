@@ -11,6 +11,8 @@ const {resolve}=require('node:path');
 const source=pathToFileURL(resolve(process.argv[2]||'index.html')).href;
 const seed=process.env.SEED||'FARM-MEADOW';
 const weapon=process.env.WEAPON||'spear';
+const worldline=process.env.WORLDLINE||'';
+const itinerary=(process.env.ROUTES||'').split(',');
 const target=Number(process.env.TRIPS||9);
 const touch=process.env.TOUCH_MODE==='1',rate=Number(process.env.CPU_RATE||1);
 const kit={hammer:'armor',sword:'rotary',spear:'frost'}[weapon];
@@ -61,13 +63,14 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
   const end=Date.now()+360000;
   let summary={};
   while(Date.now()<end){
-   summary=await page.evaluate(({target,rested})=>{
+   summary=await page.evaluate(({target,rested,itinerary})=>{
     const report={state,elapsed:Math.round(elapsed*100)/100,hp:Math.round(player.health),near:phase5NearCoop(),
-      n:phase5.deliveries,safe:phase5SafeCount(),active:phase5.carried?.route||'',drops:phase5RunStats.eggDrops,
+      n:phase5.deliveries,safe:phase5SafeCount(),worldline:player.gunMode?'gun':player.phase10ColdPledge?'cold':'uncommitted',
+      squad:{...phase5RoleStats},pressure:phase4f.pressure,active:phase5.carried?.route||'',drops:phase5RunStats.eggDrops,
       routes:{...phase5RunStats.routes},gold:phase5.gold,canRecall:chicks.some(c=>c.equipment?.length&&!c.atCoop&&!c.lost&&!c.carriedBy&&phase5WithinRecallRange(c))};
     if(state!=='playing'||report.n>=target)return report;
     const needRation=player.health<player.maxHealth*.46&&phase5.gold>=12&&!phase5.carried&&!phase5.dropped&&rested!==report.n;
-    const preferred=report.n===2?'cover':report.n===4?'risk':'short';
+    const preferred=itinerary[report.n]||(report.n===2?'cover':report.n===4?'risk':'short');
     const available=phase5.eggs.find(e=>e.route===preferred)||phase5.eggs[0];
     const goal=phase5.dropped||(phase5.carried||needRation?phase5Coop():available);
     if(!goal)return report;
@@ -85,7 +88,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     const aim=mover.witness?.[0]||goal;
     const d=phase4jSteer(mover,aim.x,aim.y);
     return {...report,v:d,needRation,route:!phase5.carried&&!phase5.dropped&&!needRation?available.route:''};
-   },{target,rested});
+   },{target,rested,itinerary});
    if(summary.state==='result'||summary.n>=target||summary.safe>=10)break;
    if(summary.n!==reported){
      reported=summary.n;console.log(JSON.stringify({checkpoint:reported,...summary,v:undefined}));
@@ -94,7 +97,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     await keys();
     const cards=page.locator('#upgradeChoices .upgrade-choice');
     const choices=await cards.evaluateAll(e=>e.map(x=>x.getAttribute('data-upgrade')));
-    const priority=[...(summary.hp<55?['health']:[]),'brucie','knife-shield','spear-sun','sword-ring','hammer-sky','damage','armor','rate'];
+    const priority=[...(summary.hp<55?['health']:[]),...(worldline==='gun'?['end-cold-weapons']:worldline==='cold'?['cold-mastery']:[]),'brucie','knife-shield','spear-sun','sword-ring','hammer-sky','damage','armor','rate'];
     const i=priority.map(v=>choices.indexOf(v)).find(i=>i>=0);
     await press(cards.nth(i??0));
     continue;
@@ -129,7 +132,8 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
    await wait(250);
   }
   const endState=await page.evaluate(()=>({state,safe:phase5SafeCount(),hp:Math.round(player.health)}));
-  console.log('Live result',JSON.stringify({seed,weapon,touch,rate,summary,recalled,endState}));
+  console.log('Live result',JSON.stringify({seed,weapon,touch,rate,worldline,summary,recalled,endState}));
+  if(worldline)assert.equal(summary.worldline,worldline,'chosen draft branch was not reached');
   assert(summary.n>=target||endState.safe>=10,'did not complete expected trips');
   assert.deepEqual(faults,[]);
   assert.deepEqual(network,[]);

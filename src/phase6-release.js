@@ -140,7 +140,7 @@ function phase6RouteLegend(rescue){
   }
   if(rescue)return '追上叼鸡狐 · 重击或打倒';
   const nearby=phase5.eggs.find(e=>Math.hypot(player.x-e.x,player.y-e.y)<285);
-  if(nearby)return (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+nearby.hint;
+  if(nearby)return (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+phase10RouteOffer(nearby)+' · '+nearby.hint;
   const caption=typeof phase7RouteCaption==='function'&&phase7RouteCaption();
   return caption||'点蛋标记 · ①近径 ②林隙 ③险滩';
 }
@@ -224,6 +224,8 @@ defeatFox=function breakRoutePack(fox){
   const key=phase6PackKey(fox),until=elapsed+1.7;
   phase6.brokenPacks.set(key,until);
   if(typeof phase5RunStats!=='undefined')phase5RunStats.brokenPacks++;
+  const outing=phase5.carried||phase5.dropped;
+  if(outing?.route==='risk'&&fox.phase6Run===phase5.runs)outing.phase10Bounty=true;
   for(const other of foxes){
     if(other.dead||other.carrying||other.phase6Order?.role!=='pincer'||
        phase6PackKey(other)!==key)continue;

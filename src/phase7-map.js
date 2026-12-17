@@ -55,14 +55,14 @@ const phase7RouteChoice=(()=>{
       if(!egg)return;
       button.style.left=px(egg.x)/222*100+'%';
       button.style.top=py(egg.y)/162*100+'%';
-      button.title=numbers[index]+' '+egg.label+' · 归巢 +'+egg.bonus+' 金'+(egg.landmark?' · '+egg.landmark:'');
+      button.title=numbers[index]+' '+egg.label+' · 归巢 +'+egg.bonus+' 金 · '+phase10RouteOffer(egg)+(egg.landmark?' · '+egg.landmark:'');
       button.setAttribute('aria-label',button.title);
       button.setAttribute('aria-pressed',String(egg.id===selectedId));
     });
   }
   function caption(){
     const egg=selected();
-    return egg?numbers[routes.indexOf(egg.route)]+' '+egg.label+' +'+egg.bonus+' 金'+(egg.landmark?' · '+egg.landmark:''):'';
+    return egg?numbers[routes.indexOf(egg.route)]+' '+egg.label+' +'+egg.bonus+' 金 · '+phase10RouteOffer(egg):'';
   }
   return {selected,sync,caption};
 })();

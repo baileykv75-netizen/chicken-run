@@ -177,7 +177,7 @@ update = function updateEndlessGame(deltaTime) {
   player.rallyPulseFor = Math.max(0, (player.rallyPulseFor || 0) - deltaTime);
 
   const movement = getMovementInput();
-  const hammerMoveMultiplier = player.hammerWindup > 0 ? 0.55 : 1;
+  const hammerMoveMultiplier = player.hammerWindup > 0 ? (player.phase10ColdPledge?.8:.55) : 1;
   const beforeX=player.x,beforeY=player.y;
   phase4jMoveEntity(player,
     player.x + movement.x * player.speed * hammerMoveMultiplier * deltaTime,

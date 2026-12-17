@@ -171,6 +171,17 @@ buildUpgradeChoices = function buildStage4cUpgradeChoices(excludedIds = new Set(
     const extra = stage4bSupportPick(pool, stage4bDraftContext());
     return extra ? [...routes, extra] : routes;
   }
+  const choiceContext=stage4bDraftContext();
+  if(player?.level>=5&&(player.level-5)%3===0&&!player.gunMode&&!player.phase10ColdPledge
+      &&!choiceContext.rescue&&!choiceContext.hurt){
+    const fork=availableMechanismSkills().filter(c=>['cold-mastery','end-cold-weapons'].includes(c.id));
+    if(fork.length===2){
+      const pool=[...commonUpgrades().filter(c=>['health','armor','speed'].includes(c.id)),...availableMechanismSkills().filter(c=>c.id==='brucie'||c.id==='knife-shield')]
+        .filter(card=>stage4bCanImprove(card)&&!excludedIds.has(card.id));
+      const extra=stage4bSupportPick(pool,stage4bDraftContext());
+      return extra?[...fork.reverse(),extra]:fork.reverse();
+    }
+  }
   return stage4cProgressionBuildChoicesBase(excludedIds);
 };
 

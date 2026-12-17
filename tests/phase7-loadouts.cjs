@@ -45,7 +45,7 @@ const assert=require('node:assert/strict');
     });
     console.log('Loadout actions:',report);
     assert.deepEqual(report,{tierBlocked:true,choices:4,swapped:true,outsideBlocked:true,idleHealth:50,
-      froze:true,stopped:true,firstGuard:true,guardCooldown:true,stats:{interrupts:2,guards:1,punishes:1},clear:true});
+      froze:true,stopped:true,firstGuard:true,guardCooldown:true,stats:{interrupts:2,guards:1,punishes:1,damage:55.5,kills:0,controls:0},clear:true});
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

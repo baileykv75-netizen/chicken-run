@@ -1,8 +1,25 @@
+// Guns offer concentrated range but can't maintain it indefinitely. This uses
+// simulation time so opening a menu or taking a level doesn't refill ammo.
+const PHASE10_GUN_LOAD={
+  revolver:{rounds:4,reload:1.72},rifle:{rounds:3,reload:1.85},shotgun:{rounds:2,reload:1.60},
+};
+function phase10GunKit(){return PHASE10_GUN_LOAD[player?.gunArchetype]||PHASE10_GUN_LOAD.shotgun;}
+function phase10VisibleFoe(fox){return !fox.dead&&fox.health>0&&phase4jLineClear(player.x,player.y,fox.x,fox.y,5);}
+function phase10GunTarget(maxRange){
+  let best=null,range2=maxRange**2;
+  for(const fox of foxes){
+    const d=distanceSquared(player,fox);
+    if(d<=range2&&phase10VisibleFoe(fox)){best=fox;range2=d;}
+  }
+  return best;
+}
 function activateGunWorldline() {
-  if (player.gunMode) return;
+  if (player.gunMode||player.phase10ColdPledge) return;
   setSkillLevel('end-cold-weapons', 1);
   player.gunMode = true;
   player.gunArchetype = player.weapon === 'sword' ? 'revolver' : player.weapon === 'spear' ? 'rifle' : 'shotgun';
+  player.phase10Ammo=phase10GunKit().rounds;
+  player.phase10ReloadAt=0;
   const originalBase = WEAPONS[player.weapon].attackInterval;
   const speedFactor = player.attackInterval / originalBase;
   const newBase = player.gunArchetype === 'revolver' ? 0.64 : player.gunArchetype === 'rifle' ? 0.86 : 1.18;
@@ -35,7 +52,7 @@ function stage4bRifleRange() {
 function performRevolverAttack() {
   const revolverRange = Math.max(230, player.attackRange * 3.2);
   const targets = foxes
-    .filter((fox) => !fox.dead && fox.health > 0 && distanceSquared(player, fox) <= revolverRange ** 2)
+    .filter((fox) => distanceSquared(player, fox) <= revolverRange ** 2 && phase10VisibleFoe(fox))
     .sort((a, b) => distanceSquared(player, a) - distanceSquared(player, b))
     .slice(0, player.revolverTargets || 3);
   if (!targets.length) return false;
@@ -67,7 +84,7 @@ function performRevolverAttack() {
 
 function performRifleAttack() {
   const rifleRange = stage4bRifleRange();
-  const target = nearestLivingFox(rifleRange);
+  const target = phase10GunTarget(rifleRange);
   if (!target) return false;
   const direction = normalized(target.x - player.x, target.y - player.y);
   const endX = player.x + direction.x * rifleRange;
@@ -88,7 +105,7 @@ function performRifleAttack() {
 
 function performShotgunAttack() {
   const shotgunRange = Math.max(145, player.slamRadius * 1.55);
-  const target = nearestLivingFox(shotgunRange);
+  const target = phase10GunTarget(shotgunRange);
   if (!target) return false;
   const direction = normalized(target.x - player.x, target.y - player.y);
   const facingAngle = Math.atan2(direction.y, direction.x);
@@ -101,7 +118,7 @@ function performShotgunAttack() {
     if (distance > shotgunRange + fox.radius) continue;
     let difference = Math.atan2(dy, dx) - facingAngle;
     difference = Math.atan2(Math.sin(difference), Math.cos(difference));
-    if (Math.abs(difference) > 0.72) continue;
+    if (Math.abs(difference) > 0.72 || !phase10VisibleFoe(fox)) continue;
     const falloff = clamp(1 - distance / (shotgunRange * 1.45), 0.55, 1);
     damageFox(fox, player.attackDamage * 0.92 * falloff, normalized(dx, dy), player.knockback * 1.15, player.stunDuration * 0.55);
     hitAny = true;
@@ -187,9 +204,16 @@ weaponUpgrades = function stage4bGunUpgrades() {
 };
 
 function performGunAttack() {
-  if (player.gunArchetype === 'revolver') return performRevolverAttack();
-  if (player.gunArchetype === 'rifle') return performRifleAttack();
-  return performShotgunAttack();
+  const kit=phase10GunKit();
+  player.phase10Ammo??=kit.rounds;
+  if(player.phase10Ammo===0){
+    if((player.phase10ReloadAt||0)>elapsed)return false;
+    player.phase10Ammo=kit.rounds;
+  }
+  const fired=player.gunArchetype==='revolver'?performRevolverAttack():
+    player.gunArchetype==='rifle'?performRifleAttack():performShotgunAttack();
+  if(fired&&--player.phase10Ammo===0)player.phase10ReloadAt=elapsed+kit.reload;
+  return fired;
 }
 
 const stage4bPerformWeaponAttack = performWeaponAttack;
@@ -264,19 +288,26 @@ update = function updateStage4b(deltaTime) {
   if (state === 'playing') updateStage4bSystems(deltaTime);
 };
 
+function phase10GunDisplay(kit){
+  return player.phase10Ammo===0&&player.phase10ReloadAt>elapsed?'装填中':
+    (player.phase10Ammo||kit.rounds)+'/'+kit.rounds;
+}
+
 const stage4bUpdateHud = updateHud;
 updateHud = function updateStage4bHud() {
   stage4bUpdateHud();
   if (!player?.gunMode) return;
+  const kit=phase10GunKit();
+  const stateText=phase10GunDisplay(kit);
   if (player.gunArchetype === 'revolver') {
     ui.weaponIcon.textContent = '🔫';
-    ui.weaponName.textContent = '左轮';
+    ui.weaponName.textContent = '左轮 · '+stateText;
   } else if (player.gunArchetype === 'rifle') {
     ui.weaponIcon.textContent = '🎯';
-    ui.weaponName.textContent = '步枪';
+    ui.weaponName.textContent = '步枪 · '+stateText;
   } else {
     ui.weaponIcon.textContent = '💥';
-    ui.weaponName.textContent = '霰弹枪';
+    ui.weaponName.textContent = '霰弹 · '+stateText;
   }
 };
 

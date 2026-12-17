@@ -83,7 +83,7 @@ performSwordAttack = function performStage4cSwordAttack(extra = false) {
   if (!attacked || extra || player.gunMode) return attacked;
 
   player.swordRhythm = (player.swordRhythm || 0) + 1;
-  if (player.swordRhythm % 3 === 0) stage4cSwordWave();
+  if (player.swordRhythm % (player.phase10ColdPledge?2:3) === 0) stage4cSwordWave();
   return true;
 };
 

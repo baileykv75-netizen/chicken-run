@@ -24,6 +24,7 @@ createPlayer = function createStage4bPlayer() {
   next.brucieCooldown = 9;
   next.scoutCooldown = 18;
   next.gunMode = false;
+  next.phase10ColdPledge = false;
   next.gunArchetype = null;
   next.cultivationExp = 0;
   return next;
@@ -209,12 +210,30 @@ function currentSkillDefinitions() {
       },
       apply: () => activateGunWorldline(),
     },
+    {
+      id:'cold-mastery',icon:'⚒',rarity:'世界线',maxLevel:1,minPlayerLevel:5,
+      name:'守住手里的武器',
+      description:()=>({
+        sword:'每第 2 击放出剑气，而非第 3 击。贴近狐狸更适合反复清路。',
+        spear:'投枪飞行更快，返程伤害提高。改变站位，让回枪穿过追兵。',
+        hammer:'抬锤时保留八成移动速度，眩晕更久。适合边撤边保队友。',
+      })[player.weapon]+' 本局不再转枪，仍可选超限。',
+      apply:()=>{
+        if(player.gunMode||player.phase10ColdPledge)return;
+        player.phase10ColdPledge=true;setSkillLevel('cold-mastery',1);
+        if(player.weapon==='spear'){player.projectileSpeed*=1.19;player.damageBack*=1.19;}
+        if(player.weapon==='hammer')player.stunDuration+=.27;
+        addParticles(player.x,player.y,'✦',7);
+      }
+    },
   ];
 }
 
 function availableMechanismSkills() {
   return currentSkillDefinitions().filter((skill) => {
     const level = skillLevel(skill.id);
+    if((skill.id==='end-cold-weapons'&&player.phase10ColdPledge)||
+       (skill.id==='cold-mastery'&&player.gunMode))return false;
     const playerLevelReady = !skill.minPlayerLevel || player.level >= skill.minPlayerLevel;
     return level < skill.maxLevel && playerLevelReady;
   });
@@ -263,7 +282,9 @@ function stage4bSupportPick(pool, context) {
 
 function buildUpgradeChoices(excludedIds = new Set()) {
   const context = stage4bDraftContext();
-  const mechanisms = availableMechanismSkills();
+  // These mutually exclusive cards appear together in the planned fork;
+  // ordinary rerolls cannot randomly reveal one without its alternative.
+  const mechanisms = availableMechanismSkills().filter(c=>c.id!=='cold-mastery'&&c.id!=='end-cold-weapons');
   const weapons = weaponUpgrades().filter(stage4bCanImprove);
   const support = commonUpgrades().filter(stage4bCanImprove);
   const chosen = [];
@@ -342,7 +363,8 @@ function stage4bCardInfo(card) {
     }
     case 'knife-shield': return stat('格挡', ['每 3 击蓄 1 盾', '反击伤害 +30%', '每 2 击蓄盾 · 存 2 盾'][rank], ['立即补盾。贴身时挡住碰撞，震退周围狐狸。','贴身触发时按武器反击，短暂无敌。','再次提高反击伤害，可连续应对围攻。'][rank]);
     case 'break-cauldron': return stat('蓄势', '集满 20 鼎火开超限', STAGE4C_CAULDRON_RULES + '。');
-    case 'end-cold-weapons': return stat('转型', current + ' → ' + evolved, ({sword:'保留剑气和连击，改为多目标射击。本局不可撤销。',spear:'保留穿透、齐射和突进，改为直线射击。本局不可撤销。',hammer:'保留击退和眩晕，改为扇形爆发。本局不可撤销。'})[p.weapon]);
+    case 'cold-mastery': return stat('打法承诺', current+'专精 · 仍可破鼎');
+    case 'end-cold-weapons': return stat('爆发 / 装填', current + ' → ' + evolved, ({sword:'中距离多目标，打完 4 轮要装填。',spear:'远距离贯穿，齐射不叠打同一目标，打完 3 轮要装填。',hammer:'近距离控场，打完 2 轮要装填。'})[p.weapon]+' 本局不可撤销。');
     case 'sword-range': return stat('范围', delta('剑长', range, range * 1.2), '扩大斩击范围，提前截住逼近的狐狸。');
     case 'sword-knock': return stat('控场', '击退 +45%', '挥剑扇面变宽，把围上来的狐狸推开。');
     case 'sword-double': return stat('追击', delta('追加斩', double * 100, Math.min(75, double * 100 + 35), '%'), '一次出手有几率连斩两次，最高 75%。');
@@ -401,16 +423,17 @@ function renderUpgradeChoices(choices) {
   ui.upgradeChoices.replaceChildren();
   stage4bLastChoices = choices.map(card => card.id);
   const overlimit = player.cauldronReady && !player.overlimitChosen;
+  const worldline=choices.some(c=>c.id==='cold-mastery')&&choices.some(c=>c.id==='end-cold-weapons');
   const context = stage4bDraftContext();
   const title = ui.upgradePanel.querySelector('h2');
   const caption = ui.upgradePanel.querySelector('p');
-  title.textContent = overlimit ? '鼎火已满' : '选择本次强化';
+  title.textContent = overlimit ? '鼎火已满' : worldline?'这局走哪种打法？':'选择本次强化';
   const heading = ui.upgradePanel.querySelector('.upgrade-star');
   heading.textContent = '守卫者 · 等级 ' + player.level + (stage4e2PendingUpgrades ? '　余 ' + (stage4e2PendingUpgrades + 1) + ' 次' : '');
   const line = context.rescue ? '有小鸡被叼走' : context.hurt ? '守卫者负伤' : phase5.dropped ? '拾回落蛋' : context.returnTrip ? '护蛋归巢' : context.escort ? '小队出征' : '外出寻蛋';
   caption.textContent = overlimit ? '两条超限路线只能选一条。选第三项可留到下次升级。'
-    : line + ' · 生命 ' + Math.ceil(player.health) + '/' + player.maxHealth + ' · 选一项，本局生效';
-  ui.rerollButton.replaceChildren(overlimit ? '只换第三项　' : '换一批　', ui.rerollCount);
+    : worldline?'专精与转枪只能选一个；也能先选第三项，下次再决定。':line + ' · 生命 ' + Math.ceil(player.health) + '/' + player.maxHealth + ' · 选一项，本局生效';
+  ui.rerollButton.replaceChildren((overlimit||worldline) ? '只换第三项　' : '换一批　', ui.rerollCount);
   for (const upgrade of choices) {
     const button = document.createElement('button');
     button.type = 'button';

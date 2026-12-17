@@ -1,0 +1,59 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const {resolve}=require('node:path');
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+ try{
+  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const faults=[];p.on('pageerror',e=>faults.push(e.message));
+  await p.goto(pathToFileURL(resolve(process.argv[2]||'index.html')).href);
+  await p.locator('#phase6Seed').fill('ROUTE-PAY');
+  await p.locator('#startButton').tap();
+  await p.locator('[data-route="cover"]:visible').tap();
+  await p.waitForFunction(()=>phase6Legend.textContent.includes('白装'));
+  const t=await p.evaluate(()=>{
+    const counts=()=>[phase5.gold,player.health,phase5Arsenal.items.length,phase5SafeCount()];
+    const home=phase5Coop(), e=key=>phase5.eggs.find(x=>x.route===key);
+    Object.assign(player,home,{health:45});
+    const deliver=route=>{
+      player.health=45;
+      const egg=e(route),old=counts();
+      phase5.eggs.splice(phase5.eggs.indexOf(egg),1);
+      phase5.carried=egg;phase5TriggerAmbush();
+      phase5Deliver();
+      return counts().map((x,i)=>x-old[i]);
+    };
+    const near=deliver('short'), cover=deliver('cover'), coverAgain=deliver('cover'), bad=deliver('risk');
+    const run=phase5.runs;
+    const leader=phase6Run=>({x:player.x+50,y:player.y,radius:15,health:42,maxHealth:42,dead:false,
+      stunnedFor:0,type:'normal',target:player,phase6Run,phase6Order:{first:true,role:'pincer',pack:0}});
+    const risk=e('risk'), before=counts();
+    phase5.carried=risk;phase5.eggs.splice(phase5.eggs.indexOf(risk),1);phase5TriggerAmbush();
+    defeatFox(leader(run));
+    const stale=!!risk.phase10Bounty;
+    // A dropped egg keeps the same outing and its bounty qualification.
+    phase5.dropped={...risk,x:player.x+200,y:player.y};
+    phase5.carried=null;
+    defeatFox(leader(phase5.runs));
+    const marked=phase5.dropped.phase10Bounty;
+    phase5.carried=phase5.dropped;phase5.dropped=null;
+    const beforeBank=counts();
+    phase5Deliver();
+    const afterBank=counts();
+    phase5Deliver();
+    return {near,cover,coverAgain,bad,stale,marked,delta:afterBank[0]-beforeBank[0],noDouble:counts()[0]===afterBank[0],before};
+  });
+  assert.deepEqual(t.near,[14,20,0,1]);
+  assert.deepEqual(t.cover,[24,12,1,1]);
+  assert.deepEqual(t.coverAgain,[24,12,0,1]);
+  assert.deepEqual(t.bad,[42,8,0,1]);
+  assert.equal(t.stale,false);
+  assert.equal(t.marked,true);
+  assert.equal(t.delta,54);
+  assert.equal(t.noDouble,true);
+  assert.deepEqual(faults,[]);
+  console.log(t);
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

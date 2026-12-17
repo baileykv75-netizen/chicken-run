@@ -49,7 +49,13 @@ const {chromium} = require('playwright');
               const pool = [...availableMechanismSkills(),...weaponUpgrades(),...commonUpgrades()].filter(stage4bCanImprove);
               const offered = [...first,...second];
               check(new Set(ids(first)).size === 3 && new Set(ids(second)).size === 3,'duplicate in hand');
-              check(new Set(ids(offered)).size === Math.min(6,pool.length),'stale reroll: '+ids(offered));
+              const fork=ids(first).includes('cold-mastery')&&ids(first).includes('end-cold-weapons');
+              if(fork){
+                check(ids(first).slice(0,2).join()===ids(second).slice(0,2).join()&&first[2].id!==second[2].id,'bad weapon fork reroll');
+              }else {
+                const eligible=pool.filter(c=>c.id!=='cold-mastery'&&c.id!=='end-cold-weapons');
+                check(new Set(ids(offered)).size === Math.min(6,eligible.length),'stale reroll: '+ids(offered));
+              }
               check(offered.every(c => stage4bCanImprove(c)), 'capped choice');
               check(first.some(c => ['health','armor','speed','brucie','knife-shield'].includes(c.id)), 'no recovery or control');
               check(offered.every(c => !/undefined|NaN/.test(JSON.stringify(stage4bCardInfo(c)))),'invalid preview');

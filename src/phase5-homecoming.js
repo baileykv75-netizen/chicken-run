@@ -18,8 +18,8 @@ function phase5Debrief(won){
   };
   const stage='归巢 '+safe+'/10 · 狐狸击退 '+foxesDefeated+' 只';
   const route='路线完成：近径 '+phase5RunStats.routes.short+' · 林隙 '+phase5RunStats.routes.cover+' · 险滩 '+phase5RunStats.routes.risk;
-  const gear=typeof phase5RoleStats!=='undefined'&&Object.values(phase5RoleStats).some(n=>n>0)
-    ? '小队贡献：打断 '+phase5RoleStats.interrupts+' · 掩护 '+phase5RoleStats.guards+' · 追击 '+phase5RoleStats.punishes : '';
+  const contribution=typeof phase10SquadReport==='function'?phase10SquadReport(phase5RoleStats):'';
+  const gear=contribution?'小队贡献：'+contribution:'';
   const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
     (phase5DebriefEntry.gearLost?' · 损失装备 '+phase5DebriefEntry.gearLost+' 件':'');
   const tactic=phase5RunStats.brokenPacks||phase5RunStats.ralliedPacks?
@@ -160,6 +160,35 @@ function phase6Incoming(spawn) {
   }
   return null;
 }
+// Routes pay for different needs, not just three travel times. The escort
+// route reward is finite; the safest path is still valid but isn't every build's
+// automatic choice. Banking never heals the deployed chick.
+function phase10RouteOffer(egg) {
+  if(!egg)return '';
+  if(egg.route==='short')return '补给最多 '+(phase5.deliveries<2?20:16)+' HP';
+  if(egg.route==='cover')return phase5RunStats.routes.cover===0?'首送附赠一件白装':'支援路线';
+  return '本趟破阵另奖 12 金';
+}
+function phase10RoutePayout(egg) {
+  const wounded=Math.max(0,player.maxHealth-player.health);
+  const supply=egg.route==='short'?(phase5.deliveries<2?20:16):egg.route==='cover'?12:8;
+  const recovered=Math.min(wounded,supply);
+  player.health+=recovered;
+  const notes=[];
+  if(recovered>=1)notes.push('补给 +'+Math.floor(recovered)+' HP');
+  if(egg.route==='cover'&&phase5RunStats.routes.cover===0&&typeof phase5AddItem==='function'){
+    const stocked=new Set(phase5Arsenal.items.map(i=>i.id));
+    const picks=['pulse','armor','rotary','frost'].filter(id=>!stocked.has(id));
+    const choices=picks.length?picks:['pulse','armor','rotary','frost'];
+    // No shared combat RNG draw: opening chests can't reshuffle this reward.
+    const pick=choices[Math.floor(ChickRoutes.rng('cover-reward/'+phase6.seed)()*choices.length)];
+    if(phase5AddItem(pick))notes.push('白装：'+PHASE5_GEAR_BY_ID[pick].name);
+  }
+  if(egg.route==='risk'&&egg.phase10Bounty===true){
+    phase5.gold+=12;notes.push('破阵 +12 金');
+  }
+  return notes.join(' · ');
+}
 function phase5Deliver() {
   if (!phase5NearCoop()) {
     // A deployed chick has now left the yard and can be delivered on return.
@@ -167,16 +196,13 @@ function phase5Deliver() {
     return;
   }
   let delivered = 0;
-  let routeBonus = 0;
+  let routeBonus = 0, routeReward='';
   let pursuit = false;
   if (phase5.carried) {
     routeBonus=phase5.carried.bonus||0;
-    phase5.gold+=routeBonus;phase5.deliveries++;
+    phase5.gold+=routeBonus;routeReward=phase10RoutePayout(phase5.carried);phase5.deliveries++;
     if(phase5.carried.route in phase5RunStats.routes)phase5RunStats.routes[phase5.carried.route]++;
     phase6.directionUntil=0;
-    // Successful expeditions award one ration to the guardian. Idle time and
-    // returning empty-handed never heal, and chicks still need paid treatment.
-    player.health=Math.min(player.maxHealth,player.health+(phase5.deliveries<=2?36:28));
     // Banking closes only the reinforcement queue. The chasing foxes
     // keep their HP, targets (unless the target went safely inside) and tells.
     pursuit=foxes.some(fox=>!fox.dead&&!fox.carrying&&fox.phase5Ambush&&
@@ -209,9 +235,10 @@ function phase5Deliver() {
     delivered++;
   }
   if (delivered) {
+    const escort=routeBonus&&typeof phase10BankSquadTrip==='function'?phase10BankSquadTrip():'';
     addParticles(phase5Coop().x,phase5Coop().y,'✿',8);
-    phase4iMessage('安全归巢 +' + delivered + ' · 鸡棚 ' + phase5SafeCount()+'/'+PHASE5_GOAL+(routeBonus?' · +'+routeBonus+' 金币 · 守卫补给':'')+
-      (pursuit?' · 追兵还在！':''));
+    phase4iMessage('安全归巢 +' + delivered + ' · 鸡棚 ' + phase5SafeCount()+'/'+PHASE5_GOAL+(routeBonus?' · +'+routeBonus+' 金币':'')+(routeReward?' · '+routeReward:'')+
+      (pursuit?' · 追兵还在！':'')+(escort?' ｜小队 '+escort:''));
     phase5RefillEggs();
   }
   if (phase5SafeCount() >= PHASE5_GOAL) phase5Victory();
