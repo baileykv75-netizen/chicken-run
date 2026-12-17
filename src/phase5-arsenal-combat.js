@@ -112,10 +112,12 @@ function phase10SquadAction(chick,foe,item,ended,source=chick,decisive=false,hoo
   if(hookTrail)cue.hookTrail=hookTrail.slice();
   phase10SquadSignals.set(chick,cue);
 }
-const PHASE13_ESCORT_SOUND_PRIORITY={guard:1,interrupt:2,snare:3};
+const PHASE13_ESCORT_SOUND_PRIORITY={'scythe-return':0,guard:1,interrupt:2,snare:3};
+let phase15ScytheSoundReady=0;
 let phase13EscortSound=null,phase13EscortSoundReady=0;
 function phase13MarkEscortSound(kind,target){
   if(!soundEnabled||state!=='playing'||document.hidden||elapsed<phase13EscortSoundReady||
+      (kind==='scythe-return'&&elapsed<phase15ScytheSoundReady)||
       distanceSquared(player,target)>300**2||!phase4jVisible(target,24))return;
   if(!phase13EscortSound||PHASE13_ESCORT_SOUND_PRIORITY[kind]>PHASE13_ESCORT_SOUND_PRIORITY[phase13EscortSound])
     phase13EscortSound=kind;
@@ -736,12 +738,14 @@ function phase10ResolveGear(chick,item){
     default:return false; // Remaining items are on-hit/on-kill/always-on passives.
   }
 }
-function phase10SweepScythe(owner,start,end,width,damage){
+function phase10SweepScythe(owner,start,end,width,damage,returning=false){
   const reach=Math.hypot(end.x-start.x,end.y-start.y)+24;
   for(const foe of phase5HostileFoxes(start.x,start.y,reach)){
     if(pointSegmentDistance(foe.x,foe.y,start.x,start.y,end.x,end.y)<(foe.radius||14)+width&&
-       phase4jLineClear(start.x,start.y,foe.x,foe.y,5))
-      phase5Deal(owner,foe,damage,5,0,start);
+       phase4jLineClear(start.x,start.y,foe.x,foe.y,5)){
+      const dealt=phase5Deal(owner,foe,damage,5,0,start);
+      if(returning&&dealt>0)phase13MarkEscortSound('scythe-return',foe);
+    }
   }
 }
 function phase10ShouldSpendControl(chick,item) {
@@ -777,7 +781,7 @@ function phase5UpdateGearCombat(dt){
       if(elapsed<s.at)return true;
       const prior=phase10GearContext;
       phase10GearContext='return-scythe';
-      try{phase10SweepScythe(s.owner,s.point,s.owner,s.width,s.damage);}
+      try{phase10SweepScythe(s.owner,s.point,s.owner,s.width,s.damage,true);}
       finally{phase10GearContext=prior;}
       return false;
     });
@@ -833,7 +837,10 @@ function phase5UpdateGearCombat(dt){
   // Resolve simultaneous cues once, after all chicken slots have acted.
   if(phase13EscortSound&&soundEnabled&&state==='playing'&&!document.hidden){
     playStage4dEscortCue(phase13EscortSound);
-    phase13EscortSoundReady=elapsed+.7;
+    // This softer contact may yield to a rescue/guard on the same frame
+    // and must not use the budget for an urgent signal on the next frame.
+    if(phase13EscortSound==='scythe-return')phase15ScytheSoundReady=elapsed+.7;
+    else phase13EscortSoundReady=elapsed+.7;
   }
   phase13EscortSound=null;
 }
@@ -861,7 +868,7 @@ resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
   Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0,salvaged:0});
   phase13TeamRelays=0;phase13LastRelay=null;phase14GravityPulls=new WeakMap();phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase14BannerCueAt=new WeakMap();phase10GearContext=null;
-  phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=0;
+  phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=phase15ScytheSoundReady=0;
   phase5GearResetBase();
 };
 const phase5GearDefeatBase=defeatFox;

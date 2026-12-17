@@ -105,6 +105,10 @@ function playStage4dEscortCue(kind){
   }else if(kind==='snare'){
     playTone(555,.085,.015,'triangle');
     playTone(848,.04,.01,'sine');
+  }else if(kind==='scythe-return'){
+    // Quiet two-tone scrape distinct from the louder danger cues.
+    playTone(730,.055,.012,'triangle');
+    playTone(395,.088,.01,'sine');
   }
 }
 
