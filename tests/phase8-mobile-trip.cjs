@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
+const kit=process.env.MOBILE_KIT||'armor';
 const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
  (process.env.GAME_URL||'http://127.0.0.1:8765');
 (async()=>{
@@ -20,8 +21,9 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   await page.locator('[data-weapon="spear"]').tap();
   await page.locator('#startButton').tap();
   await page.locator('#phase5ShopButton').tap();
-  const starter=page.locator('[data-action="starter:frost"]');
-  if(await starter.count()){
+  const starter=page.locator('[data-action="starter:'+kit+'"]');
+  assert.equal(await starter.count(),1);
+  {
    await starter.tap();
    await page.locator('[data-action^="deploy:"]').first().tap();
   }
@@ -60,13 +62,19 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   assert.ok(summary.tick>8);assert.ok(summary.health>0);
   // Player can cross the gate ahead of the escort. Wait in the yard before
   // opening the pausing shop; an armed chick must physically catch up.
-  await page.waitForFunction(()=>state==='playing'&&phase5WithinRecallRange(chicks[0]),null,{timeout:6000});
+  const escort=await page.waitForFunction(()=>state==='playing'&&!chicks[0].lost&&!chicks[0].carriedBy&&
+    phase5WithinRecallRange(chicks[0]),null,{timeout:6000}).catch(async error=>{
+      console.error('Returning escort state',await page.evaluate(()=>({id:chicks[0].id,
+        hp:chicks[0].health,gap:Math.round(Math.hypot(chicks[0].x-player.x,chicks[0].y-player.y)),
+        lost:chicks[0].lost,captured:!!chicks[0].carriedBy,playing:state})));throw error;
+  });
+  await escort.dispose();
   await page.locator('#phase5ShopButton').tap();
   await page.locator('[data-action^="recall:"]:enabled').first().tap();
   await page.locator('[data-action="close"]').tap();
   const got=await page.evaluate(()=>({safe:phase5SafeCount(),touch:joystick.active,x:joystick.x,y:joystick.y,
     gear:phase5ChickItems(chicks[0])[0]?.id}));
-  assert.deepEqual(got,{safe:2,touch:false,x:0,y:0,gear:'frost'});
+  assert.deepEqual(got,{safe:2,touch:false,x:0,y:0,gear:kit});
 
   // Start fresh so a late trip reward cannot open the upgrade UI mid-gesture.
   await page.locator('#pauseButton').tap();

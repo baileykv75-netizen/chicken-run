@@ -363,6 +363,8 @@ function stage4bCardInfo(card) {
     }
     case 'knife-shield': return stat('格挡', ['每 3 击蓄 1 盾', '反击伤害 +30%', '每 2 击蓄盾 · 存 2 盾'][rank], ['立即补盾。贴身时挡住碰撞，震退周围狐狸。','贴身触发时按武器反击，短暂无敌。','再次提高反击伤害，可连续应对围攻。'][rank]);
     case 'break-cauldron': return stat('蓄势', '集满 20 鼎火开超限', STAGE4C_CAULDRON_RULES + '。');
+    case 'tech-riposte': return stat('战技 · 反打',card.tag);
+    case 'tech-escort': return stat('战技 · 护队',card.tag);
     case 'cold-mastery': return stat('打法承诺', current+'专精 · 仍可破鼎');
     case 'end-cold-weapons': return stat('爆发 / 装填', current + ' → ' + evolved, ({sword:'中距离多目标，打完 4 轮要装填。',spear:'远距离贯穿，齐射不叠打同一目标，打完 3 轮要装填。',hammer:'近距离控场，打完 2 轮要装填。'})[p.weapon]+' 本局不可撤销。');
     case 'sword-range': return stat('范围', delta('剑长', range, range * 1.2), '扩大斩击范围，提前截住逼近的狐狸。');
@@ -424,16 +426,17 @@ function renderUpgradeChoices(choices) {
   stage4bLastChoices = choices.map(card => card.id);
   const overlimit = player.cauldronReady && !player.overlimitChosen;
   const worldline=choices.some(c=>c.id==='cold-mastery')&&choices.some(c=>c.id==='end-cold-weapons');
+  const technique=choices.some(c=>c.id==='tech-riposte');
   const context = stage4bDraftContext();
   const title = ui.upgradePanel.querySelector('h2');
   const caption = ui.upgradePanel.querySelector('p');
-  title.textContent = overlimit ? '鼎火已满' : worldline?'这局走哪种打法？':'选择本次强化';
+  title.textContent = overlimit ? '鼎火已满' : worldline?'这局走哪种打法？':technique?'把冷兵器练出新招':'选择本次强化';
   const heading = ui.upgradePanel.querySelector('.upgrade-star');
   heading.textContent = '守卫者 · 等级 ' + player.level + (stage4e2PendingUpgrades ? '　余 ' + (stage4e2PendingUpgrades + 1) + ' 次' : '');
   const line = context.rescue ? '有小鸡被叼走' : context.hurt ? '守卫者负伤' : phase5.dropped ? '拾回落蛋' : context.returnTrip ? '护蛋归巢' : context.escort ? '小队出征' : '外出寻蛋';
   caption.textContent = overlimit ? '两条超限路线只能选一条。选第三项可留到下次升级。'
-    : worldline?'专精与转枪只能选一个；也能先选第三项，下次再决定。':line + ' · 生命 ' + Math.ceil(player.health) + '/' + player.maxHealth + ' · 选一项，本局生效';
-  ui.rerollButton.replaceChildren((overlimit||worldline) ? '只换第三项　' : '换一批　', ui.rerollCount);
+    : worldline?'专精与转枪只能选一个；也能先选第三项，下次再决定。':technique?'反打和护队任选其一；也可以先选第三项。':line + ' · 生命 ' + Math.ceil(player.health) + '/' + player.maxHealth + ' · 选一项，本局生效';
+  ui.rerollButton.replaceChildren((overlimit||worldline||technique) ? '只换第三项　' : '换一批　', ui.rerollCount);
   for (const upgrade of choices) {
     const button = document.createElement('button');
     button.type = 'button';

@@ -3,9 +3,9 @@
 let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[],phase10Scythes=[];
 // Only deployed, living chicks contribute. These counters describe actual plays,
 // not equipment purchases; use them to explain a run after returning home.
-const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0};
+const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,healed:0};
 let phase10GearContext=null;
-let phase10SquadTrip={damage:0,kills:0,controls:0,interrupts:0,guards:0,punishes:0};
+let phase10SquadTrip={damage:0,kills:0,controls:0,interrupts:0,guards:0,punishes:0,healed:0};
 let phase10SquadSignals=new WeakMap();
 const PHASE10_TEAM_INK=Object.freeze({
   rotary:'#ffedaa',sniper:'#fff3d1','storm-spear':'#b3daf6',frost:'#c4ecf8',
@@ -52,10 +52,10 @@ function phase10SquadAction(chick,foe,item,ended,source=chick) {
   if(ended)phase5RolePing(foe,'小鸡击退','#f7cf8b',item);
 }
 function phase10SquadReport(stats,earlier=null) {
-  const amount=k=>stats[k]-(earlier?.[k]||0);
+  const amount=k=>(stats[k]||0)-(earlier?.[k]||0);
   return [amount('kills')?'击退 '+amount('kills'):'',amount('guards')?'掩护 '+amount('guards'):'',
     amount('interrupts')?'打断 '+amount('interrupts'):'',amount('controls')?'牵制 '+amount('controls'):'',amount('punishes')?'追击 '+amount('punishes'):'',
-    amount('damage')>=1?'伤害 '+Math.round(amount('damage')):''].filter(Boolean).join(' · ');
+    amount('healed')>=1?'战斗治疗 '+Math.round(amount('healed')):'',amount('damage')>=1?'伤害 '+Math.round(amount('damage')):''].filter(Boolean).join(' · ');
 }
 function phase10BankSquadTrip(){
   const note=phase10SquadReport(phase5RoleStats,phase10SquadTrip);
@@ -143,8 +143,12 @@ function phase5GearOwnerDamage(chick){
   return Math.min(1.7,multiplier);
 }
 function phase5Heal(target,value){
-  if(!target||!Number.isFinite(value))return;
-  target.health=Math.min(target.maxHealth||100,(target.health||0)+value);
+  if(!target||!Number.isFinite(value)||value<=0)return 0;
+  const old=target.health||0;
+  target.health=Math.min(target.maxHealth||100,old+value);
+  const healed=Math.max(0,target.health-old);
+  phase5RoleStats.healed+=healed;
+  return healed;
 }
 function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
   if(!fox||fox.dead||fox.health<=0)return 0;
@@ -388,7 +392,9 @@ function phase10ResolveGear(chick,item){
       const targets=level===1?[chick]:chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&Math.hypot(c.x-chick.x,c.y-chick.y)<120+level*35);
       for(const ally of targets){
         if((ally.health||0)>0&&ally.health<(ally.maxHealth||100)){
-          phase5Heal(ally,level===3?18:level===2?14:11);healed=true;
+          const actual=phase5Heal(ally,level===3?18:level===2?14:11);
+          if(actual>0)healed=true;
+          if(actual>=1)phase5RolePing(ally,'+'+Math.round(actual)+' HP','#cae7ae');
         }
       }
       if(healed){addParticles(chick.x,chick.y,'+',3);phase10SquadAction(chick,chick,item.id,false);}
@@ -401,8 +407,10 @@ function phase10ResolveGear(chick,item){
         .filter(c=>(c.health||0)<(c.maxHealth||100));
       if(!friends.length)return false;
       friends.sort((a,b)=>(a.health/a.maxHealth)-(b.health/b.maxHealth));
-      phase5Heal(friends[0],10+level*12);
-      addParticles(friends[0].x,friends[0].y,'+',4);phase10SquadAction(chick,friends[0],item.id,false);return true;
+      const ally=friends[0],actual=phase5Heal(ally,10+level*12);
+      if(actual<=0)return false;
+      if(actual>=1)phase5RolePing(ally,'+'+Math.round(actual)+' HP','#cae7ae');
+      addParticles(ally.x,ally.y,'+',4);phase10SquadAction(chick,ally,item.id,false);return true;
     }
     case 'lure':{
       const range=125+level*30;
@@ -566,7 +574,7 @@ currentSkillDefinitions=function phase5EquipmentSkills(){
 const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
-  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0});
+  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,healed:0});
   phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;
   phase5GearResetBase();

@@ -99,12 +99,12 @@ function updateCombatChicks(deltaTime) {
     const target = nearestFoxToPoint(chick.x, chick.y, range);
     if (!target) continue;
     const direction = normalized(target.x - chick.x, target.y - chick.y);
-    damageFox(target, damage, direction, knockback, stun);
+    damageFox(target, damage, direction, knockback, stun, chick);
     if (isCultivated && rogueLevel >= 3) {
       for (const nearby of foxes) {
         if (nearby === target || nearby.dead || nearby.health <= 0) continue;
         if ((nearby.x - target.x) ** 2 + (nearby.y - target.y) ** 2 <= 48 ** 2) {
-          damageFox(nearby, damage * 0.42, normalized(nearby.x - target.x, nearby.y - target.y), 8, 0.08);
+          damageFox(nearby, damage * 0.42, normalized(nearby.x - target.x, nearby.y - target.y), 8, 0.08, target);
         }
       }
     }
@@ -164,7 +164,7 @@ function updateBrucie(deltaTime) {
     } else if (dog.biteCooldown <= 0) {
       const damage = level === 1 ? 12 : level === 2 ? 18 : 17;
       const stun = level === 1 ? 0.65 : 0.9;
-      damageFox(dog.target, damage, direction, 5, stun);
+      damageFox(dog.target, damage, direction, 5, stun, dog);
       addParticles(dog.target.x, dog.target.y, '🐾', 2);
       dog.biteCooldown = 0.48;
     }

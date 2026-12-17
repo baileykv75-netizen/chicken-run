@@ -82,31 +82,42 @@ finishGame=function finishHomecoming(){
 function phase6UIFrame(){
   const playing=state==='playing';
   if(!playing)phase5ShopButton.style.display='none';
-  let rescue=null,min=Infinity;
-  if(playing&&!phase5.carried&&!phase5.dropped&&player){
+  let rescue=null,fallen=null,patient=null,min=Infinity,downGap=Infinity,least=1;
+  const freeTravel=playing&&!phase5.carried&&!phase5.dropped&&player;
+  if(freeTravel){
+    const atHome=phase5NearCoop();
     for(const chick of chicks){
-      if(chick.lost||!chick.carriedBy||chick.carriedBy.dead)continue;
-      const d=distanceSquared(chick.carriedBy,player);
-      if(d<min){min=d;rescue=chick.carriedBy;}
+      if(chick.lost||chick.atCoop)continue;
+      if(chick.carriedBy&&!chick.carriedBy.dead){
+        const d=distanceSquared(chick.carriedBy,player);
+        if(d<min){min=d;rescue=chick.carriedBy;}
+      }else if(chick.health<=0){
+        const d=distanceSquared(chick,player);
+        if(d<downGap){downGap=d;fallen=chick;}
+      }else if(atHome&&chick.equipment?.length&&chick.health<chick.maxHealth*.38){
+        const fraction=chick.health/chick.maxHealth;
+        if(fraction<least&&phase5WithinRecallRange(chick)){least=fraction;patient=chick;}
+      }
     }
   }
-  const label=playing&&phase5SafeCount()===9&&!phase5.carried&&!phase5.dropped
-    ? phase6FinalEscortHint()||phase6RouteLegend(rescue) : phase6RouteLegend(rescue);
+  const help=rescue?'追上叼鸡狐 · 重击或打倒':fallen
+    ? '小鸡倒地 · 赶开狐狸，靠近 1.5 秒扶起' : patient?'装备鸡负伤 · 可在鸡棚付费治伤':'';
+  const label=(freeTravel&&phase5SafeCount()===9?phase6FinalEscortHint():'')||help||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   const incoming=playing&&elapsed<phase6.directionUntil;
   const mark=playing&&!incoming&&typeof phase7SelectedEgg==='function'?phase7SelectedEgg():null;
   const dropped=playing&&!incoming&&phase5.dropped;
   const home=playing&&!incoming&&phase5.carried?phase5Coop():null;
-  const target=dropped||home||(!incoming&&rescue)||mark;
+  const target=dropped||home||(!incoming&&(rescue||fallen))||mark;
   const route=target&&player&&!phase4jVisible(target,9)?target:null;
   const hideDirection=!incoming&&!route;
   if(phase6Directions.hidden!==hideDirection)phase6Directions.hidden=hideDirection;
   if(hideDirection)return;
-  const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援小鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
+  const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援小鸡':fallen?'小鸡倒地方向':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
   if(phase6DirectionCopy.textContent!==copy)phase6DirectionCopy.textContent=copy;
   phase6Directions.classList.toggle('is-route',!incoming);
-  phase6Directions.classList.toggle('is-dropped',!!dropped||!incoming&&!!rescue);
+  phase6Directions.classList.toggle('is-dropped',!!dropped||!incoming&&!!(rescue||fallen));
   const bearing=incoming?phase6.direction:Math.atan2(route.y-player.y,route.x-player.x);
   const step=Math.PI/16;
   const dir=Math.round(bearing/step)*step+'rad';

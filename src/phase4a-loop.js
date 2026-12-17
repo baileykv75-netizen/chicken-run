@@ -21,7 +21,8 @@ updateChicks = function updateFollowerOnlyChicks(deltaTime) {
     const playerDistance = Math.hypot(dx, dy);
     const followDirection = normalized(dx, dy);
 
-    const deployedWithGear = typeof phase5ChickItems === 'function' && phase5ChickItems(chick).length > 0;
+    const equippedCount = typeof phase5ChickItems === 'function' ? phase5ChickItems(chick).length : 0;
+    const deployedWithGear = equippedCount>0;
     const followRadius = deployedWithGear ? 58 : player.chickAura;
     if (playerDistance > followRadius) {
       const excess = clamp((playerDistance - followRadius) / 95, 0, 1);
@@ -36,7 +37,10 @@ updateChicks = function updateFollowerOnlyChicks(deltaTime) {
 
     // Rescue followers keep their original movement. Every equipped weapon
     // grants +12 speed; no combination can outrun the player.
-    const equippedCount = deployedWithGear ? phase5ChickItems(chick).length : 0;
+    if(equippedCount&&typeof phase11EscortDodge==='function'){
+      const dodge=phase11EscortDodge(chick,playerDistance,followDirection);
+      if(dodge){velocityX=dodge.x*220;velocityY=dodge.y*220;}
+    }
     const baseSpeed = equippedCount ? 170 + 12 * equippedCount : ENDLESS_CONFIG.chickSpeed;
     // Gear still adds 12 to formation pace. Once the guardian has opened a
     // visible gap, trained escorts match the guardian's top speed instead
