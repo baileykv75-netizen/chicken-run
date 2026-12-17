@@ -1,7 +1,7 @@
 // Phase 5A/B: a single objective, player-carried eggs, safe coop and map.
 // Builds on the existing combat/director, without changing weapon growth.
 const PHASE5_GOAL = 10;
-const phase5 = { eggs: [], carried: null, runs: 0, waveTimer: 0, waveLeft: 0, gold: 0 };
+const phase5 = { eggs: [], carried: null, runs: 0, waveTimer: 0, waveLeft: 0, gold: 0, encounter: null, dropped: null, deliveries: 0 };
 const phase5Map = document.createElement('canvas');
 phase5Map.id = 'phase5Map';
 phase5Map.width = 222;
@@ -67,42 +67,46 @@ function phase5NearCoop() {
   const coop = phase5Coop();
   return Math.hypot(player.x-coop.x, player.y-coop.y) <= PHASE4I.deliveryRadius;
 }
-function phase5SpawnEgg() {
-  if (phase5.eggs.length >= 3 || phase5SafeCount() >= PHASE5_GOAL) return false;
-  const coop = phase5Coop();
-  for (let attempt = 0; attempt < 90; attempt++) {
-    const x = 140 + Math.random()*(world.width-280);
-    const y = 140 + Math.random()*(world.height-280);
-    if (Math.hypot(x-coop.x,y-coop.y) < 520) continue;
-    if (phase5.eggs.some(e=>Math.hypot(x-e.x,y-e.y)<420)) continue;
-    if (typeof phase4jClear === 'function' && !phase4jClear(x,y,42)) continue;
-    const egg = {id:phase5.runs+phase5.eggs.length+Math.random(),x,y};
-    phase5.eggs.push(egg);
-    return true;
-  }
-  return false;
-}
 function phase5RefillEggs() {
-  let attempts=0;
-  while (phase5.eggs.length < 3 && attempts++ < 4 && phase5SafeCount() < PHASE5_GOAL)
-    if (!phase5SpawnEgg()) break;
+  if (phase5SafeCount() >= PHASE5_GOAL || phase5.dropped || phase5.carried) return;
+  const useSeed = phase6.seed;
+  const planned = ChickRoutes.plan({
+    seed: useSeed, round: phase5.deliveries, world, coop: phase5Coop(),
+    clear: phase4jReachable, existing: phase5.eggs,
+  });
+  phase5.eggs.push(...planned.slice(0, 3-phase5.eggs.length));
 }
 function phase5TriggerAmbush() {
+  const egg = phase5.carried;
+  const home = phase5Coop();
+  const distance = Math.hypot(player.x-home.x,player.y-home.y);
+  const plan = ChickRoutes.encounter({
+    seed: phase6.seed, round: phase5.deliveries, route: egg?.route || 'short',
+    distance, speed: player.speed
+  });
   phase5.runs++;
-  // Bounded extra waves: difficulty tracks completed homecomings, not elapsed time.
-  // Retrieval should feel like a committed fight, not a trivial walk home.
-  // The wave remains bounded by entity caps; enemy strength is scaled separately.
-  const progress = Math.max(0, phase5SafeCount() - 1);
-  phase5.waveLeft = Math.min(24, 10 + Math.floor(phase5.runs*1.4) + progress);
+  phase5.encounter = { plan, route:egg?.route||'short', next:0, clock:0 };
+  phase5.waveLeft = waveRemaining = plan.count;
   phase5.waveTimer = 0;
-  phase5.ambushUntil = elapsed + 26;
-  waveRemaining = Math.min(28, waveRemaining + phase5.waveLeft);
-  waveSpawnTimer = 0;
-  waveNoticeTimer = 3.2;
-  ui.waveNotice.textContent = '⚠ 鸡蛋到手！狐狸潮来袭 · 赶快归巢！';
+  phase5.ambushUntil = elapsed + plan.duration;
+  waveNoticeTimer = 3.8;
+  ui.waveNotice.textContent = '⚠ 狐狸潮 · '+(egg?.hint || '背蛋返回鸡棚！');
   ui.waveNotice.classList.remove('hidden');
   addParticles(player.x,player.y,'!',6);
   playTone(230,.18,.055,'sawtooth');
+}
+function phase6Incoming(spawn) {
+  const home = phase5Coop();
+  const toward = Math.atan2(home.y-player.y,home.x-player.x) + spawn.angle;
+  const distance = Math.min(460,Math.max(330,Math.hypot(player.x-home.x,player.y-home.y)*.60));
+  for (let i=0;i<13;i++){
+    const a=toward+(i===0?0:Math.ceil(i/2)*.38*(i%2?1:-1));
+    const x=player.x+Math.cos(a)*distance, y=player.y+Math.sin(a)*distance;
+    if (x<50||y<50||x>world.width-50||y>world.height-50) continue;
+    if (Math.hypot(x-home.x,y-home.y)<215 || !phase4jReachable(x,y,25)) continue;
+    return { x,y,angle:a };
+  }
+  return null;
 }
 function phase5Deliver() {
   if (!phase5NearCoop()) {
@@ -111,8 +115,21 @@ function phase5Deliver() {
     return;
   }
   let delivered = 0;
+  let routeBonus = 0;
   if (phase5.carried) {
-    phase5.carried = null;
+    routeBonus=phase5.carried.bonus||0;
+    phase5.gold+=routeBonus;phase5.deliveries++;
+    // Successful expeditions award one ration to the guardian. Idle time and
+    // returning empty-handed never heal, and chicks still need paid treatment.
+    player.health=Math.min(player.maxHealth,player.health+(phase5.deliveries<=2?36:28));
+    for(const fox of foxes) {
+      if(!fox.phase5Ambush || fox.dead || fox.carrying)continue;
+      // The pack was after the egg. Close this encounter without farming XP.
+      fox.dead=true;fox.health=0;
+      if(Math.hypot(fox.x-player.x,fox.y-player.y)<600)addParticles(fox.x,fox.y,'·',2);
+    }
+    phase5.carried = phase5.dropped = phase5.encounter = null;
+    phase5.waveLeft=waveRemaining=0;
     // Already-safe hatchling: never count the same chick twice.
     const chick = phase4hCreateChick();
     chick.atCoop = true;
@@ -139,7 +156,7 @@ function phase5Deliver() {
   }
   if (delivered) {
     addParticles(phase5Coop().x,phase5Coop().y,'✿',8);
-    phase4iMessage('安全归巢 +' + delivered + ' · 鸡棚 ' + phase5SafeCount()+'/'+PHASE5_GOAL);
+    phase4iMessage('安全归巢 +' + delivered + ' · 鸡棚 ' + phase5SafeCount()+'/'+PHASE5_GOAL+(routeBonus?' · +'+routeBonus+' 金币 · 守卫补给':''));
     phase5RefillEggs();
   }
   if (phase5SafeCount() >= PHASE5_GOAL) phase5Victory();
@@ -155,6 +172,7 @@ function phase5Victory() {
   ui.resultTitle.textContent='十只小鸡，平安归巢！';
   ui.resultText.textContent='成功保护并交付 '+phase5SafeCount()+' 只小鸡，完成 '+phase5.runs+' 次取蛋突围，击败 '+foxesDefeated+' 只狐狸。';
   ui.resultBest.textContent='归巢通关 · '+formatEndlessTime(elapsed)+' · 不限时';
+  phase6RecordVictory();
   playTone(900,.25,.05,'sine');
 }
 // Disable the earlier timed single-egg scheduler; the Phase 5 world uses 3
@@ -162,7 +180,8 @@ function phase5Victory() {
 phase4iUpdateEgg = function phase5NoLegacyEggs(){};
 const phase5ResetBase = resetGame;
 resetGame = function resetPhase5() {
-  phase5.eggs=[];phase5.carried=null;phase5.runs=0;
+  phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;
+  phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
   phase5ResetBase();
   phase4i.egg=null;
@@ -221,7 +240,7 @@ nearestAvailableChick = function phase5NearestOutside(fox) {
 // Strength and pacing scale with homecomings, combat progression and actual
 // director measurements. Time alone never raises the challenge indefinitely.
 function phase5Difficulty(){
-  const progress=Math.max(0,phase5SafeCount()-1);
+  const progress=phase6Progress();
   const equipped=chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy)
     .reduce((sum,c)=>sum+(c.equipment?.length||0),0);
   const base=1+progress*.10+Math.min(.20,Math.max(0,(player?.level||1)-1)*.025);
@@ -230,28 +249,30 @@ function phase5Difficulty(){
   const fragile=(player?.health||0)<(player?.maxHealth||100)*.32;
   return Math.max(1,Math.min(2.5,base*measured*team*(fragile?.88:1)));
 }
-function phase5SpawnThreat(forced=null,isAmbush=false){
+function phase5SpawnThreat(forced=null,isAmbush=false,point=null){
   if(foxes.length>=currentFoxLimit())return false;
   const before=foxes.length;
   const created=spawnFox(forced);
   if(!created||foxes.length<=before)return false;
   const fox=foxes[foxes.length-1];
+  if(point){fox.x=point.x;fox.y=point.y;}
   if(!fox.phase4gKind || fox.phase4gKind!=='boss'){
-    const progress=Math.max(0,phase5SafeCount()-1);
+    const progress=phase6Progress();
     const intensity=phase5Difficulty();
     // Higher health creates room for equipped chicks to actually fire their
     // independent weapons before the player clears every target alone.
-    const hpFactor=1.45+.42*(intensity-1)+(isAmbush?.40:0);
-    const speedFactor=1.07+.07*(intensity-1)+(isAmbush?.05:0);
+    const hpFactor=1.08+.31*(intensity-1)+(isAmbush?.11:0);
+    const speedFactor=1.02+.06*(intensity-1)+(isAmbush?.04:0);
     fox.health=Math.round(fox.health*hpFactor);
     fox.maxHealth=fox.health;
     fox.speed*=speedFactor;
-    fox.phase5DamageScale=Math.min(1.9,1.16+progress*.055+(isAmbush?.09:0));
+    fox.phase5DamageScale=Math.min(1.78,1.02+progress*.063+(isAmbush?.09:0));
     fox.phase5Ambush=!!isAmbush;
+    fox.phase6Route=isAmbush?phase5.encounter?.route:null;
     // Elite foxes introduce charge/control pressure after early homecomings,
     // without requiring an additional boss or exceeding the existing fox cap.
     if(isAmbush&&progress>=2&&!fox.phase4gKind
-       &&Math.random()<Math.min(.20,.075+progress*.012)
+       &&(waveRemaining+phase5.runs*3)%Math.max(5,11-progress)===0
        &&typeof phase4gMakeElite==='function'){
       const types=['charger','stalker','caller'];
       phase4gMakeElite(fox,types[(phase5.runs+waveRemaining)%types.length]);
@@ -260,7 +281,7 @@ function phase5SpawnThreat(forced=null,isAmbush=false){
   return true;
 }
 updateDirector = function updatePhase5Director(dt) {
-  const progress=Math.max(0,phase5SafeCount()-1);
+  const progress=phase6Progress();
   dangerLevel=Math.min(10,2+Math.floor(progress*.85)+Math.floor((phase5Difficulty()-1)*1.4));
   if (phase4f) {
     phase4f.phase=progress>=6?'hard':progress>=3?'threat':'easy';
@@ -270,30 +291,54 @@ updateDirector = function updatePhase5Director(dt) {
     waveNoticeTimer=Math.max(0,waveNoticeTimer-dt);
     if (waveNoticeTimer===0) ui.waveNotice.classList.add('hidden');
   }
-  if (waveRemaining>0) {
-    waveSpawnTimer-=dt;
-    if (waveSpawnTimer<=0 && foxes.length<currentFoxLimit()) {
-      const forced=waveRemaining%4===0?'brute':waveRemaining%2===0?'swift':null;
-      if(phase5SpawnThreat(forced,true))waveRemaining--;
-      waveSpawnTimer=Math.max(.15,.27/Math.sqrt(phase5Difficulty()));
+  const incoming=phase5.encounter;
+  if (incoming && (phase5.carried||phase5.dropped)) {
+    incoming.clock+=dt;
+    const event=incoming.plan.spawns[incoming.next];
+    const active=foxes.filter(f=>!f.dead&&f.phase5Ambush).length;
+    const packLimit=({short:5,cover:7,risk:10})[incoming.route]+Math.floor(progress/4);
+    if (event && incoming.clock>=event.at && active<packLimit && foxes.length<currentFoxLimit()) {
+      const point=phase6Incoming(event);
+      if(phase5SpawnThreat(event.type,true,point)) {
+        incoming.next++;
+        phase5.waveLeft=waveRemaining=incoming.plan.spawns.length-incoming.next;
+        if (point) {phase6.direction=point.angle;phase6.directionUntil=elapsed+1.3;}
+      }
     }
+    if(incoming.clock>incoming.plan.duration+5){phase5.encounter=null;phase5.waveLeft=waveRemaining=0;}
+  } else {
+    phase5.waveLeft=waveRemaining=0;
   }
   spawnTimer-=dt;
-  if (spawnTimer<=0 && foxes.length<currentFoxLimit()) {
-    const forced=progress>=4&&Math.random()<.20?'swift':null;
+  const roaming=foxes.filter(f=>!f.dead&&!f.phase5Ambush).length;
+  if (spawnTimer<=0 && roaming<4+Math.floor(progress/2) && foxes.length<currentFoxLimit()) {
+    const forced=progress>=4&&phase6.random.world()<.21?'swift':'normal';
     phase5SpawnThreat(forced,false);
     const fragile=player.health<player.maxHealth*.32;
-    spawnTimer=Math.max(1.15,(2.8-progress*.14)/Math.sqrt(phase5Difficulty()))*(fragile?1.25:1);
+    spawnTimer=Math.max(2.3,(4.9-progress*.22)/Math.sqrt(phase5Difficulty()))*(fragile?1.25:1)*(phase5.carried?1.4:1);
   }
 };
 const phase5UpdateBase = update;
 update = function updatePhase5(dt) {
+  const oldHp=player?.health;
   phase5UpdateBase(dt);
   if (state!=='playing') return;
-  const coop=phase5Coop();
+  if (phase5.carried && phase5.deliveries>=2 && oldHp-player.health>=16 && !phase5NearCoop()
+        && elapsed>=phase6.dropReady) {
+    phase5.dropped={...phase5.carried,x:player.x,y:player.y};
+    phase5.carried=null;
+    phase6.dropReady=elapsed+6;
+    phase6.repickAt=elapsed+0.55;
+    phase4iMessage('鸡蛋掉了！回到脚印处拾取，不会再引来一波狐狸');
+    playTone(185,.12,.06,'triangle');
+  }
+  if (phase5.dropped && elapsed>=phase6.repickAt && Math.hypot(phase5.dropped.x-player.x,phase5.dropped.y-player.y)<=44){
+    phase5.carried=phase5.dropped;phase5.dropped=null;
+    playTone(625,.11,.04,'triangle');
+  }
   // The legacy timed director becomes a baseline with bounded difficulty;
   // egg pickup contributes the meaningful bursts.
-  if (!phase5.carried) {
+  if (!phase5.carried && !phase5.dropped) {
     const egg=phase5.eggs.find(e=>Math.hypot(e.x-player.x,e.y-player.y)<=36);
     if (egg) {
       phase5.eggs.splice(phase5.eggs.indexOf(egg),1);
@@ -318,6 +363,7 @@ function phase5DispatchChick(chick){
 }
 function phase5RecallChick(chick){
   if(!chick || chick.lost || chick.atCoop || chick.carriedBy || !phase5NearCoop())return false;
+  if(Math.hypot(chick.x-player.x,chick.y-player.y)>260)return false;
   chick.atCoop=true;chick.phase5Departing=false;
   chick.x=phase5Coop().x+20;chick.y=phase5Coop().y+20;
   for(const fox of foxes)if(fox.target===chick)fox.target=null;
@@ -344,7 +390,8 @@ updateHud = function updatePhase5Hud(force=false) {
   const next=phase5.carried ? ' · 背蛋归巢' : ' · 地图寻蛋';
   phase4iPill.textContent='归巢 '+safe+'/'+PHASE5_GOAL+next;
   phase4iPill.title='拾取鸡蛋自动触发狐狸潮，亲自背回鸡棚孵化；鸡棚内小鸡安全';
-  phase5Status.textContent=phase5.carried ? '背蛋中 · 狐狸潮！' : '归巢 '+safe+'/'+PHASE5_GOAL+' · 找蛋';
+  phase5Status.textContent=phase5.dropped?'遗落的蛋 · 跟随红色标记':
+    phase5.carried ? '背蛋中 · '+(phase5.carried.label||'归巢') : '归巢 '+safe+'/'+PHASE5_GOAL+' · 地图选蛋';
   ui.chicksAlive.textContent=String(safe);
 };
 const phase5DrawBase = drawWorld;
@@ -367,10 +414,12 @@ drawWorld = function drawPhase5World() {
   context.strokeStyle='rgba(112,137,81,.7)';
   context.lineWidth=3;
   context.beginPath();context.arc(coop.x,coop.y,PHASE4I.deliveryRadius,0,Math.PI*2);context.stroke();
-  for (const egg of phase5.eggs) {
-    context.fillStyle='#f8efca';context.strokeStyle='#9f8c5b';context.lineWidth=2;
-    context.beginPath();context.ellipse(egg.x,egg.y,12,17,0,0,Math.PI*2);context.fill();context.stroke();
-    context.strokeStyle='rgba(206,169,91,.7)';
+  for (const egg of [...phase5.eggs,...(phase5.dropped?[phase5.dropped]:[])]) {
+    context.fillStyle=egg===phase5.dropped?'#e58770':egg.color||'#f8efca';context.strokeStyle='#6f6046';context.lineWidth=2;
+    if(!stage4d2DrawImage('egg',egg.x,egg.y,26,35)){
+      context.beginPath();context.ellipse(egg.x,egg.y,12,17,0,0,Math.PI*2);context.fill();context.stroke();
+    }
+    context.strokeStyle=egg===phase5.dropped?'#c75140':egg.color||'#a2844a';
     context.beginPath();context.arc(egg.x,egg.y,28+Math.sin(elapsed*4)*2,0,Math.PI*2);context.stroke();
   }
   if (phase5.carried) {
@@ -384,6 +433,7 @@ drawWorld = function drawPhase5World() {
 const phase5DrawBaseScreen=draw;
 draw = function drawPhase5Screen() {
   phase5DrawBaseScreen();
+  phase6UIFrame();
   phase5Map.style.display = state === 'playing' ? 'block' : 'none';
   phase5Status.style.display = state === 'playing' ? 'block' : 'none';
   if (state !== 'playing' || !player) return;
@@ -395,9 +445,11 @@ draw = function drawPhase5Screen() {
   ctx.strokeStyle='#8d9d80';ctx.lineWidth=2;ctx.strokeRect(6,6,w-12,h-12);
   const coop=phase5Coop();
   ctx.fillStyle='#89694d';ctx.fillRect(px(coop.x)-6,py(coop.y)-5,12,10);
-  for (const egg of phase5.eggs) {
-    ctx.fillStyle='#f4e4a2';ctx.strokeStyle='#826b43';
-    ctx.beginPath();ctx.arc(px(egg.x),py(egg.y),5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  for (const egg of [...phase5.eggs,...(phase5.dropped?[phase5.dropped]:[])]) {
+    ctx.fillStyle=egg===phase5.dropped?'#c75f4d':egg.color||'#f4e4a2';ctx.strokeStyle='#614e30';
+    ctx.beginPath();ctx.arc(px(egg.x),py(egg.y),7,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff9dd';
+    ctx.fillText(egg===phase5.dropped?'!':({short:'1',cover:'2',risk:'3'}[egg.route]||''),px(egg.x),py(egg.y)+.5);
   }
   if (phase5.carried) {
     ctx.strokeStyle='#d1a048';ctx.lineWidth=1.5;

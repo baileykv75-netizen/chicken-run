@@ -1,5 +1,6 @@
 // Phase 4E: illustrated farm scenery and lightweight danger tinting.
 const stage4eSceneSources = {
+  bush: './assets/scenery/bush.svg',
   coop: './assets/scenery/coop.svg',
   pond: './assets/scenery/pond.svg',
   hay: './assets/scenery/hay-bale.svg',

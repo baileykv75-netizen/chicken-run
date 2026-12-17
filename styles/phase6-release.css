@@ -1,0 +1,40 @@
+.phase6-kicker { color:#356336; letter-spacing:.12em; font-size:.74rem; font-weight:900; }
+.start-panel h1 span { display:block; font-size:.44em; color:#655239; letter-spacing:.2em; }
+.phase6-seed { display:flex; justify-content:center; gap:7px; align-items:center; margin:8px auto; color:#53422e; font-size:13px; flex-wrap:wrap; }
+.phase6-seed input, .phase6-seed button { font:inherit; color:#3e392d; background:#fbf4df; border:1px solid #a18e5d; border-radius:8px; padding:6px 8px; }
+.phase6-seed input { width:120px; }
+#phase6Legend { position:fixed; right:14px; top:278px; z-index:8; pointer-events:none; max-width:min(220px,85vw); color:#362c24; background:#f8eedb; border-radius:7px; padding:4px 8px; font:700 11px/1.4 system-ui,sans-serif; }
+#phase6Direction { position:fixed; z-index:8; top:118px; left:50%; transform:translateX(-50%); background:#702e24; color:#fff8e6; font:700 13px/1 system-ui,sans-serif; border-radius:12px; padding:7px 11px; pointer-events:none; }
+#phase6Direction span { display:inline-block; transform:rotate(var(--direction)); margin-right:3px; }
+#phase6Legend[hidden], #phase6Direction[hidden] { display:none; }
+.p5-start-kit { margin:9px 0; padding:8px 10px; border-radius:10px; background:#fdf6df; border:1px solid #b5a06f; color:#433729; }
+.p5-start-kit div { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+@media(max-width:699px) { #phase6Legend { top:245px; max-width:165px; text-align:right; } #phase6Direction { top:88px; left:8px; transform:none; } }
+
+#app {touch-action:auto}
+#app canvas#game {touch-action:none}
+.p5-shop-panel,.panel {touch-action:pan-y}
+@media(max-width:699px) {
+  #hud .phase4i-pill {display:none}
+  #hud .xp-track {width:min(48vw,190px);margin-top:12px}
+  #hud .timer {position:static;min-width:0;margin-left:4px;transform:none;padding:5px 7px;font-size:13px}
+  #hud .hud-left {gap:4px;flex:1}
+  #hud .hud-actions {margin-left:7px}
+  #phase6Direction {top:83px}
+  #startPanel .hero-chick {max-height:56px}
+  #startPanel .hero-chick-image {max-height:58px}
+  #startPanel .instructions {font-size:12px}
+}
+@media (orientation:landscape) and (max-height:460px) and (pointer:coarse) {
+  #hud .timer {position:static;transform:none;margin:0 12px}
+  #hud .phase4i-pill {display:none}
+  #hud .xp-track {margin-top:7px}
+  #phase5Map {width:146px!important;height:108px!important}
+  #phase5Status {top:184px!important}
+  #phase6Legend {top:212px}
+  #startPanel .hero-chick {display:none}
+}
+#hud .phase4i-pill {display:none}
+#hud .timer {position:static;transform:none;margin-inline:4px}
+@media(min-width:700px) and (min-height:461px) { #phase6Direction {left:14px;transform:none} }
+@media(max-height:460px) and (orientation:landscape) { #phase6Direction {left:12px;top:90px;transform:none} }

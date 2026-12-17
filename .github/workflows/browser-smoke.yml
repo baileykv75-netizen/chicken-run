@@ -21,8 +21,11 @@ jobs:
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/chicken-run-http.log 2>&1 &
           sleep 2
-      - name: Verify game starts and time advances
-        run: node tests/browser-start-smoke.cjs
+      - name: Gameplay regressions
+        run: |
+          for test in tests/*.test.js tests/*.test.cjs; do node "$test" || exit 1; done
+          node tests/browser-start-smoke.cjs
+          node tests/phase6-release.cjs
       - name: Save screenshot on failure
         if: failure()
         uses: actions/upload-artifact@v4
