@@ -159,6 +159,7 @@ const phase5Sketches = {
   orbit:'<circle cx="20" cy="20" r="13" fill="#b4cdbc"/><circle cx="20" cy="20" r="7" fill="#fff4cf"/><path fill="#e7b85a" d="M17 10L9 4l19-1-5 7zM27 24l10-4-9 15-3-6zM11 22l-2 10-6-15 7 1z"/>',
   thorns:'<path fill="#8b9d95" d="M11 10L19 6l10 4 5 18-15 8-13-8z"/><path fill="#f3cc7d" d="M6 20l-3-9 11 6zM34 20l3-9-11 6zM16 21l4-9 4 9-4 6zM6 28l-3-5 9 2zM34 28l3-5-9 2z"/>',
   hookbow:'<path d="M7 26L31 8M14 12Q28 10 33 23M14 12L33 23M24 22l7 8q4 4 6 0" fill="none" stroke="#658a8a" stroke-width="3"/>',
+  'bramble-line':'<path d="M5 29q4 6 11 1t5-15q-2-7 5-9t9 6q-1 6-8 7l-9 1q-9 1-9-4t7-4" fill="none" stroke="#6d865a" stroke-width="3" stroke-linecap="round"/><path d="M26 23q0 8 9 7-1-7-9-7Z" fill="#b3995e"/>',
   'return-scythe':'<path d="M25 5C10 4 6 18 14 26c6 6 13 5 21-2-6 2-10 1-13-3-5-5-3-10 3-16z" fill="#aabaaf"/><path d="M17 26L9 37" stroke="#9a6a47" stroke-width="4"/>',
   frost:'<path fill="#79c3cd" d="M20 3l5 10 10-2-5 9 5 9-10-2-5 10-5-10-10 2 5-9-5-9 10 2z"/><path stroke="#fff8db" d="M20 11v18M12 16l16 8m0-8-16 8"/><circle fill="#f5ffff" cx="20" cy="20" r="4"/>',
   pulse:'<circle fill="#8daab0" cx="20" cy="20" r="14"/><path fill="#ffe06e" d="M21 3h11L21 16l10 1-19 20 5-14-9-1z"/>',
@@ -191,7 +192,7 @@ function phase5GearImage(item){
 // arrival list; a survivor's visible number therefore never changes.
 function phase5RosterNumber(chick){return chicks.indexOf(chick)+1;}
 function phase5RoleName(item){
-  return ({rotary:'追击',armor:'护卫',pulse:'破冲',frost:'冻控'})[item.id]||
+  return ({rotary:'追击',armor:'护卫',pulse:'破冲',frost:'冻控','bramble-line':'营救'})[item.id]||
     PHASE5_GEAR_BY_ID[item.id].category;
 }
 function phase5RoleLine(chick){
@@ -279,6 +280,11 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     '掷出 194 步，出镰 15 伤害，约 0.48 秒后回到小鸡当前站位，回程 23 伤害。',
     '范围 218 步，出镰 19 伤害、回程 29 伤害。',
     '范围 242 步，出镰 23 伤害、回程 35 伤害；刀路更宽。'
+  ],
+  'bramble-line':[
+    '可见的 182 步内，寻找叼鸡狐；守卫离狐狸不超过 240 步。绊慢 55%，持续 1.05 秒。',
+    '小鸡射程增至 204 步，绊慢持续 1.32 秒；冷却 7.04 秒。',
+    '小鸡射程增至 226 步，绊慢持续 1.59 秒；同一次抓捕仍只生效一次。'
   ],
   frost:[
     '范围冻结 0.39 秒，打断蓄势，留下 1.2 秒破绽；拦不住已扑出的狐狸',
@@ -710,7 +716,7 @@ update=function updatePhase5Arsenal(dt){
   const chest=phase5Arsenal.chest;
   if(chest&&Math.hypot(chest.x-player.x,chest.y-player.y)<37){
     // A found item goes into coop inventory; it cannot be equipped in the field.
-    const random=PHASE5_GEAR[Math.floor(phase6.random.loot()*PHASE5_GEAR.length)];
+    const random=PHASE5_LOOT_GEAR[Math.floor(phase6.random.loot()*PHASE5_LOOT_GEAR.length)];
     const level=phase6.random.loot()<Math.min(.25,phase5SafeCount()*.017)?2:1;
     phase5AddItem(random.id,level);
     phase5Arsenal.chest=null;phase5Arsenal.chestSeed++;

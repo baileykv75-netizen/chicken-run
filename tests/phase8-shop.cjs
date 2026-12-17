@@ -57,8 +57,8 @@ const url=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
         result.noCharge=JSON.stringify(before)===JSON.stringify([phase5.gold,phase5Arsenal.items.length,phase5Arsenal.serial]);
         return result;
       });
-      assert.equal(new Set(previews.ids).size,26);
-      assert.equal(new Set(previews.icons).size,26);
+      assert.equal(new Set(previews.ids).size,27);
+      assert.equal(new Set(previews.icons).size,27);
       assert.equal(previews.noCharge,true);
       assert.deepEqual(previews.errors,[]);
       await page.locator('[data-action="preview:rotary"]').focus();
@@ -142,7 +142,7 @@ const url=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
       assert.equal(await page.evaluate(()=>phase5ShopPanel.childElementCount),0);
       assert.deepEqual(errors,[]);
       await page.close();
-      console.log(width+'px shop: 26 previews, paid purchase, dispatch, recall, tier order and focus restoration OK');
+      console.log(width+'px shop: 27 previews, paid purchase, dispatch, recall, tier order and focus restoration OK');
     }
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

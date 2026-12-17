@@ -3,14 +3,14 @@
 let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[],phase10Scythes=[];
 // Only deployed, living chicks contribute. These counters describe actual plays,
 // not equipment purchases; use them to explain a run after returning home.
-const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,healed:0};
+const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0};
 let phase10GearContext=null;
-let phase10SquadTrip={damage:0,kills:0,controls:0,interrupts:0,guards:0,punishes:0,healed:0};
+let phase10SquadTrip={damage:0,kills:0,controls:0,snares:0,interrupts:0,guards:0,punishes:0,healed:0};
 let phase10SquadSignals=new WeakMap();
 const PHASE10_TEAM_INK=Object.freeze({
   rotary:'#ffedaa',sniper:'#fff3d1','storm-spear':'#b3daf6',frost:'#c4ecf8',
   pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',
-  armor:'#edcb78',drone:'#d4e9a5',heal:'#d4e9a5',hookbow:'#c7ece4','return-scythe':'#d7e3dc',
+  'bramble-line':'#d7e8a0',armor:'#edcb78',drone:'#d4e9a5',heal:'#d4e9a5',hookbow:'#c7ece4','return-scythe':'#d7e3dc',
 });
 const phase5RolePings=[];
 const phase8EmptyGear=Object.freeze([]);
@@ -55,7 +55,7 @@ function phase10SquadReport(stats,earlier=null) {
   const amount=k=>(stats[k]||0)-(earlier?.[k]||0);
   return [amount('kills')?'击退 '+amount('kills'):'',amount('guards')?'掩护 '+amount('guards'):'',
     amount('interrupts')?'打断 '+amount('interrupts'):'',amount('controls')?'牵制 '+amount('controls'):'',amount('punishes')?'追击 '+amount('punishes'):'',
-    amount('healed')>=1?'战斗治疗 '+Math.round(amount('healed')):'',amount('damage')>=1?'伤害 '+Math.round(amount('damage')):''].filter(Boolean).join(' · ');
+    amount('snares')?'截逃 '+amount('snares'):'',amount('healed')>=1?'战斗治疗 '+Math.round(amount('healed')):'',amount('damage')>=1?'伤害 '+Math.round(amount('damage')):''].filter(Boolean).join(' · ');
 }
 function phase10BankSquadTrip(){
   const note=phase10SquadReport(phase5RoleStats,phase10SquadTrip);
@@ -232,6 +232,25 @@ function phase10ResolveGear(chick,item){
     return any;
   };
   switch(item.id){
+    case 'bramble-line':{
+      let foe=null,best=(160+level*22)**2;
+      for(const f of foxes){
+        // Don't spend it during pickup. The fox has to be moving, the
+        // guardian must be close enough to follow, and a capture gets at
+        // most one snare no matter how many equipment slots carry it.
+        if(!f.carrying||f.dead||f.health<=0||f.phase4gKind==='boss'||
+           f.phase4jPickupFor>0||f.phase13SnareUntil||distanceSquared(f,player)>240**2)continue;
+        const gap=distanceSquared(f,chick);
+        if(gap>=best||!phase4jLineClear(chick.x,chick.y,f.x,f.y,5))continue;
+        foe=f;best=gap;
+      }
+      if(!foe)return false;
+      foe.phase13SnareUntil=elapsed+.78+.27*level;
+      phase5RoleStats.snares++;
+      phase5RolePing(foe,'绊慢叼鸡狐','#d7e8a0',item.id);
+      phase10SquadAction(chick,foe,item.id,false);
+      return true;
+    }
     case 'hookbow':{
       let foe=null,best=(245+level*23)**2;
       for(const f of foxes){
@@ -555,7 +574,7 @@ function phase5UpdateGearCombat(dt){
 function phase5GearLootReward(event,choice){
   // This wrapper retains the original event XP/health and adds a useful item.
   if(event?.id==='chest'&&event.status==='active'){
-    const type=PHASE5_GEAR[Math.floor(Math.random()*PHASE5_GEAR.length)];
+    const type=PHASE5_LOOT_GEAR[Math.floor(Math.random()*PHASE5_LOOT_GEAR.length)];
     const level=choice==='risk'&&Math.random()<.3?2:1;
     phase5AddItem(type.id,level);
   }
@@ -574,7 +593,7 @@ currentSkillDefinitions=function phase5EquipmentSkills(){
 const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
-  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,healed:0});
+  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0});
   phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;
   phase5GearResetBase();
@@ -636,7 +655,7 @@ drawWorld=function drawPhase5GearFields(){
     }else{
       context.beginPath();context.moveTo(cue.fromX,cue.fromY);
       context.lineTo(cue.toX,cue.toY);context.stroke();
-      if(cue.item==='frost'||cue.item==='pulse'){
+      if(cue.item==='frost'||cue.item==='pulse'||cue.item==='bramble-line'){
         context.beginPath();context.arc(cue.toX,cue.toY,7+(1-f)*13,0,Math.PI*2);context.stroke();
       }
     }

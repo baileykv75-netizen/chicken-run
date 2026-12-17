@@ -398,10 +398,15 @@ drawWorld=function drawPhase4jWorld(){
     if(fox.phase4gKind && typeof stage4d2DrawImage==='function')
       stage4d2DrawImage('chick',-facing.y*13,facing.x*13-5,25,25,0);
     // Draw after the bush canopy for both regular and elite abductors.
-    roundedRectangle(-31,-60,62,19,7,'rgba(91,47,37,.94)');
+    const snared=fox.phase13SnareUntil>elapsed;
+    if(snared){
+      context.strokeStyle='#d7e8a0';context.lineWidth=2;
+      context.beginPath();context.ellipse(0,10,(fox.radius||14)+6,8,0,0,Math.PI*2);context.stroke();
+    }
+    roundedRectangle(-31,-60,62,19,7,snared?'rgba(58,70,42,.96)':'rgba(91,47,37,.94)');
     context.font='bold 12px sans-serif';context.textAlign='center';
     context.textBaseline='middle';context.fillStyle='#fff2bc';
-    context.fillText(fox.phase4jPickupFor>0?'截住它':'追击救鸡',0,-50);
+    context.fillText(fox.phase4jPickupFor>0?'截住它':snared?'趁慢救鸡':'追击救鸡',0,-50);
     context.rotate(Math.atan2(facing.y,facing.x));
     context.beginPath();context.moveTo(39,0);context.lineTo(30,-6);
     context.lineTo(30,6);context.closePath();context.fill();
@@ -608,7 +613,8 @@ function phase4jUpdateCarryingFox(fox,dt,speedScale=1.08) {
   const waypoint=plan.path[0]||plan.target;
   const dx=waypoint.x-fox.x,dy=waypoint.y-fox.y,d=Math.hypot(dx,dy);
   if(d>0.01){
-    const velocity=Math.min(d,fox.speed*speedScale*dt);
+    const slow=fox.phase13SnareUntil>elapsed?.45:1;
+    const velocity=Math.min(d,fox.speed*speedScale*slow*dt);
     const x=fox.x,y=fox.y;
     phase4jMoveEntity(fox,x+dx/d*velocity,y+dy/d*velocity,r);
     const moved=Math.hypot(fox.x-x,fox.y-y);

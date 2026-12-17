@@ -224,8 +224,15 @@ const PHASE5_GEAR = Object.freeze([
   {
     id:'return-scythe',name:'回镰',category:'火力',icon:'☾',cost:35,cooldown:2.2,
     description:'小鸡投出弧镰，去时扫前方，片刻后折返当前站位，能借走位改变回程刀路。'
+  },
+  {
+    id:'bramble-line',name:'拦逃藤索',category:'控制',icon:'⤳',cost:29,cooldown:8,shopOnly:true,
+    description:'只绊住正在叼鸡逃跑的狐狸。每次抓捕只能绊一次，不造成伤害，也不会自动救回小鸡。'
   }
 ]);
+// Rescue gear needs multiple deployed chicks; intentional purchase leaves
+// the early random reward pool unchanged.
+const PHASE5_LOOT_GEAR=Object.freeze(PHASE5_GEAR.filter(gear=>!gear.shopOnly));
 const PHASE5_GEAR_BY_ID = Object.fromEntries(PHASE5_GEAR.map(g=>[g.id,g]));
 
 // Read the actual loadout. Advice should teach a combat decision, not advertise
@@ -234,6 +241,7 @@ function phase8LoadoutAdvice(chick){
   if(!chick)return '';
   const ids=new Set(phase5ChickItems(chick).map(item=>item.id));
   const has=id=>ids.has(id);
+  if(has('bramble-line'))return '藤索留给叼走队友的狐狸。守卫得在附近；绊住后要回头追打，或用重锤把小鸡震下来。';
   if(has('hookbow')&&(has('frost')||has('pulse')))return '打断 → 拉回：用冰霜或脉冲留出破绽，牵索弩把狐狸拉回冷兵器反击距离。';
   if(has('return-scythe'))return '回镰去回都能打。投出后向侧边走，小鸡跟位，回程会换一条刀路。';
   if(has('hookbow'))return '牵索弩只拉已经扑空、被击晕的目标，不会把正在冲锋的狐狸拖进人堆。';

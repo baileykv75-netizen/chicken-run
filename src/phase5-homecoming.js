@@ -110,7 +110,7 @@ function phase5TryAttackChick(fox, chick) {
   chick.carriedBy=fox;
   chick.downedFor=0;chick.reviveProgress=0;
   fox.target=null;
-  fox.phase4jEscape=null;fox.phase4jEscapeFacing=null;fox.phase4jPickupFor=.65;
+  fox.phase4jEscape=null;fox.phase4jEscapeFacing=null;fox.phase4jPickupFor=.65;fox.phase13SnareUntil=0;
   phase4iMessage('狐狸叼走了小鸡！击败它，或用重锤震落小鸡');
   addParticles(fox.x,fox.y,'!',2);
   playTone(170,.1,.04,'sawtooth');

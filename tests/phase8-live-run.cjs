@@ -17,6 +17,7 @@ const itinerary=(process.env.ROUTES||'').split(',');
 const payCare=process.env.CARE==='1';
 const tactical=process.env.REACT==='1';
 const hunt=process.env.HUNT==='1';
+const addRescueGear=process.env.RESCUE_KIT==='1';
 const target=Number(process.env.TRIPS||9);
 const touch=process.env.TOUCH_MODE==='1',rate=Number(process.env.CPU_RATE||1);
 const kit={hammer:'armor',sword:'rotary',spear:'frost'}[weapon];
@@ -63,13 +64,13 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
    for(const key of [...held])if(!desired.includes(key)){await page.keyboard.up(key);held.delete(key);}
    for(const key of desired)if(!held.has(key)){await page.keyboard.down(key);held.add(key);}
   }
-  let announced=-1,reported=0,pauseDone=false,rested=-1,recalled=false,cared=-1,carePurchases=0;
+  let announced=-1,reported=0,pauseDone=false,rested=-1,recalled=false,cared=-1,carePurchases=0,rescueKit=null;
  const reactions={sidestep:0,sidestepBrute:0,pursue:0,help:0,hunt:0};
  let visibleOpening=false;
   const end=Date.now()+360000;
   let summary={};
   while(Date.now()<end){
-   summary=await page.evaluate(({target,rested,itinerary,payCare,tactical,hunt})=>{
+   summary=await page.evaluate(({target,rested,itinerary,payCare,tactical,hunt,canAddRescueKit})=>{
     const headTrace=window.liveHeadTrace||={seen:new WeakSet(),tells:new WeakSet(),opened:new WeakSet(),heads:0,warned:0,opens:0};
     for(const f of foxes){
       if(f.dead||f.type!=='brute'||!phase12RiskLeader(f)||!phase4jVisible(f,0))continue;
@@ -87,6 +88,11 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     const patient=chicks.find(c=>c.health<c.maxHealth*.64&&phase10FieldCareCost(c)>0&&phase5.gold>=phase10FieldCareCost(c));
     if(patient)report.care=patient.id;
    }
+    if(canAddRescueKit&&report.near&&report.n>=1&&!phase5.carried&&!phase5.dropped){
+      const spare=chicks.find(c=>c.id!==0&&c.atCoop&&!c.lost);
+      const item=phase5Arsenal.items.find(i=>i.id==='bramble-line'&&i.level===1&&i.ownerId===null);
+      if(spare&&(item||phase5.gold>=29))report.rescueCandidate={chick:spare.id,uid:item?.uid||0};
+    }
     const needRation=player.health<player.maxHealth*.46&&phase5.gold>=12&&!phase5.carried&&!phase5.dropped&&rested!==report.n;
     const preferred=itinerary[report.n]||(report.n===2?'cover':report.n===4?'risk':'short');
     const available=phase5.eggs.find(e=>e.route===preferred)||phase5.eggs[0];
@@ -159,7 +165,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     const aim=mover.witness?.[0]||goal;
     const d=phase4jSteer(mover,aim.x,aim.y);
     return {...report,v:d,needRation,react:goal===rescue?'pursue':goal===duel?'hunt':'',route:!phase5.carried&&!phase5.dropped&&!needRation?available.route:''};
-   },{target,rested,itinerary,payCare,tactical,hunt});
+   },{target,rested,itinerary,payCare,tactical,hunt,canAddRescueKit:addRescueGear&&!rescueKit});
    if(summary.state==='result'||summary.n>=target||summary.safe>=10)break;
    if(summary.n!==reported){
      reported=summary.n;console.log(JSON.stringify({checkpoint:reported,...summary,v:undefined}));
@@ -181,6 +187,20 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     assert.equal(await page.evaluate(()=>state),'paused');
     await (touch?press(page.locator('#resumeButton')):page.keyboard.press('Escape'));
     continue;
+   }
+   if(summary.rescueCandidate){
+    const {chick,uid}=summary.rescueCandidate;
+    await keys();await press(shop);
+    let item=uid;
+    if(!item){
+      for(const a of ['tab:buy','category:控制','preview:bramble-line'])assert(await click(a),a);
+      await press(page.locator('.p5-detail [data-action="buy:bramble-line"]:enabled'));
+      item=await page.evaluate(()=>phase5Arsenal.items.find(i=>i.id==='bramble-line'&&i.level===1&&i.ownerId===null)?.uid);
+    }
+    for(const a of ['tab:equip','select:'+chick,'equip:'+item,'deploy:'+chick,'close'])assert(await click(a),a);
+    assert(await page.evaluate(({chick,item})=>chicks.some(c=>c.id===chick&&!c.atCoop&&c.equipment.includes(item)),{chick,item}));
+    rescueKit={chick,item,trip:summary.n};
+    console.log('Rescue kit dispatched',JSON.stringify(rescueKit));continue;
    }
    if(payCare&&summary.care!==undefined&&cared!==summary.n){
     cared=summary.n;await keys();await press(shop);
@@ -210,7 +230,8 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
    await wait(250);
   }
   const endState=await page.evaluate(()=>({state,safe:phase5SafeCount(),hp:Math.round(player.health)}));
-  console.log('Live result',JSON.stringify({seed,weapon,touch,rate,worldline,summary,recalled,endState,carePurchases,tactical,hunt,reactions,visibleOpening}));
+  console.log('Live result',JSON.stringify({seed,weapon,touch,rate,worldline,summary,recalled,endState,carePurchases,rescueKit,tactical,hunt,reactions,visibleOpening}));
+  if(addRescueGear)assert(rescueKit,'no rescue gear purchased or deployed');
   if(worldline)assert.equal(summary.worldline,worldline,'chosen draft branch was not reached');
   assert(summary.n>=target||endState.safe>=10,'did not complete expected trips');
   assert.deepEqual(faults,[]);
