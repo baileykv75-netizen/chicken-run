@@ -430,7 +430,9 @@ function phase5AdjustPressure(){
 }
 function phase5Difficulty(){
   const progress=phase6Progress();
-  const equipped=chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy)
+  // Downed teammates retain their gear but contribute no firepower. Count it
+  // again once they get back up, rather than penalizing the rescue attempt.
+  const equipped=chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&c.health>0)
     .reduce((sum,c)=>sum+(c.equipment?.length||0),0);
   const base=1+progress*.10+Math.min(.20,Math.max(0,(player?.level||1)-1)*.025);
   const measured=phase4f?Math.max(.9,Math.min(1.7,phase4f.multiplier)):1;

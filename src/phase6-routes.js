@@ -84,7 +84,10 @@
   function pressureStep({score=36, round=0, active=false, carrying=false,
     health=1, damage=0, kills=0, grabs=0, losses=0}={}) {
     const progress=Math.min(8,trip(round));
-    if (health<=.30) return {score:Math.max(22,score-12),reason:'守卫重伤，减缓后续增援'};
+    // A fresh hit or loss still counts if the guardian just crossed the gate.
+    // The unchanged HP reading from a past hit isn't a new setback at rest.
+    if (health<=.30 && (active||damage>0||grabs||losses))
+      return {score:Math.max(22,score-12),reason:'守卫重伤，减缓后续增援'};
     if (grabs||losses||damage>=.19) return {score:Math.max(24,score-9),reason:'护送受挫，减缓后续增援'};
     if (!active) return {score,reason:'鸡棚不加压，现有追兵不会消失'};
     const clean=health>=.68&&damage<.09&&(kills>=2||carrying);

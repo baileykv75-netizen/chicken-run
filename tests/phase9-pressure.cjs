@@ -45,12 +45,28 @@ const {resolve}=require('node:path');
     player.health=player.maxHealth*.24;phase4f.damage=26;phase5AdjustPressure();
     const eases=phase4f.pressure<stronger&&pursuer.health===savedHp;
     const quiet=phase4f.pressure;
+    // The old injury is real, but waiting safely does not cool the director again.
+    Object.assign(player,{x:coop.x,y:coop.y});
+    Object.assign(pursuer,{x:coop.x+488,y:coop.y});
+    phase5AdjustPressure();phase5AdjustPressure();phase5AdjustPressure();
+    const quietWound=phase4f.pressure===quiet;
+    phase4f.damage=.02*player.maxHealth;phase5AdjustPressure();
+    const newHitCool=phase4f.pressure===Math.max(22,quiet-12);
+    const cooled=phase4f.pressure;phase5AdjustPressure();
+    const newHitOnce=phase4f.pressure===cooled;
     player.health=player.maxHealth;
+    const escort=chicks[0];
+    escort.atCoop=false;escort.equipment=[1,2,3,4];escort.health=0;
+    const disabled=phase5Difficulty();
+    escort.health=1;
+    const healthyEquipment=phase5Difficulty()>disabled;
+    escort.atCoop=true;escort.equipment=[];
+    const downedGearNotCounted=phase5Difficulty()===disabled;
     const other=phase5.eggs.find(e=>e.route==='risk');
     Object.assign(player,{x:other.x,y:other.y});phase5.carried=other;
     phase5TriggerAmbush();
     const oldOrderEnds=pursuer.phase6Run!==phase5.runs&&foxes.includes(pursuer);
-    return {survived,closed,legitimate,keptPressure,stillChases,quietCoop,rises,eases,oldOrderEnds,
+    return {survived,closed,legitimate,keptPressure,stillChases,quietCoop,rises,eases,quietWound,newHitCool,newHitOnce,healthyEquipment,downedGearNotCounted,oldOrderEnds,
       samples:[score,stronger,quiet]};
   });
   const {samples,...checks}=got;
