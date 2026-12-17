@@ -64,7 +64,7 @@ const phase7RouteChoice=(()=>{
   }
   function caption(){
     const egg=selected();
-    return egg?'已选 '+numbers[routes.indexOf(egg.route)]+' '+egg.label+' · +'+egg.bonus+' 金'+(egg.landmark?' · '+egg.landmark:''):'';
+    return egg?numbers[routes.indexOf(egg.route)]+' '+egg.label+' +'+egg.bonus+' 金'+(egg.landmark?' · '+egg.landmark:''):'';
   }
   return {selected,sync,caption};
 })();
@@ -172,31 +172,55 @@ const phase7DrawMap = (() => {
   }
   function drawLabels(c){
     if(!labels.length||window.innerWidth<700||window.innerHeight<=460)return;
-    c.font='bold 9.5px "Microsoft YaHei",sans-serif';
-    c.textBaseline='middle';c.textAlign='center';c.lineJoin='round';
-    c.lineWidth=3.4;c.strokeStyle='#fff6cef0';c.fillStyle='#605238';
     for(const name of labels){
       let pos=name;
       if(blocked(pos))pos=name.above;
       if(pos.y<9||blocked(pos))continue;
-      c.strokeText(name.label,pos.x,pos.y);c.fillText(name.label,pos.x,pos.y);
+      // Keep the original fractional origin inside the print. Composite at
+      // a whole backing-store pixel to avoid a second antialiasing pass.
+      const left=Math.floor(pos.x*2)/2-22,top=Math.floor(pos.y*2)/2-8;
+      if(!pos.print){
+        const tile=document.createElement('canvas');
+        tile.width=88;tile.height=32;
+        const t=tile.getContext('2d');
+        t.scale(2,2);t.font='bold 9.5px "Microsoft YaHei",sans-serif';
+        t.textBaseline='middle';t.textAlign='center';t.lineJoin='round';
+        t.lineWidth=3.4;t.strokeStyle='#fff6cef0';t.fillStyle='#605238';
+        t.strokeText(name.label,pos.x-left,pos.y-top);t.fillText(name.label,pos.x-left,pos.y-top);
+        pos.print=tile;
+      }
+      c.drawImage(pos.print,left,top,44,16);
     }
   }
   function markEgg(c,egg,dropped){
     if(!egg)return;
-    const x=px(egg.x),y=py(egg.y);
-    c.save();c.translate(x,y);
+    const key=dropped?'!':egg.route;
+    const color=dropped?'#b43830':egg.color||'#8e5a28';
+    const x=px(egg.x),y=py(egg.y),cached=seals[key];
+    if(!cached||cached.color!==color||cached.x!==x||cached.y!==y){
+      const left=Math.floor(x*2)/2-11,top=Math.floor(y*2)/2-12;
+      seals[key]={x,y,left,top,color,stamp:paintSeal(key,color,x-left,y-top)};
+    }
+    const seal=seals[key];
+    c.drawImage(seal.stamp,seal.left,seal.top,22,24);
+  }
+  const seals=Object.create(null);
+  function paintSeal(key,color,dx,dy){
+    const stamp=document.createElement('canvas');
+    stamp.width=44;stamp.height=48;
+    const c=stamp.getContext('2d');
+    c.setTransform(2,0,0,2,2*dx,2*dy);
     c.beginPath();
     c.moveTo(0,-9);c.bezierCurveTo(-5,-9,-8,-2,-8,2);
     c.bezierCurveTo(-8,12,8,12,8,2);c.bezierCurveTo(8,-2,5,-9,0,-9);
     c.closePath();
     c.strokeStyle=paper;c.lineWidth=4;c.stroke();
-    c.fillStyle=dropped?'#b43830':egg.color||'#8e5a28';c.fill();
+    c.fillStyle=color;c.fill();
     c.strokeStyle=ink;c.lineWidth=1.25;c.stroke();
     c.fillStyle='#fffbea';c.font='bold 12px sans-serif';
     c.textAlign='center';c.textBaseline='middle';
-    c.fillText(dropped?'!':numbers[egg.route]||'',0,1.5);
-    c.restore();
+    c.fillText(key==='!'?'!':numbers[key]||'',0,1.5);
+    return stamp;
   }
   window.addEventListener('resize',()=>{resized=true;});
   return function phase7DrawMap(){

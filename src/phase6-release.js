@@ -195,6 +195,7 @@ defeatFox=function breakRoutePack(fox){
   if(!leader||!fox.dead||!phase6.brokenPacks)return;
   const key=phase6PackKey(fox),until=elapsed+1.7;
   phase6.brokenPacks.set(key,until);
+  if(typeof phase5RunStats!=='undefined')phase5RunStats.brokenPacks++;
   for(const other of foxes){
     if(other.dead||other.carrying||other.phase6Order?.role!=='pincer'||
        phase6PackKey(other)!==key)continue;

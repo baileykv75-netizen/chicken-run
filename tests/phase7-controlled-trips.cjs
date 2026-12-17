@@ -11,7 +11,7 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
  try{
-  const base={seed:'FARM-PR-01',name:'same-build',weapon:'sword',gear:'rotary',high:true,stopAtThree:true};
+  const base={seed:process.env.PAIRED_SEED||'FARM-MEADOW',name:'same-build',weapon:'sword',gear:'rotary',high:true,stopAtThree:true};
   const profiles=[
    {...base, route:'cover'},
    {...base, route:'risk'},
@@ -68,10 +68,14 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
           help('ration');last=elapsed;
         }
         if(phase5.deliveries===2&&phase5NearCoop()&&!before&&opt.stopAtThree){
-          before=true;
-          const unit=chicks.find(c=>!c.atCoop&&!c.lost&&!c.carriedBy&&phase5ChickItems(c).length>0);
+          const unit=chicks.find(c=>!c.atCoop&&!c.lost&&phase5ChickItems(c).length>0);
           if(!unit)throw Error('Controlled comparison lost its escort before departure');
-          if(!phase5RecallChick(unit)) throw Error('Controlled comparison escort out of coop range');
+          if(unit.carriedBy)return unit.carriedBy;
+          if(!phase5RecallChick(unit)){
+            if(elapsed>38)throw Error('Controlled comparison escort never reached coop');
+            return phase5Coop();
+          }
+          before=true;
           const old=phase5ChickItems(unit)[0];
           if(opt.compareGear){
             // Same play before the branch point. Use inventory APIs in this

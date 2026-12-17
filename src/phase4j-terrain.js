@@ -576,6 +576,11 @@ function phase4jFinishCapture(fox) {
   const chick=fox.carrying;
   if(!chick)return;
   chick.lost=true;chick.carriedBy=null;fox.carrying=null;
+  const lostEquipment=chick.equipment?.length||0;
+  if(typeof phase5RunStats!=='undefined'){
+    phase5RunStats.gearLost+=lostEquipment;
+    if(lostEquipment)phase4iMessage('小鸡被带出牧场 · 损失装备 '+lostEquipment+' 件');
+  }
   fox.dead=true;fox.health=0;fox.phase4jEscape=null;
   addParticles(fox.x,fox.y,'💨',4);
   playTone(130,.12,.045,'sawtooth');

@@ -320,16 +320,18 @@ function phase4gUpdateElite(fox, dt) {
     }
     if(fox.phase4gMode==='callTell'){
       if(fox.phase4gClock>=.88){
+        let rallied=false;
         for(const nearby of foxes){
           if(nearby===fox||!phase4gAlive(nearby)||nearby.phase4gKind==='boss'||nearby.carrying)continue;
           if((nearby.x-fox.x)**2+(nearby.y-fox.y)**2<205**2&&
             phase4jLineClear(fox.x,fox.y,nearby.x,nearby.y,3)){
-            nearby.phase4gHasteFor=Math.max(nearby.phase4gHasteFor||0,2.1);
+            nearby.phase4gHasteFor=Math.max(nearby.phase4gHasteFor||0,2.1);rallied=true;
           }
         }
         if(!fox.phase8Called&&Math.hypot(player.x-fox.x,player.y-fox.y)>115){
-          fox.phase8Called=phase4gSpawnMinions(1,fox)>0;
+          fox.phase8Called=phase4gSpawnMinions(1,fox)>0;rallied||=fox.phase8Called;
         }
+        if(rallied&&fox.phase5Ambush&&fox.phase6Route==='risk')phase5RunStats.ralliedPacks++;
         addParticles(fox.x,fox.y,'♪',4);
         playTone(520,.11,.035,'triangle');
         fox.phase4gMode='recover';fox.phase4gClock=0;

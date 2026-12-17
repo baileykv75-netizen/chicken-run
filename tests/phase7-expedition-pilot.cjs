@@ -11,7 +11,12 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
  try{
   const matrix=process.argv.includes('--matrix');
-  const profiles=matrix?['FARM-PR-01','FARM-PR-02','FARM-WEEKEND'].flatMap(seed=>
+  const kits=process.argv.includes('--kits');
+  const profiles=kits?['FARM-PR-02','FARM-WEEKEND','FARM-MEADOW'].flatMap(seed=>[
+   {seed,name:'稳护',weapon:'hammer',gear:'armor',route:'short',items:['heal','rotary','thorns'],tactical:true},
+   {seed,name:'控场',weapon:'spear',gear:'frost',route:'cover',items:['pulse','sniper','trap'],tactical:true},
+   {seed,name:'追击',weapon:'sword',gear:'rotary',route:'risk',items:['armor','sniper','echo'],tactical:true},
+  ]):matrix?['FARM-PR-01','FARM-PR-02','FARM-WEEKEND'].flatMap(seed=>
    [['sword','rotary'],['spear','frost'],['hammer','armor']].flatMap(([weapon,gear])=>
     ['short','cover','risk'].map(route=>({seed,name:route,weapon,gear,route,high:route==='risk',tactical:true})))):[
    {seed:'FARM-PR-01',name:'稳护',weapon:'hammer',gear:'armor',high:false,tactical:true},
@@ -47,8 +52,51 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
       const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
       let count=0,relative,prevGoal='',last=elapsed,lastX=player.x,lastY=player.y,stuck=0,
           move={x:player.x,y:player.y,radius:player.radius, phase4jTurn:1},captures=0,wasTaken=0;
-      let finalWait=-Infinity;
+      let finalWait=-Infinity, spent=0, upgraded=0, lastSupply=-1;
+      const decisions=[];
       help('starter');
+      function outfit(escort){
+        if(!opt.items||phase5.deliveries===lastSupply||!phase5NearCoop()||
+           phase5SafeCount()>=8||phase5.deliveries<1||phase5.gold<24)return;
+        if(escort&&!phase5WithinRecallRange(escort))return;
+        lastSupply=phase5.deliveries;
+        take('#phase5ShopButton');
+        if(!phase5Arsenal.shopOpen)return;
+        const oldGold=phase5.gold;
+        take('[data-action="tab:equip"]');
+        if(escort)take('[data-action="recall:'+escort.id+'"]:enabled');
+        const chick=escort?.atCoop?escort:phase5SelectedChick();
+        if(chick){
+          take('[data-action="select:'+chick.id+'"]');
+          if(chick.health<chick.maxHealth*.65)take('[data-action="heal"]:enabled');
+          const wishes=escort?opt.items:[opt.gear,...opt.items];
+          for(const id of wishes){
+            if(chick.equipment.length>=4)break;
+            if(phase5ChickHas(chick,id).length)continue;
+            let item=phase5Arsenal.items.find(i=>i.id===id&&i.ownerId===null&&i.level<=chick.trainingLevel);
+            if(!item&&phase5.gold>=PHASE5_GEAR_BY_ID[id].cost+8){
+              take('[data-action="tab:buy"]');
+              take('[data-action="category:'+PHASE5_GEAR_BY_ID[id].category+'"]');
+              take('[data-action="buy:'+id+'"]:enabled');
+              item=phase5Arsenal.items.find(i=>i.id===id&&i.ownerId===null&&i.level<=chick.trainingLevel);
+            }
+            take('[data-action="tab:equip"]');
+            if(item)take('[data-action="equip:'+item.uid+'"]:enabled');
+          }
+          if(chick.equipment.length>=2&&phase5.gold>=68&&chick.trainingLevel===1)take('[data-action="level"]:enabled');
+          const first=phase5ChickItems(chick).find(i=>i.level===1);
+          if(first&&chick.trainingLevel>=2&&phase5.gold>=33){
+            take('[data-action="upgrade:'+first.uid+'"]:enabled');
+            if(first.level>1)upgraded++;
+          }
+          if(chick.equipment.length)take('[data-action="deploy:'+chick.id+'"]');
+          if(oldGold>phase5.gold){
+            spent+=oldGold-phase5.gold;
+            decisions.push({after:phase5.deliveries,cost:oldGold-phase5.gold,kit:phase5ChickItems(chick).map(i=>i.id+'@'+i.level)});
+          }
+        }
+        take('[data-action="close"]');
+      }
       function readGoal(){
         const escort=chicks.find(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&c.equipment?.length);
         if(phase5SafeCount()===9&&escort&&!phase5.carried&&!phase5.dropped){
@@ -65,6 +113,7 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
         if(!opt.high&&phase5NearCoop()&&player.health<player.maxHealth*.52&&elapsed-last>1){
           help('ration');last=elapsed;
         }
+        outfit(escort);
         const routes=opt.route&&phase5.deliveries>=2?
           (opt.tactical&&player.health<.52*player.maxHealth?['short','cover','risk']:[opt.route,'cover','short','risk']):
           opt.high?(phase5.deliveries<2?['short','cover','risk']:['risk','cover','short']):
@@ -116,6 +165,7 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
           dropped:phase5RunStats.eggDrops,routes:phase5RunStats.routes,
           rescues:phase5RunStats.rescued+phase5RunStats.revives,
           roles:{...phase5RoleStats},hits:phase5RunStats.hits||{},tells:phase5RunStats.foxTells||{},escortHits:phase5RunStats.chickStrikes||{},health:Math.round(player.health),
+          ...(opt.items?{spent,upgraded,left:phase5.gold,decisions}:{}),
           seconds:Math.round(elapsed),ticks:count,terminal:[Math.round(player.x),Math.round(player.y)]};
       } finally {Math.random=previousRand;joystick.x=joystick.y=0;}
     },profile);
@@ -124,6 +174,12 @@ const path=resolve(process.argv[2]||'chicken-run-offline.html');
     await page.close();
   }
   assert(results.some(r=>r.result==='win'),'script must complete at least one run');
+  if(kits){
+    for(const profile of ['稳护','控场','追击']){
+      const runs=results.filter(r=>r.profile===profile);
+      assert.ok(runs.some(r=>r.spent>0&&r.decisions.some(d=>d.kit.length>=2)), 'no actual purchased kit for '+profile);
+    }
+  }
   if(matrix){
    for(const weapon of ['sword','spear','hammer'])assert(results.some(r=>r.weapon===weapon&&r.result==='win'),'matrix needs a completed '+weapon+' run');
   }

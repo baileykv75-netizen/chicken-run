@@ -48,6 +48,8 @@ const url=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
                !phase5ShopPanel.querySelector('.p5-body').inert||
                panel.scrollWidth>panel.clientWidth+1)result.errors.push(id);
             click('detail:none');
+            if(!button.isConnected||document.activeElement!==button||
+               phase5ShopPanel.querySelector('.p5-body').inert)result.errors.push(id+':preview rebuilt');
           }
         }
         click(categories[0]);
@@ -108,8 +110,33 @@ const url=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
       assert.deepEqual(await page.evaluate(()=>[document.activeElement.dataset.action,...['.p5-body','.p5-inventory'].map(q=>phase5ShopPanel.querySelector(q).scrollTop)]),prior);
       assert.ok(prior[1]+prior[2]>0,'the test should reach the bottom of the bag');
       assert.deepEqual(await page.evaluate(()=>[...phase5ShopPanel.querySelectorAll('.p5-pages,.p5-body,.p5-roster,.p5-slot,.p5-inventory-row')].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className)),[]);
+      // Looking up a card should preserve the live bag. Changing an item must
+      // update both layers, not leave a stale list beneath the detail sheet.
+      await action('tab:sell');
+      const actions=await page.evaluate(()=>{
+        const free=phase5Arsenal.items.find(item=>!item.ownerId&&item.level===1);
+        const uid=free.uid, startGold=phase5.gold;
+        const panel=phase5ShopPanel;
+        const click=(action,scope=panel)=>scope.querySelector('[data-action="'+action+'"]').click();
+        const list=panel.querySelector('.p5-sell-list');
+        click('detail:'+uid);
+        const preserved=list.isConnected;
+        click('upgrade:'+uid,panel.querySelector('.p5-detail'));
+        const upgraded=!list.isConnected&&free.level===2&&phase5.gold===startGold-25&&
+          panel.querySelector('.p5-detail').textContent.includes('Lv.2');
+        const price=Math.floor(phase5GearValue(free)*.65);
+        click('sell:'+uid,panel.querySelector('.p5-detail'));
+        const sold=!phase5FindItem(uid)&&!panel.querySelector('.p5-detail')&&
+          !panel.querySelector('[data-action="detail:'+uid+'"]')&&
+          !panel.querySelector('.p5-body').inert&&phase5.gold===startGold-25+price;
+        return {preserved,upgraded,sold};
+      });
+      assert.deepEqual(actions,{preserved:true,upgraded:true,sold:true});
       await action('close');
       assert.equal(await page.evaluate(()=>state==='playing'&&phase5ShopShade.hidden),true);
+      await press('#pauseButton');
+      await press('#restartFromPauseButton');
+      assert.equal(await page.evaluate(()=>phase5ShopPanel.childElementCount),0);
       assert.deepEqual(errors,[]);
       await page.close();
       console.log(width+'px shop: 24 previews, paid purchase, dispatch, recall, tier order and focus restoration OK');

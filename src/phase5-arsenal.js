@@ -462,15 +462,29 @@ function phase5ShopProduct(type){
     '<span class="p5-description">'+type.description+'</span></span></button>'+
     phase5ShopCard('购买 '+phase5Coins(type.cost),'buy:'+type.id,phase5.gold<type.cost,'p5-primary')+'</div>';
 }
-function phase5ShopRender(){
+function phase5ShopRender(detailOnly=false){
   if(!phase5Arsenal.shopOpen)return;
+  const tab=phase5Arsenal.tab;
+  const preview=tab==='buy'&&PHASE5_GEAR_BY_ID[phase5PreviewId];
+  const detail=preview||phase5FindItem(phase5Arsenal.detailId);
+  const overlay=detail?'<div class="p5-curtain">'+(preview?phase5PreviewGear(preview):phase5GearDetails(detail))+'</div>':'';
+  const focus=phase5ShopPanel.querySelector('.p5-detail')&&!detail?
+    phase5ShopPanel.dataset.detailOrigin:document.activeElement?.dataset.action;
+  // Reading a card does not mutate the roster. Preserve the actual list nodes
+  // and their scroll positions; buying, selling, swapping, etc. still rebuild.
+  const pages=detailOnly&&phase5ShopPanel.querySelector('.p5-pages');
+  if(pages){
+    pages.querySelector('.p5-curtain')?.remove();
+    if(overlay)pages.insertAdjacentHTML('beforeend',overlay);
+    phase5ShopFocus(detail,focus);
+    return;
+  }
   const selected=phase5SelectedChick();
   if(selected)phase5Arsenal.selectedId=selected.id;
   const survivors=chicks.filter(c=>c.atCoop&&!c.lost);
   const held=selected?phase5ChickItems(selected):[];
   const available=phase5Arsenal.items.filter(item=>item.ownerId===null)
     .sort((a,b)=>b.level-a.level||a.id.localeCompare(b.id)||a.uid-b.uid);
-  const tab=phase5Arsenal.tab;
   const rationCost=Math.max(2,Math.ceil((player.maxHealth-player.health)/5));
   let html='<div class="p5-paper-mark" aria-hidden="true"><img src="./assets/scenery/fence.svg" alt=""><img src="./assets/scenery/hay-bale.svg" alt="">'+phase5ChickPortrait+'</div>'+
     '<div class="p5-top"><h2><img src="./assets/scenery/coop.svg" alt="">鸡棚整备</h2>'+
@@ -503,18 +517,17 @@ function phase5ShopRender(){
     html+='</div>';
   }
   html+='</div>';
-  const preview=tab==='buy'&&PHASE5_GEAR_BY_ID[phase5PreviewId];
-  const detail=preview||phase5FindItem(phase5Arsenal.detailId);
-  if(detail)html+='<div class="p5-curtain">'+(preview?phase5PreviewGear(preview):phase5GearDetails(detail))+'</div>';
+  html+=overlay;
   // Actions rebuild the view, not the player's place in the roster or bag.
   const scrolls=[...phase5ShopPanel.querySelectorAll('.p5-body,.p5-chicks,.p5-inventory,.p5-detail')].map(el=>el.scrollTop);
   const sameTab=phase5ShopPanel.querySelector('.p5-body')?.dataset.page===tab;
-  const focus=phase5ShopPanel.querySelector('.p5-detail')&&!detail?
-    phase5ShopPanel.dataset.detailOrigin:document.activeElement?.dataset.action;
   phase5ShopPanel.innerHTML='<div class="p5-pages">'+html+'</div>';
   if(sameTab)phase5ShopPanel.querySelectorAll('.p5-body,.p5-chicks,.p5-inventory,.p5-detail').forEach((el,i)=>{el.scrollTop=scrolls[i]||0;});
+  phase5ShopFocus(detail,focus);
+}
+function phase5ShopFocus(detail,focus){
+  phase5ShopPanel.querySelectorAll('.p5-top,.p5-tabs,.p5-body').forEach(node=>{node.inert=!!detail;});
   if(detail){
-    phase5ShopPanel.querySelectorAll('.p5-top,.p5-tabs,.p5-body').forEach(node=>{node.inert=true;});
     phase5ShopPanel.querySelector('.p5-detail [data-action="detail:none"]').focus({preventScroll:true});
   }else if(focus){
     const target=[...phase5ShopPanel.querySelectorAll('button:not(:disabled)')].find(el=>el.dataset.action===focus);
@@ -532,7 +545,7 @@ window.addEventListener('keydown',ev=>{
   if(!phase5Arsenal.shopOpen)return;
   if(ev.key==='Escape'){
     ev.preventDefault();ev.stopImmediatePropagation();
-    if(phase5ShopPanel.querySelector('.p5-detail')){phase5Arsenal.detailId=null;phase5PreviewId=null;phase5ShopRender();return;}
+    if(phase5ShopPanel.querySelector('.p5-detail')){phase5Arsenal.detailId=null;phase5PreviewId=null;phase5ShopRender(true);return;}
     phase5ShopClose();phase5ShopButton.focus();
   }else if(ev.key===' '){
     ev.preventDefault();ev.stopImmediatePropagation();
@@ -619,10 +632,13 @@ phase5ShopPanel.addEventListener('click',ev=>{
   else if(action==='level')phase5UpgradeChick(selected);
   else if(action==='heal')phase5HealChick(selected);
   if(action.startsWith('tab:')||action.startsWith('equip:')||action.startsWith('sell:'))phase5Arsenal.detailId=null;
-  phase5ShopRender();
+  phase5ShopRender(action.startsWith('detail:')||action.startsWith('preview:'));
 });
 const phase5ArsenalResetBase=resetGame;
 resetGame=function resetPhase5Arsenal(){
+  phase5ShopPanel.replaceChildren();
+  delete phase5ShopPanel.dataset.detailOrigin;
+  phase5DragChickId=null;
   phase5Arsenal.items=[];phase5Arsenal.serial=1;phase5Arsenal.selectedId=null;phase5Arsenal.detailId=null;
   phase5Arsenal.chest=null;phase5Arsenal.chestSeed=0;
   phase5ShopShade.hidden=true;phase5PreviewId=null;

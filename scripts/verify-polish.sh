@@ -45,4 +45,5 @@ done
 if [ "${RUN_MATRIX:-0}" = 1 ]; then
   node tests/phase7-controlled-trips.cjs "$scratch/chicken-run-offline.html"
   node tests/phase7-expedition-pilot.cjs "$scratch/chicken-run-offline.html" --matrix
+  node tests/phase7-expedition-pilot.cjs "$scratch/chicken-run-offline.html" --kits
 fi

@@ -1,7 +1,7 @@
 // Phase 5A/B: a single objective, player-carried eggs, safe coop and map.
 // Builds on the existing combat/director, without changing weapon growth.
 const PHASE5_GOAL = 10;
-const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, eggDrops:0, revives:0, rescued:0, lost:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
+const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, eggDrops:0, revives:0, rescued:0, lost:0, gearLost:0, ralliedPacks:0, brokenPacks:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
 let phase5RunStats=phase5FreshStats();
 let phase5DebriefEntry=null;
 function phase8RecordHit(amount,pattern,fox){
@@ -13,13 +13,16 @@ function phase5Debrief(won){
   phase5DebriefEntry={
     won, safe, routes:{...phase5RunStats.routes}, eggDrops:phase5RunStats.eggDrops,
     saves:phase5RunStats.revives+phase5RunStats.rescued,
-    lost:chicks.filter(c=>c.lost).length, lastImpact:phase5RunStats.lastImpact,
+    lost:chicks.filter(c=>c.lost).length, gearLost:phase5RunStats.gearLost, lastImpact:phase5RunStats.lastImpact,
   };
   const stage='归巢 '+safe+'/10 · 狐狸击退 '+foxesDefeated+' 只';
   const route='路线完成：近径 '+phase5RunStats.routes.short+' · 林隙 '+phase5RunStats.routes.cover+' · 险滩 '+phase5RunStats.routes.risk;
   const gear=typeof phase5RoleStats!=='undefined'&&Object.values(phase5RoleStats).some(n=>n>0)
     ? '小队贡献：打断 '+phase5RoleStats.interrupts+' · 掩护 '+phase5RoleStats.guards+' · 追击 '+phase5RoleStats.punishes : '';
-  const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次';
+  const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
+    (phase5DebriefEntry.gearLost?' · 损失装备 '+phase5DebriefEntry.gearLost+' 件':'');
+  const tactic=phase5RunStats.brokenPacks||phase5RunStats.ralliedPacks?
+    '险滩节奏：打散 '+phase5RunStats.brokenPacks+' 队 · 敌方号令 '+phase5RunStats.ralliedPacks+' 次':'';
   const hit=phase5DebriefEntry.lastImpact?.pattern;
   const hint=won?'':hit==='冲锋'?'最后一击是冲锋：看到地上的长线时横向撤开，别沿线往后跑。':
     hit==='扑击'?'最后一击是扑击：狐狸伏低后只扑向原位置，换侧即可躲开。':
@@ -27,7 +30,7 @@ function phase5Debrief(won){
     phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':
     phase5RunStats.eggDrops?'下局先绕开重击，再拾回蛋。重拾不会引来第二轮。':
     '下一趟可先走近径，留补给应对后半程。';
-  return [stage,route,recovery,gear,hint].filter(Boolean).join('\n');
+  return [stage,route,recovery,gear,tactic,hint].filter(Boolean).join('\n');
 }
 // One deliberately composed special per selected pack, never an invisible
 // upgrade triggered merely by having left a browser tab open.
