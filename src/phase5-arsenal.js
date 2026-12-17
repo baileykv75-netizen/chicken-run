@@ -123,6 +123,18 @@ function phase5EquipItem(chick,uid){
   chick.equipment.push(uid);item.ownerId=chick.id;
   phase5RefreshChickHp(chick);return true;
 }
+function phase10FieldCareCost(chick){
+  if(!chick||chick.lost||chick.carriedBy||chick.atCoop||chick.health<=0||
+      chick.health>=chick.maxHealth||!phase5NearCoop()||!phase5WithinRecallRange(chick))return 0;
+  return Math.max(2,Math.ceil((chick.maxHealth-chick.health)/5));
+}
+function phase10FieldCare(chick){
+  const cost=phase10FieldCareCost(chick);
+  if(!cost||phase5.gold<cost)return false;
+  phase5.gold-=cost;
+  chick.health=chick.maxHealth;
+  return true;
+}
 function phase5HealChick(chick){
   if(!chick||!chick.atCoop)return false;
   phase5RefreshChickHp(chick);
@@ -146,6 +158,8 @@ const phase5Sketches = {
   armor:'<path fill="#859e9c" d="M5 11l9-5q6 8 12 0l9 5-4 8v13l-11 4-11-4V19z"/><path fill="#c0d2c3" d="M3 11l9-5 3 9-10 4zM37 11l-9-5-3 9 10 4z"/><path fill="#ffd370" d="M13 21l7-4 7 4-7 10z"/>',
   orbit:'<circle cx="20" cy="20" r="13" fill="#b4cdbc"/><circle cx="20" cy="20" r="7" fill="#fff4cf"/><path fill="#e7b85a" d="M17 10L9 4l19-1-5 7zM27 24l10-4-9 15-3-6zM11 22l-2 10-6-15 7 1z"/>',
   thorns:'<path fill="#8b9d95" d="M11 10L19 6l10 4 5 18-15 8-13-8z"/><path fill="#f3cc7d" d="M6 20l-3-9 11 6zM34 20l3-9-11 6zM16 21l4-9 4 9-4 6zM6 28l-3-5 9 2zM34 28l3-5-9 2z"/>',
+  hookbow:'<path d="M7 26L31 8M14 12Q28 10 33 23M14 12L33 23M24 22l7 8q4 4 6 0" fill="none" stroke="#658a8a" stroke-width="3"/>',
+  'return-scythe':'<path d="M25 5C10 4 6 18 14 26c6 6 13 5 21-2-6 2-10 1-13-3-5-5-3-10 3-16z" fill="#aabaaf"/><path d="M17 26L9 37" stroke="#9a6a47" stroke-width="4"/>',
   frost:'<path fill="#79c3cd" d="M20 3l5 10 10-2-5 9 5 9-10-2-5 10-5-10-10 2 5-9-5-9 10 2z"/><path stroke="#fff8db" d="M20 11v18M12 16l16 8m0-8-16 8"/><circle fill="#f5ffff" cx="20" cy="20" r="4"/>',
   pulse:'<circle fill="#8daab0" cx="20" cy="20" r="14"/><path fill="#ffe06e" d="M21 3h11L21 16l10 1-19 20 5-14-9-1z"/>',
   gravity:'<circle cx="20" cy="20" r="9" fill="#a28ab0"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(-28 20 20)"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(44 20 20)"/><circle cx="32" cy="12" r="4" fill="#ffd15e"/>',
@@ -256,10 +270,20 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     '反击造成 30 伤害，附带 0.16 秒眩晕',
     '反击造成 41 伤害；冲击波对周围其他狐狸再造成 11 伤害'
   ],
+  hookbow:[
+    '拉近一只露出破绽的狐狸，最远拉近 72 步，不穿地形、不钩叼鸡狐。',
+    '拉近距离提高到 90 步，留出 0.23 秒反打停顿。',
+    '拉近距离提高到 108 步，且能停顿 0.28 秒；不牵动首领。'
+  ],
+  'return-scythe':[
+    '掷出 194 步，出镰 15 伤害，约 0.48 秒后回到小鸡当前站位，回程 23 伤害。',
+    '范围 218 步，出镰 19 伤害、回程 29 伤害。',
+    '范围 242 步，出镰 23 伤害、回程 35 伤害；刀路更宽。'
+  ],
   frost:[
-    '范围冻结 0.25 秒，打断蓄势，留下 1.2 秒破绽；拦不住已扑出的狐狸',
-    '打断蓄势，冻结 0.33 秒并造成 12 伤害，留下 1.2 秒破绽',
-    '打断蓄势，冻结 0.48 秒并造成 15 伤害，留下 1.2 秒破绽'
+    '范围冻结 0.39 秒，打断蓄势，留下 1.2 秒破绽；拦不住已扑出的狐狸',
+    '打断蓄势，冻结 0.47 秒并造成 12 伤害，留下 1.2 秒破绽',
+    '打断蓄势，冻结 0.56 秒并造成 15 伤害，留下 1.2 秒破绽'
   ],
   pulse:[
     '电击 2 只，每只 18 伤害；打断蓄势或突进，留下 1.2 秒破绽',
@@ -363,7 +387,7 @@ function phase5GearDetails(item){
     phase5ShopCard('收起','detail:none')+'</div>'+
     '<p><b>当前 Lv.'+item.level+'：</b>'+(effects[item.level-1]||gear.description)+'</p>'+
     (item.level<3?'<p><b>下一级：</b>'+effects[item.level]+'</p>':'')+
-    '<div class="p5-detail-stats"><span>'+phase5GearTiming(item,gear)+'</span><span>首件移速最高 182；之后 +12 / 件，最多守卫移速</span></div>'+
+    '<div class="p5-detail-stats"><span>'+phase5GearTiming(item,gear)+'</span><span>首件队形移速 182；之后 +12 / 件。掉队时追到守卫移速，不超速</span></div>'+
     phase5GearCompare(item,owner)+
     '<div class="p5-detail-actions">'+phase5ShopCard(label,'upgrade:'+item.uid,item.level>=3||phase5.gold<cost||inField||needsLevel,'p5-primary')+
     phase5ShopCard('出售 '+phase5Coins(Math.floor(phase5GearValue(item)*.65)),'sell:'+item.uid,owner&&!owner.atCoop)+'</div></section>';
@@ -373,8 +397,13 @@ function phase5RosterEntry(chick,selected,home){
   const canRecall=!home&&phase5WithinRecallRange(chick);
   const info=phase5ChickPortrait+'<span><b>#'+phase5RosterNumber(chick)+' · Lv.'+(chick.trainingLevel||1)+'</b>'+
     '<small>生命 '+Math.ceil(chick.health||0)+' · 装备 '+(chick.equipment||[]).length+'/4</small>'+phase5RoleLine(chick)+'</span>';
-  if(!home)return '<div class="p5-chick-card"><span class="p5-name">'+info+'</span>'+
-    phase5ShopCard(canRecall?'留守':'未到棚','recall:'+chick.id,!canRecall)+(!canRecall?'<small class="p5-arrival-note">回牧场等它跟上</small>':'')+'</div>';
+  if(!home){
+    const care=phase10FieldCareCost(chick);
+    return '<div class="p5-chick-card"><span class="p5-name">'+info+'</span><span class="p5-roster-actions">'+
+      phase5ShopCard(canRecall?'留守':'未到棚','recall:'+chick.id,!canRecall)+
+      (care?phase5ShopCard('治伤 '+phase5Coins(care),'care:'+chick.id,phase5.gold<care):'')+
+      '</span>'+(!canRecall?'<small class="p5-arrival-note">回牧场等它跟上</small>':'')+'</div>';
+  }
   return '<div class="p5-chick-card'+(selected===chick?' p5-selected':'')+'" draggable="true" data-drag-chick="'+chick.id+'">'+
     '<button type="button" class="p5-name" aria-pressed="'+(selected===chick)+'" data-action="select:'+chick.id+'">'+info+'</button>'+
     phase5ShopCard('出战','deploy:'+chick.id,false,'p5-primary')+'</div>';
@@ -389,7 +418,7 @@ function phase5ShopRoster(selected,survivors){
   }
   if(!survivors.length)html+='<div class="p5-roster-empty">暂时没有留守小鸡</div>';
   html+='</div></div><div class="p5-roster-col p5-drop-zone" data-drop-roster="deployed">'+
-    '<div class="p5-section-head"><b>出战 · '+deployed.length+'</b><small>到棚可召回</small></div><div class="p5-chicks">';
+    '<div class="p5-section-head"><b>出战 · '+deployed.length+'</b><small>到棚可治伤或留守</small></div><div class="p5-chicks">';
   for(const chick of deployed)html+=phase5RosterEntry(chick,selected,false);
   if(!deployed.length)html+='<div class="p5-roster-empty">点「出战」<span class="p5-drag-hint">或拖到这里</span></div>';
   html+='</div></div></div><p class="p5-squad-hint">带装备的小鸡回棚后会继续出战。点「留守」就能换装，不会卸掉武器。</p></section>';
@@ -627,6 +656,7 @@ phase5ShopPanel.addEventListener('click',ev=>{
   else if(action.startsWith('detail:'))phase5Arsenal.detailId=action.slice(7)==='none'?null:Number(action.slice(7));
   else if(action.startsWith('deploy:'))phase5DispatchChick(phase5ChickById(Number(action.slice(7))));
   else if(action.startsWith('recall:'))phase5RecallChick(phase5ChickById(Number(action.slice(7))));
+  else if(action.startsWith('care:'))phase10FieldCare(phase5ChickById(Number(action.slice(5))));
   else if(action.startsWith('sell:'))phase5SellGear(Number(action.slice(5)));
   else if(action.startsWith('upgrade:'))phase5UpgradeGear(Number(action.slice(8)));
   else if(action==='ration'&&player.health<player.maxHealth){

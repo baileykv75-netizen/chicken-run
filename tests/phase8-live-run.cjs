@@ -13,6 +13,7 @@ const seed=process.env.SEED||'FARM-MEADOW';
 const weapon=process.env.WEAPON||'spear';
 const worldline=process.env.WORLDLINE||'';
 const itinerary=(process.env.ROUTES||'').split(',');
+const payCare=process.env.CARE==='1';
 const target=Number(process.env.TRIPS||9);
 const touch=process.env.TOUCH_MODE==='1',rate=Number(process.env.CPU_RATE||1);
 const kit={hammer:'armor',sword:'rotary',spear:'frost'}[weapon];
@@ -59,16 +60,21 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
    for(const key of [...held])if(!desired.includes(key)){await page.keyboard.up(key);held.delete(key);}
    for(const key of desired)if(!held.has(key)){await page.keyboard.down(key);held.add(key);}
   }
-  let announced=-1,reported=0,pauseDone=false,rested=-1,recalled=false;
+  let announced=-1,reported=0,pauseDone=false,rested=-1,recalled=false,cared=-1,carePurchases=0;
   const end=Date.now()+360000;
   let summary={};
   while(Date.now()<end){
-   summary=await page.evaluate(({target,rested,itinerary})=>{
+   summary=await page.evaluate(({target,rested,itinerary,payCare})=>{
     const report={state,elapsed:Math.round(elapsed*100)/100,hp:Math.round(player.health),near:phase5NearCoop(),
       n:phase5.deliveries,safe:phase5SafeCount(),worldline:player.gunMode?'gun':player.phase10ColdPledge?'cold':'uncommitted',
-      squad:{...phase5RoleStats},pressure:phase4f.pressure,active:phase5.carried?.route||'',drops:phase5RunStats.eggDrops,
+      squad:{...phase5RoleStats},escorts:chicks.filter(c=>!c.atCoop&&(c.equipment?.length||c.lost)).map(c=>({id:c.id,hp:Math.ceil(c.health||0),
+        range:Math.round(Math.hypot(player.x-c.x,player.y-c.y)),grabbed:!!c.carriedBy,lost:!!c.lost})),pressure:phase4f.pressure,active:phase5.carried?.route||'',drops:phase5RunStats.eggDrops,
       routes:{...phase5RunStats.routes},gold:phase5.gold,canRecall:chicks.some(c=>c.equipment?.length&&!c.atCoop&&!c.lost&&!c.carriedBy&&phase5WithinRecallRange(c))};
     if(state!=='playing'||report.n>=target)return report;
+   if(payCare&&report.near&&!phase5.carried&&!phase5.dropped){
+    const patient=chicks.find(c=>c.health<c.maxHealth*.64&&phase10FieldCareCost(c)>0&&phase5.gold>=phase10FieldCareCost(c));
+    if(patient)report.care=patient.id;
+   }
     const needRation=player.health<player.maxHealth*.46&&phase5.gold>=12&&!phase5.carried&&!phase5.dropped&&rested!==report.n;
     const preferred=itinerary[report.n]||(report.n===2?'cover':report.n===4?'risk':'short');
     const available=phase5.eggs.find(e=>e.route===preferred)||phase5.eggs[0];
@@ -88,7 +94,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     const aim=mover.witness?.[0]||goal;
     const d=phase4jSteer(mover,aim.x,aim.y);
     return {...report,v:d,needRation,route:!phase5.carried&&!phase5.dropped&&!needRation?available.route:''};
-   },{target,rested,itinerary});
+   },{target,rested,itinerary,payCare});
    if(summary.state==='result'||summary.n>=target||summary.safe>=10)break;
    if(summary.n!==reported){
      reported=summary.n;console.log(JSON.stringify({checkpoint:reported,...summary,v:undefined}));
@@ -111,6 +117,11 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     await (touch?press(page.locator('#resumeButton')):page.keyboard.press('Escape'));
     continue;
    }
+   if(payCare&&summary.care!==undefined&&cared!==summary.n){
+    cared=summary.n;await keys();await press(shop);
+    if(await click('care:'+summary.care))carePurchases++;
+    await click('close');continue;
+   }
    if(summary.needRation&&summary.near){
     rested=summary.n;await keys();await press(shop);await click('ration');await click('close');continue;
    }
@@ -132,7 +143,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
    await wait(250);
   }
   const endState=await page.evaluate(()=>({state,safe:phase5SafeCount(),hp:Math.round(player.health)}));
-  console.log('Live result',JSON.stringify({seed,weapon,touch,rate,worldline,summary,recalled,endState}));
+  console.log('Live result',JSON.stringify({seed,weapon,touch,rate,worldline,summary,recalled,endState,carePurchases}));
   if(worldline)assert.equal(summary.worldline,worldline,'chosen draft branch was not reached');
   assert(summary.n>=target||endState.safe>=10,'did not complete expected trips');
   assert.deepEqual(faults,[]);

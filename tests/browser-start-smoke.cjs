@@ -377,7 +377,7 @@ const { chromium } = require('playwright');
     });
     console.log('ARSENAL CHECK',JSON.stringify(arsenalChecks));
     const ar=arsenalChecks;
-    if(ar.initial.catalog!==24||ar.initial.gold!==25||ar.initial.level!==1||
+    if(ar.initial.catalog!==26||ar.initial.gold!==25||ar.initial.level!==1||
        ar.initial.availableSkills.includes('chick-awaken')||
        ar.initial.availableSkills.includes('rogue-cultivation')||
        !ar.purchased.every(Boolean)||
@@ -390,7 +390,7 @@ const { chromium } = require('playwright');
        !ar.noFreeHeal||!ar.healed.paidHeal||
        ar.healed.hp!==ar.healed.max||ar.healed.spent<=0||
        !ar.sold||ar.saleGain<=0||ar.loss.itemsLeft!==1||ar.loss.slots!==0||
-       ar.active.length+ar.passive.length!==24)
+       ar.active.length+ar.passive.length!==26)
       throw Error('Phase 5 arsenal regression: '+JSON.stringify(ar));
     const shopUi=await page.evaluate(()=>{
       resetGame();state='playing';
@@ -415,7 +415,8 @@ const { chromium } = require('playwright');
       for(const type of PHASE5_GEAR.filter(t=>t.cooldown>0)){
         // Isolate each ability: previous knockback must not move the fox outside
         // the next weapon's effective reach.
-        fox.x=chick.x+35;fox.y=chick.y;fox.stunnedFor=0;
+        fox.x=chick.x+(type.id==='hookbow'?140:35);fox.y=chick.y;fox.stunnedFor=0;
+        fox.phase5OpeningUntil=type.id==='hookbow'?elapsed+1:0;
         chick.health=25;player.health=25;
         const item={uid:-1,id:type.id,level:3,ownerId:chick.id,cooldown:0};
         const previousEquipment=chick.equipment;
@@ -440,7 +441,7 @@ const { chromium } = require('playwright');
       return {activated,exceptions,armoredMax,damageReduction,phoenixSave};
     });
     console.log('GEAR EFFECT CHECK',JSON.stringify(itemEffects));
-    if(itemEffects.exceptions.length||itemEffects.activated.length!==16||
+    if(itemEffects.exceptions.length||itemEffects.activated.length!==18||
       itemEffects.activated.some(x=>!x.yes)||itemEffects.armoredMax<=100||
       itemEffects.damageReduction<=0||!itemEffects.phoenixSave)
       throw Error('Gear effect runtime failure: '+JSON.stringify(itemEffects));

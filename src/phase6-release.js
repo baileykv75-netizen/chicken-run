@@ -103,7 +103,7 @@ function phase6UIFrame(){
   const hideDirection=!incoming&&!route;
   if(phase6Directions.hidden!==hideDirection)phase6Directions.hidden=hideDirection;
   if(hideDirection)return;
-  const copy=incoming?'来袭方向':(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援小鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
+  const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援小鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
   if(phase6DirectionCopy.textContent!==copy)phase6DirectionCopy.textContent=copy;
   phase6Directions.classList.toggle('is-route',!incoming);
   phase6Directions.classList.toggle('is-dropped',!!dropped||!incoming&&!!rescue);

@@ -56,6 +56,23 @@ const {resolve}=require('node:path');
   assert.equal(result.again,'','one report per sortie');
   assert.match(result.debrief,/小队贡献：击退 1 · 掩护 1 · 牵制 1 · 伤害 8/);
   assert.equal(result.reset,'');
+  const before=await p.evaluate(()=>{
+    state='playing';const c=chicks[0],g=phase5AddItem('frost',1);
+    phase5EquipItem(c,g.uid);phase5DispatchChick(c);c.health=60;g.cooldown=5;
+    phase5.gold=100;
+    const original={x:c.x,y:c.y};c.x+=300;
+    const far=phase10FieldCare(c);
+    Object.assign(c,original,{health:0});
+    const down=phase10FieldCare(c);
+    c.health=60;
+    return {far,down,expected:phase10FieldCareCost(c)};
+  });
+  assert.deepEqual(before,{far:false,down:false,expected:8});
+  await p.locator('#phase5ShopButton').tap();
+  await p.locator('[data-action="care:0"]').tap();
+  const healed=await p.evaluate(()=>({hp:chicks[0].health,gold:phase5.gold,deployed:!chicks[0].atCoop,cooldown:phase5Arsenal.items[0].cooldown}));
+  assert.deepEqual({...healed,cooldown:undefined},{hp:100,gold:92,deployed:true,cooldown:undefined});
+  assert(healed.cooldown>4&&healed.cooldown<=5,"care must not reset gear cooldown");
   assert.deepEqual(faults,[]);
   console.log(result);
  }finally{await b.close();}

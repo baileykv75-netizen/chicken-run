@@ -216,6 +216,14 @@ const PHASE5_GEAR = Object.freeze([
     "cost": 36,
     "cooldown": 5.5,
     "description": "加速附近小鸡的装备冷却；升级扩大范围并延长持续时间"
+  },
+  {
+    id:'hookbow',name:'牵索弩',category:'控制',icon:'↶',cost:34,cooldown:3.1,
+    description:'只钩扑空或被控的普通/精英狐狸，把它拉进冷兵器的反击距离。'
+  },
+  {
+    id:'return-scythe',name:'回镰',category:'火力',icon:'☾',cost:35,cooldown:2.2,
+    description:'小鸡投出弧镰，去时扫前方，片刻后折返当前站位，能借走位改变回程刀路。'
   }
 ]);
 const PHASE5_GEAR_BY_ID = Object.fromEntries(PHASE5_GEAR.map(g=>[g.id,g]));
@@ -226,6 +234,9 @@ function phase8LoadoutAdvice(chick){
   if(!chick)return '';
   const ids=new Set(phase5ChickItems(chick).map(item=>item.id));
   const has=id=>ids.has(id);
+  if(has('hookbow')&&(has('frost')||has('pulse')))return '打断 → 拉回：用冰霜或脉冲留出破绽，牵索弩把狐狸拉回冷兵器反击距离。';
+  if(has('return-scythe'))return '回镰去回都能打。投出后向侧边走，小鸡跟位，回程会换一条刀路。';
+  if(has('hookbow'))return '牵索弩只拉已经扑空、被击晕的目标，不会把正在冲锋的狐狸拖进人堆。';
   const control=has('frost')||has('pulse');
   if(has('rotary')&&control)return has('pulse')?
     '打断 → 追击：带进脉冲范围，再让机铳打露出破绽的狐狸。':

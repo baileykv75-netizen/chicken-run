@@ -38,8 +38,12 @@ updateChicks = function updateFollowerOnlyChicks(deltaTime) {
     // grants +12 speed; no combination can outrun the player.
     const equippedCount = deployedWithGear ? phase5ChickItems(chick).length : 0;
     const baseSpeed = equippedCount ? 170 + 12 * equippedCount : ENDLESS_CONFIG.chickSpeed;
-    // With three/four weapons, stay at the player's pace without outrunning it.
-    const maxSpeed = equippedCount ? Math.min(player.speed, baseSpeed) : baseSpeed * rallySpeedMultiplier;
+    // Gear still adds 12 to formation pace. Once the guardian has opened a
+    // visible gap, trained escorts match the guardian's top speed instead
+    // of falling another 23 units behind every second on straight ground.
+    // This gives no bonus to a rescued chick, no teleport or invulnerability.
+    const pace=equippedCount?baseSpeed+Math.min(1,Math.max(0,(playerDistance-82)/42))*Math.max(0,player.speed-baseSpeed):baseSpeed;
+    const maxSpeed = equippedCount ? Math.min(player.speed, pace) : pace * rallySpeedMultiplier;
     const speed = Math.hypot(velocityX, velocityY);
     if (speed > maxSpeed) {
       velocityX = (velocityX / speed) * maxSpeed;

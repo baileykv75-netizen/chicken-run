@@ -1,6 +1,6 @@
 // Phase 5D: independent four-slot combat behaviors, HP effects and controls.
-// All 24 catalog entries have a real activation or passive effect.
-let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[];
+// All catalog entries have a real activation or passive effect.
+let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[],phase10Scythes=[];
 // Only deployed, living chicks contribute. These counters describe actual plays,
 // not equipment purchases; use them to explain a run after returning home.
 const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0};
@@ -10,7 +10,7 @@ let phase10SquadSignals=new WeakMap();
 const PHASE10_TEAM_INK=Object.freeze({
   rotary:'#ffedaa',sniper:'#fff3d1','storm-spear':'#b3daf6',frost:'#c4ecf8',
   pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',
-  armor:'#edcb78',drone:'#d4e9a5',heal:'#d4e9a5',
+  armor:'#edcb78',drone:'#d4e9a5',heal:'#d4e9a5',hookbow:'#c7ece4','return-scythe':'#d7e3dc',
 });
 const phase5RolePings=[];
 const phase8EmptyGear=Object.freeze([]);
@@ -228,6 +228,44 @@ function phase10ResolveGear(chick,item){
     return any;
   };
   switch(item.id){
+    case 'hookbow':{
+      let foe=null,best=(245+level*23)**2;
+      for(const f of foxes){
+        if(f.dead||f.health<=0||f.carrying||f.phase4gKind==='boss'||phase5Charging(f)||
+           (!phase5Exposed(f)&&(f.stunnedFor||0)<.12))continue;
+        const gap=distanceSquared(f,chick);
+        if(gap<75**2||gap>=best||!phase4jLineClear(f.x,f.y,chick.x,chick.y,5))continue;
+        foe=f;best=gap;
+      }
+      if(!foe)return false;
+      const v=normalized(chick.x-foe.x,chick.y-foe.y);
+      const steps=Math.min(Math.floor((Math.sqrt(best)-55)/6),9+level*3);
+      const origin={x:foe.x,y:foe.y};
+      for(let i=0;i<steps;i++)if(!phase4jMoveEntity(foe,foe.x+v.x*6,foe.y+v.y*6,foe.radius||14))break;
+      if(distanceSquared(foe,origin)<12**2)return false;
+      foe.stunnedFor=Math.max(foe.stunnedFor||0,.13+level*.05);
+      foe.phase5OpeningUntil=Math.max(foe.phase5OpeningUntil||0,elapsed+.75);
+      phase5RoleStats.controls++;
+      phase5RolePing(foe,'拉回破绽','#c7ece4');
+      phase10SquadAction(chick,foe,item.id,false);
+      return true;
+    }
+    case 'return-scythe':{
+      const reach=170+level*24;
+      const goal=phase5ClosestFox(chick.x,chick.y,reach);
+      if(!goal||phase10Scythes.length>=18)return false;
+      const d=normalized(goal.x-chick.x,goal.y-chick.y),point={x:chick.x,y:chick.y};
+      for(let u=10;u<=reach;u+=10){
+        const x=chick.x+d.x*u,y=chick.y+d.y*u;
+        if(!phase4jLineClear(point.x,point.y,x,y,6))break;
+        Object.assign(point,{x,y});
+      }
+      if(distanceSquared(point,chick)<18**2)return false;
+      const width=8+level*3;
+      phase10SweepScythe(chick,chick,point,width,11+level*4);
+      phase10Scythes.push({point,owner:chick,width,damage:17+6*level,at:elapsed+.48});
+      return true;
+    }
     case 'rotary': {
       const enemies=phase5HostileFoxes(chick.x,chick.y,270+level*30)
         .filter(f=>phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
@@ -423,6 +461,14 @@ function phase10ResolveGear(chick,item){
     default:return false; // Remaining items are on-hit/on-kill/always-on passives.
   }
 }
+function phase10SweepScythe(owner,start,end,width,damage){
+  const reach=Math.hypot(end.x-start.x,end.y-start.y)+24;
+  for(const foe of phase5HostileFoxes(start.x,start.y,reach)){
+    if(pointSegmentDistance(foe.x,foe.y,start.x,start.y,end.x,end.y)<(foe.radius||14)+width&&
+       phase4jLineClear(start.x,start.y,foe.x,foe.y,5))
+      phase5Deal(owner,foe,damage,5,0,start);
+  }
+}
 function phase10ShouldSpendControl(chick,item) {
   if(item.id!=='frost'&&item.id!=='pulse')return true;
   const range=item.id==='frost'?260+item.level*40:180+item.level*22;
@@ -438,6 +484,17 @@ function phase10ShouldSpendControl(chick,item) {
   return false;
 }
 function phase5UpdateGearCombat(dt){
+  if(phase10Scythes.length){
+    phase10Scythes=phase10Scythes.filter(s=>{
+      if(s.owner.lost||s.owner.atCoop||s.owner.carriedBy||s.owner.health<=0)return false;
+      if(elapsed<s.at)return true;
+      const prior=phase10GearContext;
+      phase10GearContext='return-scythe';
+      try{phase10SweepScythe(s.owner,s.point,s.owner,s.width,s.damage);}
+      finally{phase10GearContext=prior;}
+      return false;
+    });
+  }
   for(const decoy of phase5Decoys) {
     decoy.life-=dt;
     if(decoy.life<=0){
@@ -508,7 +565,7 @@ currentSkillDefinitions=function phase5EquipmentSkills(){
 };
 const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
-  phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];
+  phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
   Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0});
   phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;
@@ -541,6 +598,10 @@ drawWorld=function drawPhase5GearFields(){
   for(const d of phase5Decoys){
     context.fillStyle='rgba(211,196,233,.5)';
     context.beginPath();context.arc(d.dummy.x,d.dummy.y,11,0,Math.PI*2);context.fill();
+  }
+  for(const s of phase10Scythes){
+    context.strokeStyle='#eae8ce';context.lineWidth=2;
+    context.beginPath();context.arc(s.point.x,s.point.y,10,elapsed*14,elapsed*14+Math.PI*1.34);context.stroke();
   }
   // Keep the minimap reserved for egg navigation. Radar paints the game world.
   let range=0;

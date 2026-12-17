@@ -277,7 +277,7 @@ function phase4gUpdateElite(fox, dt) {
   fox.phase4gClock += dt;
   // Charges cut off the guardian carrying an egg. Pounces threaten a
   // follower, while the caller's success depends on having a pack nearby.
-  const target = fox.phase4gKind==='charger'&&fox.phase5Ambush&&phase5.carried
+  const target = fox.phase10Patrol||(fox.phase4gKind==='charger'&&fox.phase5Ambush&&phase5.carried)
     ? player : phase4gChickTarget(fox);
   if (fox.phase4gKind === 'stalker') {
     const dist=Math.hypot(target.x-fox.x,target.y-fox.y);
@@ -318,7 +318,7 @@ function phase4gUpdateElite(fox, dt) {
       phase4gStepCharge(fox,dt,13);
       return;
     } else if (fox.phase4gMode === 'recover') {
-      if (fox.phase4gClock >= 0.55) {
+      if (fox.phase4gClock >= (fox.phase10Patrol?.86:.55)) {
         fox.phase4gMode = 'pursue'; fox.phase4gCooldown = 4.2;
       }
     } else if (fox.phase4gMode === 'pursue') phase4gMove(fox, target.x, target.y, dt);

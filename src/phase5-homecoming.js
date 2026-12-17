@@ -266,6 +266,7 @@ resetGame = function resetPhase5() {
   phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
+  phase5.patrol=null;phase5.patrolReady=0;
   phase5ResetBase();
   phase4f.pressure=36;phase4f.phase='threat';phase4f.lastDecision='动态压力：警戒';
   phase4i.egg=null;
@@ -312,9 +313,25 @@ updateChicks = function updatePhase5Chicks(dt) {
 const phase5NearestBase = nearestAvailableChick;
 nearestAvailableChick = function phase5NearestOutside(fox) {
   const all=chicks;
+  if((fox.phase10GuardTargetUntil||0)>elapsed)return null;
+  let target;
   chicks=all.filter(c=>!c.atCoop);
-  try { return phase5NearestBase(fox); }
+  try { target=phase5NearestBase(fox); }
   finally { chicks=all; }
+  // Ordinary pack members split their pressure if a close escort is already
+  // occupied. Swift/elite hunters, isolated or downed allies still get
+  // pursued. This shifts the extra threat onto the guardian, not off the map.
+  if(target?.equipment?.length&&target.health>0&&!fox.phase4gKind&&fox.type!=='swift'&&
+     distanceSquared(player,target)<240**2){
+    let occupied=0;
+    for(const other of foxes){
+      if(other!==fox&&!other.dead&&!other.carrying&&other.health>0&&other.target===target&&
+         distanceSquared(other,target)<230**2&&++occupied>=2){
+        fox.phase10GuardTargetUntil=elapsed+.5;return null;
+      }
+    }
+  }
+  return target;
 };
 // No instant loss because all the surviving chickens are safely in the coop.
 // The existing game update has an old 'no living chickens' failure case,
@@ -386,6 +403,61 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
   }
   return true;
 }
+// A single territorial scout can contest the outward leg. Its position is
+// announced first, remains fixed, and can be skirted without fighting it.
+function phase10UpdatePatrol() {
+  if(phase5.carried||phase5.dropped||phase5NearCoop()||phase5.deliveries<2){
+    phase5.patrol=null;return;
+  }
+  if(phase5.patrol){
+    const alarm=phase5.patrol;
+    const gap=distanceSquared(alarm.point,player);
+    if(!phase5.eggs.includes(alarm.egg)||gap>720**2||gap<160**2){
+      phase5.patrol=null;phase5.patrolReady=elapsed+3.5;
+      return;
+    }
+    phase6.directionUntil=elapsed+.15;
+    phase6.direction=Math.atan2(alarm.point.y-player.y,alarm.point.x-player.x);
+    if(elapsed<alarm.at)return;
+    if(phase5SpawnThreat('swift',false,alarm.point)){
+      const scout=foxes.at(-1);
+      scout.phase10Patrol=true;
+      phase4gMakeElite(scout,alarm.egg.route==='cover'?'stalker':'charger');
+      scout.phase4gCooldown=.60;
+      // A patrol must get a tell out rather than evaporating in one burst,
+      // but isn't a high-HP elite: there is only one, never a damage sponge.
+      scout.health=scout.maxHealth=Math.round(scout.health*.68);
+      alarm.egg.phase10Patrolled=true;
+    }
+    phase5.patrol=null;phase5.patrolReady=elapsed+5;
+    return;
+  }
+  if(phase4f.pressure<47||elapsed<(phase5.patrolReady||0)||foxes.length>=currentFoxLimit()||
+     foxes.some(f=>f.phase10Patrol&&!f.dead&&f.health>0))return;
+  let egg=null,closest=560**2;
+  for(const e of phase5.eggs){
+    const d=distanceSquared(e,player);
+    if(!e.phase10Patrolled&&d>330**2&&d<closest){closest=d;egg=e;}
+  }
+  if(!egg)return;
+  const bearing=Math.atan2(player.y-egg.y,player.x-egg.x);
+  const sign=ChickRoutes.rng('patrol/'+egg.id)()<.5?-1:1;
+  let point=null;
+  for(const angle of [1.22,-1.22,1.65,-1.65,2.15,-2.15]){
+    const a=bearing+angle*sign;
+    const p={x:egg.x+Math.cos(a)*144,y:egg.y+Math.sin(a)*144};
+    if(distanceSquared(p,player)>=Math.max(360,170+player.speed*1.12)**2&&distanceSquared(p,player)<=595**2&&
+       distanceSquared(p,phase5Coop())>=330**2&&phase4jReachable(p.x,p.y,25)){point=p;break;}
+  }
+  if(!point){phase5.patrolReady=elapsed+1.8;return;}
+  phase5.patrol={egg,point,at:elapsed+1.05};
+  phase6.directionUntil=elapsed+1.08;
+  phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
+  waveNoticeTimer=2.4;
+  ui.waveNotice.textContent='⚠ 巡哨伏在前方 · 可绕开，也可骗招后反打';
+  ui.waveNotice.classList.remove('hidden');
+  playTone(204,.15,.045,'triangle');
+}
 updateDirector = function updatePhase5Director(dt) {
   const progress=phase6Progress(),difficulty=phase5Difficulty();
   const heat=ChickRoutes.pressureBudget(phase4f.pressure);
@@ -394,6 +466,7 @@ updateDirector = function updatePhase5Director(dt) {
     waveNoticeTimer=Math.max(0,waveNoticeTimer-dt);
     if (waveNoticeTimer===0) ui.waveNotice.classList.add('hidden');
   }
+  phase10UpdatePatrol();
   const incoming=phase5.encounter;
   if (incoming && (phase5.carried||phase5.dropped)) {
     incoming.clock+=dt*heat.pace;
@@ -567,6 +640,13 @@ drawWorld = function drawPhase5World() {
     }
     context.strokeStyle=egg===phase5.dropped?'#c75140':egg.color||'#a2844a';
     context.beginPath();context.arc(egg.x,egg.y,28+Math.sin(elapsed*4)*2,0,Math.PI*2);context.stroke();
+  }
+  if(phase5.patrol&&phase4jVisible(phase5.patrol.point,25)){
+    const {x,y}=phase5.patrol.point;
+    context.beginPath();context.arc(x,y,26,0,Math.PI*2);
+    context.lineWidth=2.5;context.strokeStyle='#bb724f';context.stroke();
+    context.textAlign='center';context.font='bold 14px sans-serif';
+    context.fillStyle='#8f4228';context.fillText('狐哨',x,y-31);
   }
   if (phase5.carried) {
     context.fillStyle='#fff2c9';context.strokeStyle='#9f8c5b';context.lineWidth=2;

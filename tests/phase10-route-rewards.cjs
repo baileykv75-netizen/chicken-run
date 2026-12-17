@@ -53,6 +53,13 @@ const {resolve}=require('node:path');
   assert.equal(t.marked,true);
   assert.equal(t.delta,54);
   assert.equal(t.noDouble,true);
+  await p.evaluate(()=>{
+    phase4iMessage('安全归巢 +1 · 鸡棚 6/10 · +42 金币 · 破阵 +12 金 · 追兵还在！ ｜小队 牵制 7 · 伤害 163');
+    showUpgradeChoices();
+  });
+  assert.equal(await p.locator('.phase4h-message').evaluate(el=>getComputedStyle(el).visibility),'hidden','field receipt obscures the draft');
+  await p.locator('.upgrade-choice').first().tap();
+  assert.equal(await p.locator('.phase4h-message').evaluate(el=>getComputedStyle(el).visibility),'visible','receipt failed to resume');
   assert.deepEqual(faults,[]);
   console.log(t);
  }finally{await b.close();}

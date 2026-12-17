@@ -7,3 +7,10 @@
 .phase4h-choices button:last-child { background:#e6cfab; border-color:#c5a079; }
 .phase4h-hud.hidden,.phase4h-message.hidden,.phase4h-choices.hidden { display: none !important; }
 @media(max-width:650px){.phase4h-hud{top:max(172px,calc(env(safe-area-inset-top) + 166px));font-size:11px;padding:5px 8px}.phase4h-message{bottom:max(115px,calc(env(safe-area-inset-bottom) + 110px))}.phase4h-choices{bottom:max(165px,calc(env(safe-area-inset-bottom) + 160px))}}
+
+/* The field receipt can finish after resume, but must never sit on top of
+   a skill card or the reroll button at the bottom of a narrow display. */
+.phase4h-message { width:max-content; max-width:min(360px,calc(100vw - 28px)); }
+#upgradePanel:not(.hidden) ~ .phase4h-message,
+#pausePanel:not(.hidden) ~ .phase4h-message,
+#resultPanel:not(.hidden) ~ .phase4h-message { visibility:hidden; }
