@@ -180,7 +180,7 @@ function phase6UIFrame(){
   const copy=incoming?(phase5.patrol?'巡哨方向':'来袭方向'):(dropped?'遗落的蛋':home?'回鸡棚':rescue?'救援 '+rescueName:fallen?fallenName+'倒地方向':route===lagging?'掉队装备鸡':route.label)+' · '+Math.round(Math.hypot(route.x-player.x,route.y-player.y)/50)*50+' 步';
   if(phase6DirectionCopy.textContent!==copy)phase6DirectionCopy.textContent=copy;
   phase6Directions.classList.toggle('is-route',!incoming);
-  phase6Directions.classList.toggle('is-dropped',!!dropped||!incoming&&!!(rescue||fallen));
+  phase6Directions.classList.toggle('is-dropped',!incoming&&(route===dropped||route===rescue||route===fallen));
   const bearing=incoming?phase6.direction:Math.atan2(route.y-player.y,route.x-player.x);
   const step=Math.PI/16;
   const dir=Math.round(bearing/step)*step+'rad';
