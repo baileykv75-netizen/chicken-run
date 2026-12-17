@@ -156,7 +156,7 @@ function phase6UIFrame(){
   const tactic=withEgg&&elapsed<phase6.tacticUntil&&phase6.tacticMessage;
   const finalHint=freeTravel&&!deferFallen&&phase5SafeCount()===9?phase6FinalEscortHint():'';
   const lagHint=lagging?'装备鸡还在'+phase4iCompass(lagging.x,lagging.y)+' · 等它跟上再留守':'';
-  const herbArrival=freeTravel&&phase13HerbArrival?'留在院里等 '+phase5EscortName(phase13HerbArrival.escort,true)+' 跟进来领草药':'';
+  const herbArrival=freeTravel&&phase13HerbArrival?'往院里走 · 等 '+phase5EscortName(phase13HerbArrival.escort,true)+' 跟上领草药':'';
   const label=tactic||finalHint||(deferFallen&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;

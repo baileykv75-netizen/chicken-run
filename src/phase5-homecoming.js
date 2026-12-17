@@ -250,7 +250,7 @@ function phase10RoutePayout(egg) {
       if(distanceSquared(escort,phase5Coop())<=PHASE4I.deliveryRadius**2)notes.push(phase13AwardHerbs(escort));
       else {
         phase13HerbArrival={escort,until:elapsed+2.6};
-        notes.push('留在院里等 '+phase5EscortName(escort,true)+' 领草药');
+        notes.push('往院里走，等 '+phase5EscortName(escort,true)+' 跟上');
       }
     }
   }

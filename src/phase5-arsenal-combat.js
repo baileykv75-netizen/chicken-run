@@ -48,7 +48,8 @@ function phase8CombatLoadout(chick){
     (a,b)=>Number(PHASE5_GEAR_BY_ID[b.id].category==='控制')-Number(PHASE5_GEAR_BY_ID[a.id].category==='控制'));
   const byType=Object.create(null);
   for(const piece of pieces)(byType[piece.id]||=[]).push(piece);
-  const layout={slots:slots.slice(),ordered,byType};
+  const controlCount=ordered.findIndex(i=>PHASE5_GEAR_BY_ID[i.id].category!=='控制');
+  const layout={slots:slots.slice(),ordered,byType,controlCount:controlCount<0?ordered.length:controlCount};
   phase8GearMemo.set(chick,layout);return layout;
 }
 function phase8CombatItems(chick,id){
@@ -645,6 +646,17 @@ function phase10ShouldSpendControl(chick,item) {
   }
   return false;
 }
+// Keep one bounded scratch list. Array slots hold existing objects, not a
+// per-frame copy of the roster or equipment.
+const phase13FireLane=[];
+function phase13ResolveEscortGear(chick,ordered,start,end,dt){
+  for(let i=start;i<end;i++){
+    const item=ordered[i],type=PHASE5_GEAR_BY_ID[item.id];
+    item.cooldown=Math.max(0,(item.cooldown||0)-dt*(chick.phase5OverdriveUntil>elapsed?1.65:1));
+    if(item.cooldown>0||!phase10ShouldSpendControl(chick,item))continue;
+    if(phase5GearActive(chick,item))item.cooldown=type.cooldown*(item.level>=2?.88:1);
+  }
+}
 function phase5UpdateGearCombat(dt){
   phase13EscortSound=null;
   if(phase10Scythes.length){
@@ -690,22 +702,22 @@ function phase5UpdateGearCombat(dt){
   }
   phase5Traps=phase5Traps.filter(t=>t.life>0);
   for(const chick of chicks){
-    if(chick.atCoop||chick.lost||chick.carriedBy||(chick.health||0)<=0)continue;
+    if(chick.atCoop||chick.lost||chick.carriedBy||(chick.health||0)<=0||!chick.equipment?.length)continue;
     const layout=phase8CombatLoadout(chick);
     let armor=null;
     for(const plate of layout.byType.armor||phase8EmptyGear)
       if(!armor||plate.level>armor.level)armor=plate;
     if(armor)phase5ArmorGuard(chick,armor);
-    // Cached control-first order preserves same-tick control/fire combos.
-    for(const item of layout.ordered){
-      const type=PHASE5_GEAR_BY_ID[item.id];
-      item.cooldown=Math.max(0,(item.cooldown||0)-dt*(chick.phase5OverdriveUntil>elapsed?1.65:1));
-      if(item.cooldown>0||!phase10ShouldSpendControl(chick,item))continue;
-      if(phase5GearActive(chick,item)){
-        item.cooldown=type.cooldown*(item.level>=2?.88:1);
-      }
-    }
+    phase13ResolveEscortGear(chick,layout.ordered,0,layout.controlCount,dt);
+    if(layout.controlCount<layout.ordered.length)phase13FireLane.push(chick,layout);
   }
+  // A later-arriving escort can create a real opening before earlier gear
+  // spends its ready volley. This uses existing cooldowns and exposure time.
+  for(let i=0;i<phase13FireLane.length;i+=2){
+    const chick=phase13FireLane[i],layout=phase13FireLane[i+1];
+    phase13ResolveEscortGear(chick,layout.ordered,layout.controlCount,layout.ordered.length,dt);
+  }
+  phase13FireLane.length=0;
   // Resolve simultaneous cues once, after all chicken slots have acted.
   if(phase13EscortSound&&soundEnabled&&state==='playing'&&!document.hidden){
     playStage4dEscortCue(phase13EscortSound);
