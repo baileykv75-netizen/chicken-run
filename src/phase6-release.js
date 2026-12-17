@@ -81,13 +81,24 @@ finishGame=function finishHomecoming(){
 function phase6UIFrame(){
   const playing=state==='playing';
   if(!playing)phase5ShopButton.style.display='none';
-  const nearGoal=playing&&phase5SafeCount()===9&&chicks.some(c=>!c.atCoop&&!c.lost&&!c.carriedBy&&c.equipment?.length);
-  const label=nearGoal?'还差一只：可以回鸡棚把出战小鸡调回留守。':
-    phase6RouteLegend();
+  const label=playing&&phase5SafeCount()===9&&!phase5.carried&&!phase5.dropped
+    ? phase6FinalEscortHint()||phase6RouteLegend() : phase6RouteLegend();
   phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   phase6Directions.hidden=!playing||elapsed>=phase6.directionUntil;
   if(!phase6Directions.hidden)phase6Directions.style.setProperty('--direction',phase6.direction+'rad');
+}
+
+// Keep the last-chick note consistent with the roster's actual recall range.
+function phase6FinalEscortHint(){
+  const escorts=chicks.filter(c=>!c.atCoop&&!c.lost&&c.equipment?.length);
+  const free=escorts.filter(c=>!c.carriedBy);
+  if(!free.length)return escorts.some(c=>c.carriedBy)?
+    '还差一只：小鸡被叼走了，抢回它，或另寻鸡蛋。':'';
+  if(!phase5NearCoop())return '还差一只：带出战小鸡一起回鸡棚。';
+  if(free.some(c=>phase5WithinRecallRange(c)))
+    return '还差一只：打开鸡棚，在出战栏选「留守」。';
+  return '还差一只：出战小鸡还没到棚，先让它跟上。';
 }
 
 // Only foxes assigned to an egg ambush use these roles. The world, chick

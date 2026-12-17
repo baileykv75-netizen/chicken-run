@@ -354,7 +354,7 @@ function phase5ShopRender(){
     for(const chick of deployed){
       html+='<div class="p5-chick-card"><span>🐥 #'+chick.id+' · Lv.'+(chick.trainingLevel||1)+
       '<small>装备 '+(chick.equipment||[]).length+'/4 · '+Math.round(chick.health||0)+' HP</small>'+phase5RoleLine(chick)+'</span>'+
-      phase5ShopCard(Math.hypot(chick.x-player.x,chick.y-player.y)<=260?'← 留守':'尚未到棚','recall:'+chick.id,Math.hypot(chick.x-player.x,chick.y-player.y)>260)+'</div>';
+      phase5ShopCard(phase5WithinRecallRange(chick)?'← 留守':'尚未到棚','recall:'+chick.id,!phase5WithinRecallRange(chick))+'</div>';
     }
     if(!deployed.length)html+='<div class="p5-roster-empty">把小鸡放到这里出战</div>';
     html+='</div></div></div></section>';

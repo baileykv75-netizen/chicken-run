@@ -411,9 +411,12 @@ function phase5DispatchChick(chick){
   // Deployed chicks need to leave the safety region before they can be delivered again.
   return true;
 }
+function phase5WithinRecallRange(chick){
+  return !!chick&&Math.hypot(chick.x-player.x,chick.y-player.y)<=260;
+}
 function phase5RecallChick(chick){
   if(!chick || chick.lost || chick.atCoop || chick.carriedBy || !phase5NearCoop())return false;
-  if(Math.hypot(chick.x-player.x,chick.y-player.y)>260)return false;
+  if(!phase5WithinRecallRange(chick))return false;
   chick.atCoop=true;chick.phase5Departing=false;
   chick.x=phase5Coop().x+20;chick.y=phase5Coop().y+20;
   for(const fox of foxes)if(fox.target===chick)fox.target=null;
