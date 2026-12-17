@@ -378,6 +378,20 @@ function phase5Difficulty(){
   const fragile=(player?.health||0)<(player?.maxHealth||100)*.32;
   return Math.max(1,Math.min(2.5,base*measured*team*(fragile?.88:1)));
 }
+// The local limit covers this ambush and anything close enough to join it.
+// A previous pack left across the farm should not turn the next route's
+// scheduled threat into a regular fox. Keep a separate whole-map ceiling.
+function phase13PackHasEliteRoom(entrant,progress){
+  const limit=progress>=5?2:1;
+  let nearby=0,worldwide=0;
+  for(const foe of foxes){
+    if(foe.dead||foe.health<=0||!foe.phase5Ambush||!foe.phase4gKind)continue;
+    if(++worldwide>=4)return false;
+    if((foe.phase6Run===phase5.runs||distanceSquared(foe,player)<700**2||
+        distanceSquared(foe,entrant)<480**2)&&++nearby>=limit)return false;
+  }
+  return true;
+}
 function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
   if(foxes.length>=currentFoxLimit())return false;
   const before=foxes.length;
@@ -412,8 +426,7 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
       // Head foxes keep their route-specific behavior. Adjacent escorts add
       // charge, pounce or rally pressure that can be countered by the squad.
       const scripted=phase8PackSpecial(order,progress+(phase4f.pressure>=64?1:0),fox.phase6Route);
-      const localElites=foxes.filter(f=>!f.dead&&f.phase5Ambush&&f.phase4gKind).length;
-      if(scripted&&localElites<(progress>=5?2:1))phase4gMakeElite(fox,scripted);
+      if(scripted&&phase13PackHasEliteRoom(fox,progress))phase4gMakeElite(fox,scripted);
     }
   }
   return true;
