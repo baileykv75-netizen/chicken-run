@@ -421,6 +421,66 @@ function phase5RosterEntry(chick,selected,home){
     '<button type="button" class="p5-name" aria-pressed="'+(selected===chick)+'" data-action="select:'+chick.id+'">'+info+'</button>'+
     phase5ShopCard(downed?'先治疗':'出战','deploy:'+chick.id,downed,'p5-primary')+'</div>';
 }
+// After an equipped escort is lost, give the existing roster and economy a
+// short way back into squad play. This does not make a new chick or free kit.
+const PHASE13_RESERVE_TYPES=[['armor','击退护卫'],['frost','冻结打断'],['rotary','追击破绽']];
+function phase13ReservePlan(preferred){
+  if(!phase5RunStats.gearLost||chicks.some(c=>!c.atCoop&&!c.lost&&c.equipment?.length))return null;
+  const home=chicks.filter(c=>c.atCoop&&!c.lost);
+  if(home.length>=9)return null; // Never nudge players to undo the final delivery.
+  const ready=home.filter(c=>c.health>0);
+  const armed=ready.find(c=>c.equipment?.length);
+  if(armed)return {chick:armed,armed:true,bag:[]};
+  const chick=ready.includes(preferred)?preferred:ready.find(c=>c.health/c.maxHealth>=.6)||ready[0];
+  if(!chick)return null;
+  const bag=phase5Arsenal.items.filter(i=>i.ownerId===null&&i.level<=(chick.trainingLevel||1))
+    .sort((a,b)=>b.level-a.level||a.uid-b.uid);
+  return {chick,armed:false,bag};
+}
+function phase13ReserveCard(selected){
+  const plan=phase13ReservePlan(selected);
+  if(!plan)return '';
+  const {chick,armed,bag}=plan;
+  const name=phase5EscortName(chick);
+  const buttons=armed?phase5ShopCard('确认 '+name+' 出战','reserve:deploy:'+chick.id,false,'p5-primary'):
+    bag.length?bag.slice(0,3).map(item=>phase5ShopCard(
+      '装上 '+PHASE5_GEAR_BY_ID[item.id].name+' Lv.'+item.level,'reserve:equip:'+item.uid,false,'p5-primary')).join(''):
+    PHASE13_RESERVE_TYPES.map(([id,role])=>{
+      const type=PHASE5_GEAR_BY_ID[id];
+      return phase5ShopCard('<b>'+type.name+'</b><small>'+role+' · '+type.cost+' 金</small>',
+        'reserve:buy:'+id,phase5.gold<type.cost,'p5-primary');
+    }).join('');
+  const note=armed?'替补已带装备。出战后，暂时少计一只归巢。':bag.length?
+    '优先用背包里的现有装备，不花金币；装好再决定是否出战。':
+    '按原价购买并装上，或省下金币给守卫补给。买好不会自动出战。';
+  return '<section class="p5-reserve" aria-label="替补护航"><div><b>替补护航 · '+name+'</b><p>'+note+
+    '</p></div><div class="p5-reserve-actions">'+buttons+'</div></section>';
+}
+function phase13ReserveAction(action,selected){
+  const plan=phase13ReservePlan(selected);
+  if(!plan)return null;
+  const [_,kind,arg]=action.split(':');
+  const {chick,armed,bag}=plan;
+  if(kind==='deploy'){
+    return armed&&Number(arg)===chick.id&&phase5DispatchChick(chick)?'recall:'+chick.id:null;
+  }
+  if(armed)return null;
+  if(kind==='equip'){
+    const item=bag.slice(0,3).find(i=>i.uid===Number(arg));
+    if(!item||!phase5EquipItem(chick,item.uid))return null;
+  }else if(kind==='buy'){
+    const type=PHASE5_GEAR_BY_ID[arg];
+    if(bag.length||!PHASE13_RESERVE_TYPES.some(([id])=>id===arg)||phase5.gold<type.cost)return null;
+    const item=phase5AddItem(arg);
+    if(!phase5EquipItem(chick,item.uid)){
+      phase5Arsenal.items=phase5Arsenal.items.filter(i=>i!==item);
+      return null;
+    }
+    phase5.gold-=type.cost;
+  }else return null;
+  phase5Arsenal.selectedId=chick.id;
+  return 'reserve:deploy:'+chick.id;
+}
 function phase5ShopRoster(selected,survivors){
   const deployed=chicks.filter(c=>!c.atCoop&&!c.lost);
   let html='<section class="p5-roster"><div class="p5-roster-grid"><div class="p5-roster-col">'+
@@ -540,7 +600,7 @@ function phase5ShopRender(detailOnly=false,focusAction=null){
     html+=phase5ShopCard(label,'tab:'+key,false,tab===key?'p5-active':'');
   html+='</nav><div class="p5-body" data-page="'+tab+'">';
   if(tab==='equip'){
-    html+='<div class="p5-spread">'+phase5ShopRoster(selected,survivors)+
+    html+=phase13ReserveCard(selected)+'<div class="p5-spread">'+phase5ShopRoster(selected,survivors)+
       '<section class="p5-bench">'+phase5ShopWorkbench(selected,held,available)+'</section></div>';
   }else if(tab==='buy'){
     html+='<div class="p5-section-head"><b>一级武器</b><small>点图看各级效果 · 买入后到背包装备</small></div><div class="p5-categories">';
@@ -653,6 +713,7 @@ phase5ShopPanel.addEventListener('click',ev=>{
   if(action.startsWith('select:'))phase5Arsenal.selectedId=Number(action.slice(7));
   else if(action.startsWith('tab:'))phase5Arsenal.tab=action.slice(4);
   else if(action.startsWith('category:'))phase5Arsenal.category=action.slice(9);
+  else if(action.startsWith('reserve:')&&phase5Arsenal.tab==='equip')focusAction=phase13ReserveAction(action,selected);
   else if(action.startsWith('starter:')&&selected&&!phase6.starter&&phase5.gold>=25&&!phase5ChickItems(selected).length){
     const id=action.slice(8);
     if(['rotary','frost','armor'].includes(id)){

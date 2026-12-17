@@ -349,3 +349,16 @@
 .p5-roster-actions {display:grid;gap:3px;justify-items:stretch;flex:none}
 .p5-roster-actions .p5-action {white-space:nowrap}
 @media(max-width:450px){.p5-roster-actions .p5-action{font-size:11px;padding:4px 5px}}
+
+/* Lost-escort recovery uses the existing coop's paper cards and controls. */
+.p5-reserve {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;
+  margin:0 0 12px;padding:10px 12px;border:1px solid #a3a571;border-left:4px solid #788c57;
+  border-radius:10px;color:#405331;background:#e5ead0}
+.p5-reserve p {margin:3px 0 0;font-size:12px;line-height:1.5}
+.p5-reserve-actions {display:flex;flex-wrap:wrap;gap:6px}
+.p5-reserve-actions button {min-height:38px}
+.p5-reserve-actions small {display:block;font-size:11px;line-height:1.3;font-weight:550}
+@media (max-width:480px) {
+  .p5-reserve {padding:8px;gap:7px}
+  .p5-reserve-actions button {padding:6px 8px}
+}

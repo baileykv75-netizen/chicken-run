@@ -7,9 +7,13 @@ const assert=require('node:assert/strict');
     const page=await browser.newPage({viewport:{width:1280,height:800}});
     const errors=[];page.on('pageerror',e=>errors.push(String(e)));
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:8765/');
+    await page.locator('#phase6Seed').fill('LOADOUT-TEST-01');
     await page.click('#startButton');
     const report=await page.evaluate(()=>{
-      resetGame();state='playing';phase4j.solids=[];phase5.gold=200;
+      resetGame();state='playing';
+      // This is a no-obstacle fixture; discard the grid built by reset as well
+      // as its source obstacles, or a random rock can stop the guard shove.
+      phase4j.solids=[];phase4jInvalidateGeometry();phase5.gold=200;
       const chick=chicks[0];
       const give=id=>phase5AddItem(id);
       const rotary=give('rotary'),frost=give('frost'),armor=give('armor'),heal=give('heal'),pulse=give('pulse');
