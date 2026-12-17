@@ -44,14 +44,17 @@ function stage4e1ApplyRasterScale() {
 // Never change world size, camera bounds, combat ticks, or the saved preference.
 function stage4e1ObserveFrame(ms, active) {
   if (!active || document.hidden || stage4e1LightRendering ||
-      !(ms > 0 && ms < 250) || (window.devicePixelRatio || 1) <= 1) {
+      !(ms > 0 && ms < 1100) || (window.devicePixelRatio || 1) <= 1) {
     if (stage4e1Samples || stage4e1SlowWindows || stage4e1SmoothWindows) stage4e1ResetFrameWindows();
     return;
   }
-  stage4e1FrameTime += ms;
+  // Consecutive visible 250–500 ms frames mean severe load, not an
+  // interruption. Give each a bounded vote so one hitch cannot flip quality.
+  stage4e1FrameTime += Math.min(ms,200);
   stage4e1Samples++;
   if (ms >= 38) stage4e1SlowFrames++;
-  if (stage4e1FrameTime < 940 || stage4e1Samples < 12) return;
+  const severe = stage4e1FrameTime >= 120 * stage4e1Samples;
+  if (stage4e1FrameTime < 940 || stage4e1Samples < (severe ? 8 : 12)) return;
   const slow = stage4e1SlowFrames / stage4e1Samples;
   // Screen rates near 30 Hz aren't a stall; don't degrade at steady 33 ms and
   // don't bounce back to quality while a slow device is still at its limit.
