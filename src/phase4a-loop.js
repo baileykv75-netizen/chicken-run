@@ -95,9 +95,9 @@ function phase8BruteThreat(fox,dt){
     const dx=player.x-fox.x,dy=player.y-fox.y;
     const d=Math.hypot(dx,dy);
     const toward=d<1||dx*attack.dx+dy*attack.dy>=d*Math.cos(PHASE8_BRUTE.arc);
-    if(d<=PHASE8_BRUTE.reach&&toward&&player.invulnerableFor<=0&&
-       phase4jLineClear(fox.x,fox.y,player.x,player.y,3))
-      phase8ApplyContact(fox,true);
+    const swept=d<=PHASE8_BRUTE.reach&&toward&&phase4jLineClear(fox.x,fox.y,player.x,player.y,3);
+    if(swept&&player.invulnerableFor<=0)phase8ApplyContact(fox,true);
+    else if(!swept&&typeof phase12MissedRush==='function')phase12MissedRush(fox);
     return true;
   }
   if((fox.phase8BruteReady||0)>elapsed||

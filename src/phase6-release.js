@@ -147,6 +147,9 @@ function phase6RouteLegend(rescue){
   if(!player || phase5.dropped)return '① 近径 · ② 林隙 · ③ 险滩';
   if(phase5.carried){
     if(elapsed<phase6.tacticUntil)return phase6.tacticMessage;
+    if(phase5.carried.route==='risk'){
+      return phase5.carried.phase10Bounty?'破阵已记 · 带蛋回棚领额外 12 金':'险滩 · 可直接绕行，或击退 ★ 头狐多拿 12 金';
+    }
     return phase5.carried.hint||'背蛋回鸡棚';
   }
   if(rescue)return '追上叼鸡狐 · 重击或打倒';
@@ -227,6 +230,20 @@ phase4jSteer=function steerRouteFox(fox,tx,ty){
   }
   return phase6OriginalSteer(fox,tx,ty);
 };
+function phase12RiskLeader(fox){
+  const egg=phase5.carried||phase5.dropped;
+  return egg?.route==='risk'&&fox.phase5Ambush&&fox.phase6Run===phase5.runs&&
+    fox.phase6Order?.first&&fox.phase6Order.role==='pincer';
+}
+function phase12MissedRush(fox){
+  if(!phase12RiskLeader(fox))return;
+  // The fox has committed to an arc. A real sidestep creates an opening,
+  // not a damage button. Keep the window within the original sweep cooldown.
+  fox.stunnedFor=Math.max(fox.stunnedFor||0,.52);
+  fox.phase5OpeningUntil=Math.max(fox.phase5OpeningUntil||0,elapsed+.9);
+  fox.phase12MissUntil=elapsed+.9;
+  phase6Tactic('头狐扑空 · 趁破绽反打，或从侧边撤',1.15);
+}
 const phase6BeforeLeaderKill=defeatFox;
 defeatFox=function breakRoutePack(fox){
   const leader=fox && !fox.dead && fox.phase6Order?.first && fox.phase6Order.role==='pincer';
@@ -236,14 +253,16 @@ defeatFox=function breakRoutePack(fox){
   phase6.brokenPacks.set(key,until);
   if(typeof phase5RunStats!=='undefined')phase5RunStats.brokenPacks++;
   const outing=phase5.carried||phase5.dropped;
-  if(outing?.route==='risk'&&fox.phase6Run===phase5.runs)outing.phase10Bounty=true;
+  const qualifying=outing?.route==='risk'&&fox.phase6Run===phase5.runs;
+  const first=qualifying&&!outing.phase10Bounty;
+  if(qualifying)outing.phase10Bounty=true;
   for(const other of foxes){
     if(other.dead||other.carrying||other.phase6Order?.role!=='pincer'||
        phase6PackKey(other)!==key)continue;
     other.stunnedFor=Math.max(other.stunnedFor||0,until-elapsed);
   }
   addParticles(fox.x,fox.y,'✦',5);
-  phase6Tactic('头狐倒下！同队追兵失去阵形',1.7);
+  if(qualifying)phase6Tactic(first?'已破阵 · 同队失势，带蛋回棚领 +12 金':'头狐倒下 · 趁同队失势撤离',1.7);
 };
 
 // World-space feedback avoids cluttering the minimap or showing hidden chests.
@@ -274,14 +293,15 @@ drawWorld=function drawRouteAmbush(){
       context.beginPath();context.arc(post.x,post.y,14,0,2*Math.PI);context.stroke();
       context.beginPath();context.moveTo(post.x-8,post.y);context.lineTo(post.x+8,post.y);context.stroke();
     }
-    const leader=fox.phase6Order.role==='pincer' && fox.phase6Order.first;
+    const leader=phase12RiskLeader(fox);
+    const missed=leader&&fox.phase12MissUntil>elapsed;
     const blind=fox.phase6BlindUntil>elapsed;
     if((leader||blind) && phase4jVisible(fox)){
       const y=fox.y-(fox.radius||14)-21;
-      context.fillStyle=leader?'#713c57':'#29644d';
+      context.fillStyle=missed?'#9e572e':leader?'#713c57':'#29644d';
       context.beginPath();context.arc(fox.x,y,11,0,Math.PI*2);context.fill();
       context.fillStyle=leader?'#ffe197':'#fff8dd';
-      context.fillText(leader?'★':'?',fox.x,y+.5);
+      context.fillText(missed?'✧':leader?'★':'?',fox.x,y+.5);
     }
   }
   context.restore();

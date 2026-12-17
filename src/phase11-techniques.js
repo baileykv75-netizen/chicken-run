@@ -144,7 +144,7 @@ drawWorld=function phase11DrawWorld(){
   context.font='bold 16px system-ui,sans-serif';context.textAlign='center';
   context.lineWidth=2;context.strokeStyle='#342e23';context.fillStyle='#f6d297';
   for(const f of foxes){
-    if(f.dead||f.carrying||f.phase4gMode==='recover'||!phase11Opening(f)||phase5Charging(f)||
+    if(f.dead||f.carrying||f.phase4gMode==='recover'||f.phase12MissUntil>elapsed||!phase11Opening(f)||phase5Charging(f)||
        distanceSquared(f,player)>290**2||!phase4jVisible(f,20))continue;
     const y=f.y-(f.radius||13)-17;
     context.strokeText('✧',f.x,y);context.fillText('✧',f.x,y);

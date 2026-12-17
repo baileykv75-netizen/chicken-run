@@ -16,6 +16,7 @@ const technique=process.env.TECHNIQUE||'';
 const itinerary=(process.env.ROUTES||'').split(',');
 const payCare=process.env.CARE==='1';
 const tactical=process.env.REACT==='1';
+const hunt=process.env.HUNT==='1';
 const target=Number(process.env.TRIPS||9);
 const touch=process.env.TOUCH_MODE==='1',rate=Number(process.env.CPU_RATE||1);
 const kit={hammer:'armor',sword:'rotary',spear:'frost'}[weapon];
@@ -63,15 +64,16 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
    for(const key of desired)if(!held.has(key)){await page.keyboard.down(key);held.add(key);}
   }
   let announced=-1,reported=0,pauseDone=false,rested=-1,recalled=false,cared=-1,carePurchases=0;
- const reactions={sidestep:0,pursue:0,help:0};
+ const reactions={sidestep:0,sidestepBrute:0,pursue:0,help:0,hunt:0};
+ let visibleOpening=false;
   const end=Date.now()+360000;
   let summary={};
   while(Date.now()<end){
-   summary=await page.evaluate(({target,rested,itinerary,payCare,tactical})=>{
+   summary=await page.evaluate(({target,rested,itinerary,payCare,tactical,hunt})=>{
     const report={state,elapsed:Math.round(elapsed*100)/100,hp:Math.round(player.health),near:phase5NearCoop(),
       n:phase5.deliveries,safe:phase5SafeCount(),worldline:player.gunMode?'gun':player.phase10ColdPledge?'cold':'uncommitted',technique:player.phase11Technique||'',
       squad:{...phase5RoleStats},escorts:chicks.filter(c=>!c.atCoop&&(c.equipment?.length||c.lost)).map(c=>({id:c.id,hp:Math.ceil(c.health||0),
-        range:Math.round(Math.hypot(player.x-c.x,player.y-c.y)),grabbed:!!c.carriedBy,lost:!!c.lost})),saves:phase5RunStats.rescued+phase5RunStats.revives,hits:{...phase5RunStats.hits},pressure:phase4f.pressure,active:phase5.carried?.route||'',drops:phase5RunStats.eggDrops,
+        range:Math.round(Math.hypot(player.x-c.x,player.y-c.y)),grabbed:!!c.carriedBy,lost:!!c.lost})),saves:phase5RunStats.rescued+phase5RunStats.revives,broken:phase5RunStats.brokenPacks,marks:foxes.filter(f=>f.phase12MissUntil>elapsed).length,hits:{...phase5RunStats.hits},pressure:phase4f.pressure,active:phase5.carried?.route||'',drops:phase5RunStats.eggDrops,
       routes:{...phase5RunStats.routes},gold:phase5.gold,canRecall:chicks.some(c=>c.equipment?.length&&!c.atCoop&&!c.lost&&!c.carriedBy&&phase5WithinRecallRange(c))};
     if(state!=='playing'||report.n>=target)return report;
    if(payCare&&report.near&&!phase5.carried&&!phase5.dropped){
@@ -98,6 +100,15 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     }
     if(tactical){
       for(const f of foxes){
+        const wide=f.phase8BruteTell;
+        if(!f.dead&&wide&&phase12RiskLeader(f)&&distanceSquared(f,player)<99**2){
+          const side=(player.x-wide.x)*-wide.dy+(player.y-wide.y)*wide.dx>=0?1:-1;
+          for(const sign of [side,-side]){
+            const x=-wide.dy*sign,y=wide.dx*sign;
+            if(phase4jLineClear(player.x,player.y,player.x+x*62,player.y+y*62,player.radius))
+              return {...report,v:{x,y},needRation:false,route:'',react:'sidestepBrute'};
+          }
+        }
         const tele=f.phase4gTelegraph,a=f.phase4gChargeStart||f;
         if(f.dead||f.phase4gMode!=='windup'&&f.phase4gMode!=='stalkTell'||!tele?.dir)continue;
         const q={x:a.x+tele.length*tele.dir.x,y:a.y+tele.length*tele.dir.y};
@@ -111,10 +122,24 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
         }
       }
     }
-    const goal=phase5.dropped||(rescue&&elapsed<mover.rescueUntil?rescue:null)||
+    let duel=null;
+    if(hunt&&!rescue&&phase5.carried?.route==='risk'&&!phase5.carried.phase10Bounty&&
+       player.health>player.maxHealth*.56){
+      if(mover.huntRun!==phase5.runs){
+        const f=foxes.filter(f=>!f.dead&&f.type==='brute'&&phase12RiskLeader(f)&&
+          distanceSquared(f,player)<185**2&&phase4jLineClear(player.x,player.y,f.x,f.y,5))
+          .sort((a,b)=>distanceSquared(a,player)-distanceSquared(b,player))[0];
+        if(f){mover.huntRun=phase5.runs;mover.huntFox=f;mover.huntEnd=elapsed+2.6;}
+      }
+      if(mover.huntRun===phase5.runs&&mover.huntEnd>elapsed&&!mover.huntFox.dead)duel=mover.huntFox;
+      if(duel&&distanceSquared(duel,player)<52**2){
+        return {...report,v:{x:0,y:0},needRation:false,route:'',react:'hunt'};
+      }
+    }
+    const goal=phase5.dropped||(rescue&&elapsed<mover.rescueUntil?rescue:null)||duel||
       (phase5.carried||needRation?phase5Coop():available);
     if(!goal)return report;
-    const tag=goal===rescue?'rescue':goal.id||'coop';
+    const tag=goal===rescue?'rescue':goal===duel?'duel':goal.id||'coop';
     const moved=Math.hypot((mover.x??player.x)-player.x,(mover.y??player.y)-player.y);
     Object.assign(mover,{x:player.x,y:player.y});
     if(mover.tag!==tag){mover.tag=tag;mover.witness=null;mover.phase4jPath=null;mover.phase4jWaypoint=null;mover.stuck=0;}
@@ -126,8 +151,8 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     while(mover.witness?.length&&Math.hypot(mover.witness[0].x-player.x,mover.witness[0].y-player.y)<40)mover.witness.shift();
     const aim=mover.witness?.[0]||goal;
     const d=phase4jSteer(mover,aim.x,aim.y);
-    return {...report,v:d,needRation,react:goal===rescue?'pursue':'',route:!phase5.carried&&!phase5.dropped&&!needRation?available.route:''};
-   },{target,rested,itinerary,payCare,tactical});
+    return {...report,v:d,needRation,react:goal===rescue?'pursue':goal===duel?'hunt':'',route:!phase5.carried&&!phase5.dropped&&!needRation?available.route:''};
+   },{target,rested,itinerary,payCare,tactical,hunt});
    if(summary.state==='result'||summary.n>=target||summary.safe>=10)break;
    if(summary.n!==reported){
      reported=summary.n;console.log(JSON.stringify({checkpoint:reported,...summary,v:undefined}));
@@ -164,6 +189,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
     else await page.keyboard.press({short:'1',cover:'2',risk:'3'}[summary.route]);
    }
    if(summary.react)reactions[summary.react]++;
+   if(summary.marks)visibleOpening=true;
    const v=summary.v||{x:0,y:0};
    const want=[...(v.x<-.33?['a']:v.x>.33?['d']:[]),...(v.y<-.33?['w']:v.y>.33?['s']:[])];
    await keys(want);
@@ -177,7 +203,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n));
    await wait(250);
   }
   const endState=await page.evaluate(()=>({state,safe:phase5SafeCount(),hp:Math.round(player.health)}));
-  console.log('Live result',JSON.stringify({seed,weapon,touch,rate,worldline,summary,recalled,endState,carePurchases,tactical,reactions}));
+  console.log('Live result',JSON.stringify({seed,weapon,touch,rate,worldline,summary,recalled,endState,carePurchases,tactical,hunt,reactions,visibleOpening}));
   if(worldline)assert.equal(summary.worldline,worldline,'chosen draft branch was not reached');
   assert(summary.n>=target||endState.safe>=10,'did not complete expected trips');
   assert.deepEqual(faults,[]);
