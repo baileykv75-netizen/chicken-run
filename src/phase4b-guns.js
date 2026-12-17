@@ -283,6 +283,7 @@ function performGunAttack() {
   }
   const fired=player.gunArchetype==='revolver'?performRevolverAttack():
     player.gunArchetype==='rifle'?performRifleAttack():performShotgunAttack();
+  if(fired)player.phase15LastShotAt=elapsed;
   if(fired&&--player.phase10Ammo===0){
     if(phase14CoverPistol())player.phase14CoverReady=false;
     player.phase10ReloadAt=elapsed+kit.reload;
@@ -348,7 +349,19 @@ updateChicks = function updateStage4bChicks(deltaTime) {
   }
 };
 
+// A quiet click is a field cue, not ammunition management. Restarting or
+// muting never carries a pending sound over, and a real shot can cover it.
+function phase15ReloadSettle(){
+  if(state!=='playing'||!player?.gunMode)return;
+  const at=player.phase10ReloadAt;
+  if(!(at>0)||elapsed<at||player.phase15SignaledReload===at)return;
+  player.phase15SignaledReload=at;
+  if(soundEnabled&&!(elapsed-(player.phase15LastShotAt??-Infinity)<.075))
+    playTone(468,.051,.026,'triangle');
+}
+
 function updateStage4bSystems(deltaTime) {
+  phase15ReloadSettle();
   updateBrucie(deltaTime);
   updateExpeditions(deltaTime);
   updateCombatChicks(deltaTime);
