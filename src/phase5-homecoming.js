@@ -49,6 +49,9 @@ function phase5Debrief(won){
     phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':
     phase5RunStats.eggDrops?'下局先绕开重击，再拾回蛋。重拾不会引来第二轮。':
     hit==='近身'&&safe>=3?'最后一击是近身：先退到开阔地，再穿过狐狸拦截线。':
+    phase5RunStats.routes.short>=2&&!phase5RunStats.routes.cover?
+      '下局可试林隙，首次送回林隙的蛋会获得一件白装。':
+    phase5RunStats.routes.short?'负伤的装备鸡可在鸡棚付费治疗，再带它出战。':
     '下一趟可先走近径，留补给应对后半程。';
   return [stage,route,recovery,gear,relay,technique,tactic,hint].filter(Boolean).join('\n');
 }

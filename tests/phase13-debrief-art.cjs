@@ -70,6 +70,8 @@ const assert=require('node:assert/strict');
      finishGame();
    });
    const loss=await summarize();verify(loss,'field',3);assert.match(loss.text,/最后一击是冲锋/);
+   assert.equal(await page.locator('#resultBest').innerText(),'未选分支 · 种子 '+'GOLDEN-MEADOW-LONG-RESULT-SEED'.slice(0,24));
+   assert.doesNotMatch(await page.locator('#resultBest').innerText(),/下局可以先走近径/);
    assert.doesNotMatch(loss.text,/小鸡接力|最近：铁壁装甲/);
    if(process.env.DEBRIEF_VISUAL&&width===390)await page.screenshot({path:process.env.DEBRIEF_VISUAL+'loss-390.png'});
    await page.keyboard.press('Tab');await page.keyboard.press('Tab');
@@ -77,6 +79,19 @@ const assert=require('node:assert/strict');
    await page.keyboard.press('Enter');
    assert.equal(await page.locator('#startPanel').isVisible(),true);
    assert.equal(await page.evaluate(()=>document.activeElement.id),'startButton');
+   if(width===390){
+     await page.locator('#startButton').click();
+     await page.evaluate(()=>{
+       phase5RunStats.routes.short=2;player.phase10ColdPledge=true;finishGame(false);
+     });
+     assert.match(await page.locator('#resultText').innerText(),/下局可试林隙.*白装/);
+     assert.match(await page.locator('#resultBest').innerText(),/^冷兵器专精 · 种子 /);
+     assert.doesNotMatch(await page.locator('#resultText').innerText(),/先走近径/);
+     await page.locator('#restartButton').click();await page.locator('#startButton').click();
+     await page.evaluate(()=>{phase5RunStats.routes.risk=1;player.gunMode=true;finishGame(false)});
+     assert.match(await page.locator('#resultText').innerText(),/先走近径/);
+     assert.match(await page.locator('#resultBest').innerText(),/^转枪 · 种子 /);
+   }
    assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
    console.log(width+'×'+height+': portrait/landscape art, 10/10 and 3/10, recap hints, no stale countdown, keyboard replay and restart OK');
    await page.close();

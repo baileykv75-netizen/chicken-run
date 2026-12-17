@@ -52,6 +52,8 @@ function phase6SaveBest(storage,key,seconds){
     return {saved:false,improved:false,best:seconds};
   }
 }
+const phase6Build=()=>player.gunMode?'gun':player.phase10ColdPledge?'cold':'base';
+const PHASE6_BUILD_LABEL={gun:'转枪',cold:'冷兵器专精',base:'未选分支'};
 function phase6RecordVictory(){
   const seconds=Math.max(1,Math.round(elapsed));
   // Keep the original ordinary/challenge fastest records. This second view
@@ -59,8 +61,8 @@ function phase6RecordVictory(){
   // the first attempt was entered through a random map.
   const legacyKey=(phase6.challenge?phase6.seed:'normal')+':'+phase6.weapon;
   phase6SaveBest(PHASE6_LEGACY_RECORDS,legacyKey,seconds);
-  const style=player.gunMode?'gun':player.phase10ColdPledge?'cold':'base';
-  const styleLabel={gun:'转枪',cold:'冷兵器专精',base:'未选分支'}[style];
+  const style=phase6Build();
+  const styleLabel=PHASE6_BUILD_LABEL[style];
   const key=phase6.seed+':'+phase6.weapon+':'+style;
   const same=phase6SaveBest(PHASE6_STYLE_RECORDS,key,seconds);
   const score=same.saved?(same.improved?'同地图新纪录':'同地图最佳 '+formatEndlessTime(same.best)):
@@ -107,7 +109,7 @@ finishGame=function finishHomecoming(){
   phase6OriginalFinish();
   ui.resultTitle.textContent='这次没能归巢';
   ui.resultText.textContent=phase5Debrief(false);
-  ui.resultBest.textContent='下局可以先走近径；受伤时回鸡棚买补给。种子 '+phase6.seed;
+  ui.resultBest.textContent=PHASE6_BUILD_LABEL[phase6Build()]+' · 种子 '+phase6.seed;
   document.querySelector('#phase6Replay').classList.remove('hidden');
   phase13PresentDebrief();
 };
