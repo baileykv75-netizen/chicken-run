@@ -14,9 +14,24 @@ try{
   await page.evaluate(()=>{
    activateGunWorldline();player.level=8;
    resetJoystick();soundEnabled=false;
-   const card=weaponUpgrades().find(c=>c.id==='revolver-cover');
-   card.apply();player.phase14CoverReady=true;
-   draw(0);updateHud();
+   showUpgradeChoices();
+  });
+  const draft=page.locator('[data-upgrade="revolver-cover"]');
+  const choice=await draft.evaluate(e=>{
+   const delta=e.querySelector('.upgrade-delta');
+   return {name:e.querySelector('.upgrade-name').textContent,delta:delta.textContent,
+     widthOK:e.scrollWidth<=e.clientWidth+1&&delta.scrollWidth<=delta.clientWidth+1,
+     losable:e.textContent.includes('本局不可撤销')};
+  });
+  assert.match(choice.name,/护航手铳/);
+  assert.match(choice.delta,new RegExp('索敌 [0-9]+ → [0-9]+ 步 · 3 轮 / 匣'));
+  assert.equal(choice.widthOK,true);
+  assert.equal(choice.losable,true);
+  if(viewport.width===390&&process.env.QA_DRAFT)await page.screenshot({path:process.env.QA_DRAFT});
+  await draft.click();
+  await page.evaluate(()=>{
+   player.phase14CoverReady=true;
+   draw(0);updateHud(true);
   });
   const proof=await page.evaluate(()=>{
    const ox=context.fill;let gold=0;

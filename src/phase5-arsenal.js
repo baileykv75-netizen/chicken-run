@@ -383,7 +383,7 @@ function phase5GearTiming(item,gear){
   if(cooldown)return '基础冷却 '+cooldown+' 秒';
   if(item.id==='armor')return '同一只小鸡每 6 秒护卫一次';
   if(item.id==='phoenix')return '触发 28 秒后重新出战可再用';
-  if(item.id==='banner')return '旗帜增伤上限 70%';
+  if(item.id==='banner')return '增伤上限 70%；助攻只记实际打出的额外伤害';
   if(item.id==='leech')return '吸取比例上限 32%';
   return '被动效果';
 }

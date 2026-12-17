@@ -7,8 +7,8 @@ const PHASE14_COVER_KIT=Object.freeze({rounds:3,reload:PHASE10_GUN_LOAD.revolver
 function phase14CoverPistol(p=player){return p?.gunArchetype==='revolver'&&p.phase14CoverPistol;}
 function phase10GunKit(){return phase14CoverPistol()?PHASE14_COVER_KIT:
   PHASE10_GUN_LOAD[player?.gunArchetype]||PHASE10_GUN_LOAD.shotgun;}
-function phase14RevolverRange(p=player,boost=1){
-  return phase14CoverPistol(p)?Math.max(175,p.attackRange*2.35*boost):Math.max(230,p.attackRange*3.2*boost);
+function phase14RevolverRange(p=player,boost=1,short=phase14CoverPistol(p)){
+  return short?Math.max(175,p.attackRange*2.35*boost):Math.max(230,p.attackRange*3.2*boost);
 }
 function phase14RevolverSlots(p=player){return Math.min(phase14CoverPistol(p)?3:7,p.revolverTargets||3);}
 function phase10VisibleFoe(fox){return !fox.dead&&fox.health>0&&phase4jLineClear(player.x,player.y,fox.x,fox.y,5);}
@@ -225,7 +225,7 @@ weaponUpgrades = function stage4bGunUpgrades() {
       if(hurt||rescue)return upgrades;
       upgrades.push({
         id:'revolver-cover',icon:'◇',name:'改装：护航手铳',
-        description:'短管弹道更近；每匣 3 轮、每轮最多锁定 3 只。每匣可优先截停一次近处正在蓄力、正威胁守卫或装备小鸡的狐狸；已经冲出的挡不住。重新装填后，脚下 ◇ 表示截招可用。改装后本局不可撤销。',
+        description:'每轮最多打 3 只。装填亮 ◇ 后，本匣可截住一次威胁你或装备鸡的近处蓄力；挡不住已冲出的狐狸。本局不可撤销。',
         apply:()=>{
           if(player.gunArchetype!=='revolver'||phase14CoverPistol())return;
           player.phase14CoverPistol=true;player.phase14CoverReady=false;

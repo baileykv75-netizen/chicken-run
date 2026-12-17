@@ -42,6 +42,7 @@ try{
    const word=stage4bCardInfo(card);
    card.apply();
    need(player.phase10Ammo===0&&player.phase10ReloadAt===first&&!performGunAttack(),'upgrade bypassed existing reload');
+   const laterFan=stage4bCardInfo(weaponUpgrades().find(x=>x.id==='revolver-fan'));
    const adv={range:phase14RevolverRange(),rounds:phase10GunKit().rounds,slots:phase14RevolverSlots(),
      capOffer:weaponUpgrades().filter(stage4bCanImprove).some(c=>c.id==='revolver-chamber'),name:stage4dWeaponSummary()};
    elapsed=first+.01;
@@ -88,11 +89,13 @@ try{
    player.phase14CoverReady=true;player.phase10Ammo=2;
    need(performGunAttack()&&!head.phase8BruteTell,'the real brute windup should be stopped');
    phase6UIFrame();const captureAfter=/打倒狐狸救援，或先送蛋/.test(phase6Legend.textContent);
-   return {standard,adv,stockSound,coverSound,routineSound,spent,next,noTargets,keepsCover,obstacle,ward,after,windupFirst,captureAfter,card:word.text};
+   return {standard,adv,stockSound,coverSound,routineSound,spent,next,noTargets,keepsCover,obstacle,ward,after,windupFirst,captureAfter,card:word.text,laterFan};
  });
  assert.equal(report.standard.rounds,4); assert.equal(report.adv.rounds,3);assert.equal(report.adv.slots,3);
  assert(report.adv.range<report.standard.range);assert.match(report.adv.name,/护航手铳/);
  assert.equal(report.adv.capOffer,false);
+ assert.equal(report.card,'索敌 '+Math.round(report.standard.range)+' → '+Math.round(report.adv.range)+' 步 · 3 轮 / 匣');
+ assert.match(report.laterFan.effect,/最多锁定 3 只，截招距离不变/);
  assert.deepEqual([report.stockSound,report.coverSound,report.routineSound],[[760],[1010],[760]]);
  assert.deepEqual(report.spent,{ammo:2,aim:'recover',others:['windup','dash','windup','windup'],hits:3,made:1,cues:0,squad:0});
  assert.equal(report.next,'windup');

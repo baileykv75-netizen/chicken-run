@@ -3,7 +3,7 @@
 let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[],phase10Scythes=[];
 // Only deployed, living chicks contribute. These counters describe actual plays,
 // not equipment purchases; use them to explain a run after returning home.
-const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0};
+const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0};
 let phase13EscortCredits=new WeakMap();
 function phase13Credit(chick,kind,amount=1){
   if(!(amount>0))return;
@@ -17,17 +17,18 @@ function phase13EscortReceipt(chick){
   const stats=phase13EscortCredits.get(chick);
   if(!stats)return '';
   const labels=[['kills','击退'],['guards','掩护'],['interrupts','打断'],['snares','截逃'],
-    ['healed','战斗治疗'],['controls','牵制'],['punishes','追击']];
+    ['healed','战斗治疗'],['boosted','旗阵加伤'],['controls','牵制'],['punishes','追击']];
   const skills=labels.filter(([key])=>stats[key]>=1).map(([key,title])=>title+' '+Math.round(stats[key]));
   return skills.slice(0,2).join(' · ')||(stats.damage>=1?'伤害 '+Math.round(stats.damage):'');
 }
 let phase10GearContext=null;
-let phase10SquadTrip={damage:0,kills:0,controls:0,snares:0,interrupts:0,guards:0,punishes:0,healed:0};
+let phase10SquadTrip={...phase5RoleStats};
+let phase14BannerCueAt=new WeakMap();
 let phase10SquadSignals=new WeakMap(),phase13FinisherText=new WeakMap();
 let phase13TeamRelays=0,phase13LastRelay=null;
 const PHASE10_TEAM_INK=Object.freeze({
   rotary:'#ffedaa',sniper:'#fff3d1','storm-spear':'#b3daf6',frost:'#c4ecf8',
-  pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',timeslow:'#c2dfce',
+  pulse:'#b9e0f3',hammer:'#e7bfa0',orbit:'#dadad0',gravity:'#d7c4e8',timeslow:'#c2dfce',banner:'#edcf92',
   'bramble-line':'#d7e8a0',armor:'#edcb78',drone:'#d4e9a5',heal:'#d4e9a5',hookbow:'#c7ece4','return-scythe':'#d7e3dc',
 });
 const phase5RolePings=[];
@@ -112,7 +113,7 @@ function phase10SquadReport(stats,earlier=null) {
   const amount=k=>(stats[k]||0)-(earlier?.[k]||0);
   return [amount('kills')?'击退 '+amount('kills'):'',amount('guards')?'掩护 '+amount('guards'):'',
     amount('interrupts')?'打断 '+amount('interrupts'):'',amount('controls')?'牵制 '+amount('controls'):'',amount('punishes')?'追击 '+amount('punishes'):'',
-    amount('snares')?'截逃 '+amount('snares'):'',amount('healed')>=1?'战斗治疗 '+Math.round(amount('healed')):'',amount('damage')>=1?'伤害 '+Math.round(amount('damage')):''].filter(Boolean).join(' · ');
+    amount('snares')?'截逃 '+amount('snares'):'',amount('healed')>=1?'战斗治疗 '+Math.round(amount('healed')):'',amount('boosted')>=1?'旗阵加伤 '+Math.round(amount('boosted')):'',amount('damage')>=1?'伤害 '+Math.round(amount('damage')):''].filter(Boolean).join(' · ');
 }
 function phase10BankSquadTrip(){
   const note=phase10SquadReport(phase5RoleStats,phase10SquadTrip);
@@ -210,16 +211,33 @@ function phase5ClosestFox(x,y,range=Infinity,preferElite=false){
   }
   return target;
 }
-function phase5GearOwnerDamage(chick){
-  let multiplier=1;
+function phase14BannerBoost(chick){
+  let sources=null,total=0;
   for(const ally of chicks){
     if(ally.lost||ally.atCoop||ally.carriedBy||(ally.health||0)<=0)continue;
     const distance=(ally.x-chick.x)**2+(ally.y-chick.y)**2;
+    let gain=0;
     for(const flag of phase8CombatItems(ally,'banner')){
-      if(distance<=(130+flag.level*40)**2)multiplier+=.06*flag.level;
+      if(distance<=(130+flag.level*40)**2)gain+=.06*flag.level;
     }
+    if(!(gain>0))continue;
+    (sources??=[]).push({ally,gain});
+    total+=gain;
   }
-  return Math.min(1.7,multiplier);
+  return sources&&{sources,total,multiplier:1+Math.min(.7,total)};
+}
+function phase14CreditBanner(boost,attacker,extra){
+  if(!boost||extra<1e-6)return;
+  for(const {ally,gain} of boost.sources){
+    // Attribute only non-overkill damage and split, rather than multiply,
+    // the same capped extra damage across several flag carriers.
+    phase13Credit(ally,'boosted',extra*gain/boost.total);
+    if(elapsed<(phase14BannerCueAt.get(ally)||0)||!phase4jVisible(ally,12))continue;
+    phase14BannerCueAt.set(ally,elapsed+1.65);
+    phase5RolePing(ally,'助攻','#edcf92','banner');
+    if(ally!==attacker&&phase4jVisible(attacker,12))
+      phase10SquadAction(ally,attacker,'banner',false,ally);
+  }
 }
 function phase5Heal(target,value,source){
   if(!target||!Number.isFinite(value)||value<=0)return 0;
@@ -233,13 +251,15 @@ function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
   if(!fox||fox.dead||fox.health<=0)return 0;
   const previous=fox.health;
   const dir=normalized(fox.x-source.x,fox.y-source.y);
-  damageFox(fox,damage*phase5GearOwnerDamage(chick),dir,knockback,stun,source);
+  const boost=phase14BannerBoost(chick);
+  damageFox(fox,damage*(boost?.multiplier||1),dir,knockback,stun,source);
   const dealt=Math.max(0,previous-Math.max(0,fox.health));
   if(dealt>0){
     const ended=!!(fox.dead||fox.health<=0);
     phase13Credit(chick,'damage',dealt);
     if(ended)phase13Credit(chick,'kills');
     phase10SquadAction(chick,fox,phase10GearContext,ended,source);
+    phase14CreditBanner(boost,chick,dealt-Math.min(previous,damage));
   }
   const siphons=phase8CombatItems(chick,'leech');
   if(siphons.length&&dealt>0&&!chick.lost&&!chick.atCoop&&!chick.carriedBy&&chick.health>0){
@@ -768,8 +788,8 @@ currentSkillDefinitions=function phase5EquipmentSkills(){
 const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
-  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0});
-  phase13TeamRelays=0;phase13LastRelay=null;phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase10GearContext=null;
+  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0});
+  phase13TeamRelays=0;phase13LastRelay=null;phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase14BannerCueAt=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=0;
   phase5GearResetBase();
 };

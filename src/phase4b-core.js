@@ -418,9 +418,18 @@ function stage4bCardInfo(card) {
     }
     case 'spear-dash-growth': return stat('机动', '突进距离与伤害 +15%', '每 3 次投枪触发突进，注意避开岩石。');
     case 'revolver-chamber': return stat('群攻', delta('锁定', p.revolverTargets, p.revolverTargets + 1, ' 只'), '每轮多照顾一个目标，适合应付包夹。');
-    case 'revolver-cover': return stat('取舍 · 护航','射程缩短 · 3 轮 / 匣 · 3 个目标');
+    case 'revolver-cover': {
+      const before=Math.round(phase14RevolverRange(p));
+      const next=Math.round(phase14RevolverRange(p,1,true));
+      return stat('取舍 · 护航','索敌 '+before+' → '+next+' 步 · 3 轮 / 匣',detail);
+    }
     case 'revolver-draw': return stat('快攻', interval(0.86, 0.24), '缩短攻击间隔，最低 0.24 秒。');
-    case 'revolver-fan': return stat('范围', '索敌距离 +22%', '更早锁定两侧逼近的狐狸。');
+    case 'revolver-fan': {
+      const before=Math.round(phase14RevolverRange(p));
+      const next=Math.round(phase14RevolverRange(p,1.22));
+      return stat('范围',delta('索敌',before,next,' 步'),phase14CoverPistol(p)?
+        '更早锁定逼近的狐狸；每轮仍最多锁定 3 只，截招距离不变。':'更早锁定两侧逼近的狐狸，不增加锁定数量。');
+    }
     case 'rifle-pierce': return stat('穿透', delta('穿透', p.maxPierce, p.maxPierce + 2, ' 只'), '让追兵排成一线，一次穿过更多目标。');
     case 'rifle-bolt': return stat('快攻', interval(0.87, 0.28), '缩短攻击间隔，最低 0.28 秒。');
     case 'rifle-slide': return stat('机动', '滑步距离 +8%', '每 3 次射击触发一次位移。');
