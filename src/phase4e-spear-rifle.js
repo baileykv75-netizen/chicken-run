@@ -45,8 +45,12 @@ performRifleAttack = function performStage4eVolleyRifleAttack() {
   stage4cBatchDamage = true;
   try {
     for (const volley of volleyDirections) {
-      const endX = player.x + volley.direction.x * rifleRange;
-      const endY = player.y + volley.direction.y * rifleRange;
+      // Each wing uses the same unobstructed segment for damage and its
+      // painted tracer. A visible fox centre cannot make a clipped wing
+      // pass around a log. Keep the existing target visibility check too.
+      const trace = phase14TraceLength(player.x, player.y, volley.direction.x, volley.direction.y, rifleRange);
+      const endX = player.x + volley.direction.x * trace;
+      const endY = player.y + volley.direction.y * trace;
       const padding = 26;
       const minX = Math.min(player.x, endX) - padding;
       const maxX = Math.max(player.x, endX) + padding;
@@ -83,12 +87,11 @@ performRifleAttack = function performStage4eVolleyRifleAttack() {
         hitAny = true;
       }
 
-      const trace=phase14TraceLength(player.x,player.y,volley.direction.x,volley.direction.y,rifleRange);
       stage4bGunShots.push({
         x1: player.x,
         y1: player.y,
-        x2: player.x+volley.direction.x*trace,
-        y2: player.y+volley.direction.y*trace,
+        x2: endX,
+        y2: endY,
         life: 0.12,
         kind: 'rifle',
       });

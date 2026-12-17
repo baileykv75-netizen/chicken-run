@@ -38,6 +38,23 @@ const {resolve}=require('node:path');
    rifle.logEnd=stage4bGunShots[0].x2-1500;
    rifle.openPierce=first.health<10000&&second.health<10000;
    rifle.logBlocks=across.health===10000;
+   // A real-width diagonal log interrupts only the added wing lane.
+   // The target centre remains visible between the traces, so testing just
+   // guardian-to-target LOS is insufficient. A clean wing still hits it.
+   phase4j.solids=[{kind:'log',ax:1715,ay:1238,bx:1810,by:1255,r:13}];
+   phase4jInvalidateGeometry();stage4bGunShots=[];
+   player.spearCount=2;player.spearThrows=0;
+   const aim=make(53),wing=make(370,-31);wing.radius=21;foxes=[aim,wing];
+   const centreClear=phase4jLineClear(player.x,player.y,wing.x,wing.y,5);
+   performRifleAttack();
+   const wingReport={centreClear,mainHit:aim.health<10000,clippedHit:wing.health<10000,
+     clippedX:stage4bGunShots[1].x2-1500,mainX:stage4bGunShots[0].x2-1500};
+   phase4j.solids=[];phase4jInvalidateGeometry();stage4bGunShots=[];
+   player.spearThrows=0;
+   const openAim=make(53),openWing=make(370,-31);openWing.radius=21;foxes=[openAim,openWing];
+   performRifleAttack();
+   wingReport.openHit=openWing.health<10000;
+   wingReport.openX=stage4bGunShots[1].x2-1500;
    document.querySelector('#restartButton').click();
    ready('hammer',[rock(79,17)]);
    stage4cApplyOverlimit('hammer-sky');
@@ -70,14 +87,17 @@ const {resolve}=require('node:path');
    const cold={anchored:coldEcho.echoOwner===player&&coldEcho.x<1544,
      hitsWithoutGuardianView:nearest.health<before[0],blocks:blocked.health===before[1],
      retainedTechnique:player.phase11Uses>0};
-   return {rifle,shotResult,cold};
+   return {rifle,wingReport,shotResult,cold};
   });
   console.log(result);
-  const {rifle,shotResult,cold}=result;
+  const {rifle,wingReport,shotResult,cold}=result;
   assert.ok(rifle.fired&&rifle.nearHit&&!rifle.farHit);
   assert.ok(rifle.end>104&&rifle.end<118,'rifle trace at near rock edge');
   assert.equal(rifle.clear,rifle.range);
   assert.ok(rifle.logEnd>109&&rifle.logEnd<131&&rifle.openPierce&&rifle.logBlocks);
+  assert.ok(wingReport.centreClear&&wingReport.mainHit&&wingReport.openHit);
+  assert.ok(wingReport.clippedX<315&&wingReport.mainX>=389&&wingReport.openX>=380);
+  assert.equal(wingReport.clippedHit,false,'a clipped rifle wing may not damage beyond its trace');
   assert.ok(shotResult.fired&&shotResult.detached);
   assert.ok(shotResult.traceEnd>51&&shotResult.traceEnd<64);
   assert.ok(shotResult.echoEnd>51&&shotResult.echoEnd<64);
