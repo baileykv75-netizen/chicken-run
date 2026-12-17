@@ -20,6 +20,8 @@ function terrain(slow){
   // The oracle deliberately explores the entire grid when choosing an exit.
   vm.runInContext(slow ? source.replace('if(isExit[i])break;', '') : source,sandbox);
   if(slow)vm.runInContext(`
+    const freshGrid=phase4jNavBuild;
+    phase4jNavBuild=()=>freshGrid();
     phase4jClear=function(x,y,r=14){
       if(x<r||x>world.width-r||y<r||y>world.height-r)return false;
       for(const o of phase4j.solids)if(phase4jHits(o,x,y,r))return false;
@@ -72,6 +74,18 @@ for(let seed=0;seed<3;seed++){
 }
 const map=fast.map(),clear=fast.phase4jClear;
 const rock=(x,y)=>({kind:'rock',x,y,r:32});
+// Compare incremental additions (including a rejected full-height barrier
+// and the last partial grid cell) with full recomputation after each trial.
+map.solids=[];
+let accepted=fast.phase4jNavBuild(),rejected=0;
+for(const trial of [rock(128,128),{kind:'log',ax:830,ay:0,bx:830,by:2304,r:32},
+  rock(3303,2279),{kind:'log',ax:820,ay:400,bx:870,by:570,r:13}]){
+  map.solids.push(trial);
+  const nav=fast.phase4jNavBuild(accepted,trial);
+  assert.deepEqual(nav,fast.phase4jNavBuild());
+  if(nav.ok)accepted=nav;else{rejected++;map.solids.pop();}
+}
+assert.equal(rejected,1);
 map.solids=[rock(128,128)];
 assert.equal(clear(128,128),false);
 map.solids.push(rock(512,128));

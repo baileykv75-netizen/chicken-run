@@ -203,10 +203,10 @@ function phase5GearActive(chick,item){
       return hit;
     }
     case 'storm-spear':{
-      const target=pickTarget();
+      const reach=220+level*45;
+      const target=phase5ClosestFox(chick.x,chick.y,reach);
       if(!target)return false;
       const direction=normalized(target.x-chick.x,target.y-chick.y);
-      const reach=220+level*45;
       const enemies=phase5HostileFoxes(chick.x,chick.y,reach)
         .filter(f=>pointSegmentDistance(f.x,f.y,chick.x,chick.y,chick.x+direction.x*reach,chick.y+direction.y*reach)<f.radius+14&&
           phase4jLineClear(chick.x,chick.y,f.x,f.y,5))
@@ -270,6 +270,7 @@ function phase5GearActive(chick,item){
       if(!target)return false;
       let moved=0;
       for(const f of phase5HostileFoxes(target.x,target.y,115+level*30)){
+        if(!phase4jLineClear(target.x,target.y,f.x,f.y,4))continue;
         const dir=normalized(target.x-f.x,target.y-f.y);
         phase4jMoveEntity(f,f.x+dir.x*(25+level*13),f.y+dir.y*(25+level*13),f.radius||14);
         if(level>=3)phase5Deal(chick,f,14,0);
@@ -278,8 +279,11 @@ function phase5GearActive(chick,item){
       addParticles(target.x,target.y,'◉',3);return moved>0;
     }
     case 'trap':{
-      const dir=normalized(chick.x-player.x,chick.y-player.y);
-      phase5Traps.push({x:chick.x+dir.x*25,y:chick.y+dir.y*25,
+      if(!phase5ClosestFox(chick.x,chick.y,215+level*20))return false;
+      const retreat=normalized(chick.x-player.x,chick.y-player.y);
+      const x=chick.x+retreat.x*25,y=chick.y+retreat.y*25;
+      const valid=phase4jLineClear(chick.x,chick.y,x,y,8);
+      phase5Traps.push({x:valid?x:chick.x,y:valid?y:chick.y,
         radius:42+level*8,life:4+level,level,owner:chick,tick:0});
       return true;
     }
@@ -306,32 +310,58 @@ function phase5GearActive(chick,item){
       addParticles(friends[0].x,friends[0].y,'+',4);return true;
     }
     case 'lure':{
-      const target=pickTarget();
-      if(!target)return false;
-      const dummy={x:chick.x+random(-60,60),y:chick.y+random(-60,60),
-        radius:4,phase5Dummy:true,protectedFor:0,lost:false};
-      phase5Decoys.push({dummy,life:2.1+level*.7,level,owner:chick});
-      for(const f of phase5HostileFoxes(dummy.x,dummy.y,125+level*30)){
-        if(!f.phase4gKind&&!f.carrying)f.target=dummy;
+      const range=125+level*30;
+      const candidates=phase5HostileFoxes(chick.x,chick.y,range+52);
+      let toward=null,best=Infinity;
+      for(const f of candidates){
+        const d=distanceSquared(f,chick);
+        if(d<best&&!f.phase4gKind&&!f.carrying&&
+           phase4jLineClear(chick.x,chick.y,f.x,f.y,4)){toward=f;best=d;}
       }
+      if(!toward)return false;
+      const dir=normalized(toward.x-chick.x,toward.y-chick.y);
+      const x=chick.x+dir.x*52,y=chick.y+dir.y*52;
+      const open=phase4jLineClear(chick.x,chick.y,x,y,8);
+      const dummy={x:open?x:chick.x,y:open?y:chick.y,
+        radius:4,phase5Dummy:true,protectedFor:0,lost:false};
+      let attracted=false;
+      for(const f of candidates){
+        if(!f.phase4gKind&&!f.carrying&&distanceSquared(f,dummy)<=range**2&&
+           phase4jLineClear(f.x,f.y,dummy.x,dummy.y,4)){
+          f.target=dummy;attracted=true;
+        }
+      }
+      if(!attracted)return false;
+      phase5Decoys.push({dummy,life:2.1+level*.7,level,owner:chick});
       addParticles(dummy.x,dummy.y,'?',3);return true;
     }
     case 'echo':{
-      const target=pickTarget();
-      const other=phase5ChickItems(chick).find(g=>g.uid!==item.uid&&PHASE5_GEAR_BY_ID[g.id].category==='火力');
-      if(!target)return false;
+      let other=null;
+      for(const piece of phase8CombatLoadout(chick).ordered){
+        if(PHASE5_GEAR_BY_ID[piece.id].category==='火力'&&(!other||piece.level>other.level))
+          other=piece;
+      }
       return direct(other?(13+level*12)*Math.max(1,other.level*.75):9+level*8,340,5,0);
     }
     case 'timeslow':{
-      const enemies=phase5HostileFoxes(chick.x,chick.y,95+level*35);
+      const enemies=phase5HostileFoxes(chick.x,chick.y,95+level*35)
+        .filter(f=>phase4jLineClear(chick.x,chick.y,f.x,f.y,4));
       if(!enemies.length)return false;
       for(const f of enemies)f.stunnedFor=Math.max(f.stunnedFor||0,.25+level*.12);
       addParticles(chick.x,chick.y,'◷',3);return true;
     }
     case 'overdrive':{
-      const allies=chicks.filter(c=>!c.lost&&!c.atCoop&&!c.carriedBy&&Math.hypot(c.x-chick.x,c.y-chick.y)<100+level*50);
-      for(const ally of allies)ally.phase5OverdriveUntil=elapsed+1+level*.5;
-      addParticles(chick.x,chick.y,'✦',5);return true;
+      if(!phase5ClosestFox(chick.x,chick.y,470))return false;
+      let boosted=false;
+      for(const ally of chicks){
+        if(ally.lost||ally.atCoop||ally.carriedBy||(ally.health||0)<=0||
+           distanceSquared(ally,chick)>=(100+level*50)**2||
+           !phase8CombatLoadout(ally).ordered.some(i=>i.id!=='overdrive')) continue;
+        ally.phase5OverdriveUntil=Math.max(ally.phase5OverdriveUntil||0,elapsed+1+level*.5);
+        boosted=true;
+      }
+      if(boosted)addParticles(chick.x,chick.y,'✦',5);
+      return boosted;
     }
     default:return false; // Remaining items are on-hit/on-kill/always-on passives.
   }
@@ -361,6 +391,7 @@ function phase5UpdateGearCombat(dt){
     if(trap.tick<=0){
       trap.tick=.5;
       for(const f of phase5HostileFoxes(trap.x,trap.y,trap.radius)){
+        if(!phase4jLineClear(trap.x,trap.y,f.x,f.y,4))continue;
         f.stunnedFor=Math.max(f.stunnedFor||0,trap.level>=3?.46:.18);
         if(trap.level>=2)phase5Deal(trap.owner,f,7+trap.level*3,3,0,trap);
       }
@@ -417,7 +448,7 @@ defeatFox=function defeatPhase5GearFox(fox){
   phase5GearDefeatBase(fox);
   if(wasAlive&&fox.dead){
     for(const chick of chicks){
-      if(chick.lost||chick.atCoop||chick.carriedBy)continue;
+      if(chick.lost||chick.atCoop||chick.carriedBy||(chick.health||0)<=0)continue;
       for(const item of phase8CombatItems(chick,'salvager'))
         phase5.gold+=item.level;
     }

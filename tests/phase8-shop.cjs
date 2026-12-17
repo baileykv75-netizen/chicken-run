@@ -3,7 +3,10 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const url=process.env.GAME_URL||'http://127.0.0.1:8765/';
+const {resolve}=require('node:path');
+const {pathToFileURL}=require('node:url');
+const url=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
+  (process.env.GAME_URL||'http://127.0.0.1:8765/');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
   try{
@@ -65,6 +68,17 @@ const url=process.env.GAME_URL||'http://127.0.0.1:8765/';
       if(touch)await press('[data-action^="deploy:"]');
       else await page.dragAndDrop('.p5-chick-card .p5-name','.p5-drop-zone');
       assert.equal(await page.evaluate(()=>!chicks[0].atCoop),true);
+      const delayed=await page.evaluate(()=>{
+        const escort=chicks[0],x=escort.x;
+        escort.x=player.x+320;phase5ShopRender();
+        const card=phase5ShopPanel.querySelector('.p5-drop-zone .p5-chick-card');
+        const note=card.querySelector('.p5-arrival-note'),name=card.querySelector('.p5-name');
+        const result={disabled:card.querySelector('button').disabled,legible:name.clientWidth>70,
+          ownRow:note.getBoundingClientRect().top>=name.getBoundingClientRect().bottom-1};
+        escort.x=x;phase5ShopRender();
+        return result;
+      });
+      assert.deepEqual(delayed,{disabled:true,legible:true,ownRow:true});
       // Gold and training are sufficient: only the deployed owner should lock it.
       await page.evaluate(()=>{phase5.gold=999;chicks[0].trainingLevel=3;});
       await action('tab:sell');

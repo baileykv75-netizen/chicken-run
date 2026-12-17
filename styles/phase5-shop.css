@@ -338,3 +338,10 @@
 @media(hover:hover) {
   #phase7MapChoices button:hover {box-shadow:0 0 0 2px #fff1a8}
 }
+
+/* Keep a distant escort's arrival note off the tiny name-and-button row. */
+.p5-drop-zone .p5-chick-card {display:grid;grid-template-columns:minmax(0,1fr) auto}
+.p5-arrival-note {grid-column:1/-1;color:#655443;text-align:right;font-size:11px}
+@media(max-width:370px) {
+  .p5-drop-zone .p5-chick-card {grid-template-columns:minmax(0,1fr)}
+}

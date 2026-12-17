@@ -22,6 +22,14 @@ function phase4jHits(o,x,y,r=0) {
 const PHASE4J_BIN=128, PHASE4J_PAD=48;
 let phase4jBins=null;
 function phase4jInvalidateGeometry(){phase4jBins=null;}
+function phase4jBounds(o,r,size,cols,rows,extra=0){
+  const rock=o.kind==='rock',pad=o.r+r;
+  const left=Math.max(0,Math.floor(((rock?o.x:Math.min(o.ax,o.bx))-pad)/size));
+  const top=Math.max(0,Math.floor(((rock?o.y:Math.min(o.ay,o.by))-pad)/size));
+  const right=Math.min(cols-1,Math.floor(((rock?o.x:Math.max(o.ax,o.bx))+pad)/size)+extra);
+  const bottom=Math.min(rows-1,Math.floor(((rock?o.y:Math.max(o.ay,o.by))+pad)/size)+extra);
+  return {left,top,right,bottom};
+}
 function phase4jGeometry(){
   const solids=phase4j.solids, n=solids.length, last=solids[n-1], old=phase4jBins;
   // During generation a rejected last candidate may be replaced at equal length.
@@ -31,11 +39,7 @@ function phase4jGeometry(){
   const cols=Math.floor(world.width/PHASE4J_BIN)+1,rows=Math.floor(world.height/PHASE4J_BIN)+1;
   const bins=new Array(cols*rows);
   for(const o of solids){
-    const rock=o.kind==='rock', pad=o.r+PHASE4J_PAD;
-    const left=Math.max(0,Math.floor(((rock?o.x:Math.min(o.ax,o.bx))-pad)/PHASE4J_BIN));
-    const top=Math.max(0,Math.floor(((rock?o.y:Math.min(o.ay,o.by))-pad)/PHASE4J_BIN));
-    const right=Math.min(cols-1,Math.floor(((rock?o.x:Math.max(o.ax,o.bx))+pad)/PHASE4J_BIN));
-    const bottom=Math.min(rows-1,Math.floor(((rock?o.y:Math.max(o.ay,o.by))+pad)/PHASE4J_BIN));
+    const {left,top,right,bottom}=phase4jBounds(o,PHASE4J_PAD,PHASE4J_BIN,cols,rows);
     for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
       const id=y*cols+x;
       if(!bins[id])bins[id]=[];
@@ -183,14 +187,22 @@ function phase4jSteer(entity,tx,ty) {
   const a=rad+Math.PI/2*(entity.phase4jTurn||1);
   return{x:Math.cos(a),y:Math.sin(a)};
 }
-function phase4jNavBuild(){
+function phase4jNavBuild(previous=null,added=null){
   const size=PHASE4J.cell;
   const cols=Math.ceil(world.width/size),rows=Math.ceil(world.height/size);
   const pass=new Uint8Array(cols*rows);
-  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+  // A trial adds one solid to the last accepted grid. Recheck only the
+  // affected cells (include clamped edge centres), but still flood the full
+  // graph. Authored layouts and the final verification use a fresh build.
+  const incremental=previous&&added;
+  const {left,top,right,bottom}=incremental ? phase4jBounds(added,24,size,cols,rows,1)
+    : {left:0,top:0,right:cols-1,bottom:rows-1};
+  if(incremental)pass.set(previous.pass);
+  for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
     const cx=Math.min(world.width-25,x*size+size/2);
     const cy=Math.min(world.height-25,y*size+size/2);
-    pass[y*cols+x]=phase4jClear(cx,cy,24)?1:0;
+    if(!incremental)pass[y*cols+x]=phase4jClear(cx,cy,24)?1:0;
+    else if(phase4jHits(added,cx,cy,24))pass[y*cols+x]=0;
   }
   // Keep all usable cells in one connected component, not just the coop.
   const start=Math.floor(rows/2)*cols+Math.floor(cols/2);
@@ -231,7 +243,7 @@ function phase4jGenerate(){
   const random=typeof phase6!=='undefined'&&phase6.random?.terrain || Math.random;
   const rand=(a,b)=>a+random()*(b-a);
   const newXY=()=>({x:rand(160,world.width-160),y:rand(160,world.height-160)});
-  let rocks=0,logs=0;
+  let rocks=0,logs=0,accepted=null;
   for(let i=0;i<250&&(rocks<PHASE4J.rockCount||logs<PHASE4J.logCount);i++){
     const makeLog=logs<PHASE4J.logCount&&(rocks>=PHASE4J.rockCount||random()<.43);
     const p=newXY();let o;
@@ -242,8 +254,9 @@ function phase4jGenerate(){
     } else o={kind:'rock',x:p.x,y:p.y,r:rand(29,43)};
     if(!phase4jSafeCandidate(o))continue;
     phase4j.solids.push(o);
-    const nav=phase4jNavBuild();
+    const nav=phase4jNavBuild(accepted,o);
     if(!nav.ok){phase4j.solids.pop();continue;}
+    accepted=nav;
     if(makeLog)logs++;else rocks++;
   }
   for(let i=0;i<PHASE4J.mudCount;i++){

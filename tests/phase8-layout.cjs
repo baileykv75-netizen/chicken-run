@@ -29,8 +29,20 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
    });
    console.log(width+'×'+height,measures);
    assert.deepEqual(measures,{mapOverlap:false,hudOverlap:false,overflow:false,outside:false});
+   await page.evaluate(()=>{
+    const far=phase5.eggs.find(e=>e.route==='risk');
+    Object.assign(player,{x:far.x,y:far.y});
+    phase5.carried=far;phase5.eggs=phase5.eggs.filter(e=>e!==far);updateCamera(0,true);
+   });
+   await page.waitForFunction(()=>document.querySelector('#phase6Direction').textContent.includes('回鸡棚'));
    await page.evaluate(()=>{phase6.direction=1.1;phase6.directionUntil=elapsed+2;});
    await page.waitForFunction(()=>document.querySelector('#phase6Direction').textContent.includes('来袭方向'));
+   await page.evaluate(()=>{
+    phase6.directionUntil=0;
+    phase5.dropped={...phase5.carried,x:phase5Coop().x,y:phase5Coop().y};
+    phase5.carried=null;
+   });
+   await page.waitForFunction(()=>document.querySelector('#phase6Direction').textContent.includes('遗落的蛋'));
    await page.keyboard.press('Escape');
    await cue.waitFor({state:'hidden'});
    assert.deepEqual(errors,[]);

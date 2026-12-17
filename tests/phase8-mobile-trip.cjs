@@ -58,6 +58,9 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   console.log('Real mobile touch:',summary);
   assert.equal(summary.state,'playing');assert.equal(summary.deliveries,1);assert.equal(summary.runs,1);
   assert.ok(summary.tick>8);assert.ok(summary.health>0);
+  // Player can cross the gate ahead of the escort. Wait in the yard before
+  // opening the pausing shop; an armed chick must physically catch up.
+  await page.waitForFunction(()=>state==='playing'&&phase5WithinRecallRange(chicks[0]),null,{timeout:6000});
   await page.locator('#phase5ShopButton').tap();
   await page.locator('[data-action^="recall:"]:enabled').first().tap();
   await page.locator('[data-action="close"]').tap();

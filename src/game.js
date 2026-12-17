@@ -118,6 +118,16 @@ let audioContext = null;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const random = (min, max) => min + Math.random() * (max - min);
+// Graphics must not consume the rolls used for fights, upgrades and loot.
+// An independent cheap stream handles decorative particles and camera shake.
+let fxRandomState = 0x712afd13;
+function visualRandom(min, max) {
+  fxRandomState ^= fxRandomState << 13;
+  fxRandomState ^= fxRandomState >>> 17;
+  fxRandomState ^= fxRandomState << 5;
+  return min + (fxRandomState >>> 0) / 4294967296 * (max - min);
+}
+
 const distanceSquared = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 const lerp = (a, b, amount) => a + (b - a) * amount;
 
@@ -517,11 +527,11 @@ function addParticles(x, y, symbol, count = 4) {
     particles.push({
       x,
       y,
-      vx: random(-85, 85),
-      vy: random(-120, -35),
-      life: random(0.35, 0.72),
+      vx: visualRandom(-85, 85),
+      vy: visualRandom(-120, -35),
+      life: visualRandom(0.35, 0.72),
       symbol,
-      size: random(13, 22),
+      size: visualRandom(13, 22),
     });
   }
 }
@@ -1530,7 +1540,7 @@ function draw() {
   context.save();
 
   if (cameraShake > 0&&!reduceCameraMotion?.matches) {
-    context.translate(random(-cameraShake, cameraShake), random(-cameraShake, cameraShake));
+    context.translate(visualRandom(-cameraShake, cameraShake), visualRandom(-cameraShake, cameraShake));
   }
   context.translate(width / 2, height / 2);
   context.scale(camera.zoom, camera.zoom);

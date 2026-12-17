@@ -1,10 +1,25 @@
 // Stage 4E.1 performance pass: lower mobile raster cost and avoid needless DOM/effect work.
 const stage4e1TouchDevice = isTouchDevice();
+const stage4e1VisualKey = 'chicken-run-light-rendering';
+const stage4e1VisualToggle = document.getElementById('lightEffects');
+let stage4e1LightRendering = false;
+try { stage4e1LightRendering = localStorage.getItem(stage4e1VisualKey) === '1'; } catch (_) {
+  // Sandboxed and private offline sessions can still use the toggle.
+}
+if (stage4e1VisualToggle) {
+  stage4e1VisualToggle.checked = stage4e1LightRendering;
+  stage4e1VisualToggle.addEventListener('change', () => {
+    stage4e1LightRendering = stage4e1VisualToggle.checked;
+    try { localStorage.setItem(stage4e1VisualKey, stage4e1LightRendering ? '1' : '0'); } catch (_) {}
+    resizeCanvas();
+    lastPaintState = null;
+  });
+}
 
 resizeCanvas = function resizeStage4e1Canvas() {
   width = window.innerWidth;
   height = window.innerHeight;
-  const maximumScale = stage4e1TouchDevice ? 1.5 : 2;
+  const maximumScale = stage4e1LightRendering ? 1 : stage4e1TouchDevice ? 1.5 : 2;
   deviceScale = Math.min(window.devicePixelRatio || 1, maximumScale);
   canvas.width = Math.round(width * deviceScale);
   canvas.height = Math.round(height * deviceScale);
@@ -12,7 +27,7 @@ resizeCanvas = function resizeStage4e1Canvas() {
   canvas.style.height = `${height}px`;
   context.setTransform(deviceScale, 0, 0, deviceScale, 0, 0);
   context.imageSmoothingEnabled = true;
-  context.imageSmoothingQuality = stage4e1TouchDevice ? 'medium' : 'high';
+  context.imageSmoothingQuality = stage4e1LightRendering || stage4e1TouchDevice ? 'medium' : 'high';
   updateWorldSize();
   clampCamera();
 };
@@ -55,7 +70,7 @@ updateHud = function updateStage4e1ThrottledHud(force = false) {
 
 const stage4e1AddParticlesBase = addParticles;
 addParticles = function addStage4e1AdaptiveParticles(x, y, symbol, count = 4) {
-  const heavyLoad = stage4cLowFxMode ||
+  const heavyLoad = stage4e1LightRendering || stage4cLowFxMode ||
     (stage4e1TouchDevice && (foxes.length >= 18 || spearShots.length >= 4));
 
   if (!heavyLoad) {

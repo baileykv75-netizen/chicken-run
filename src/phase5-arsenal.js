@@ -302,7 +302,7 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     '自身及 250 步内小鸡的装备伤害 +18%'
   ],
   lure:[
-    '诱饵持续 2.8 秒，只吸引没叼着小鸡的普通狐狸',
+    '诱饵持续 2.8 秒，只吸引 155 步内可见且没叼着小鸡的普通狐狸',
     '诱饵持续 3.5 秒，吸引范围扩大至 185 步',
     '诱饵持续 4.2 秒，消失时爆炸并造成 19 伤害'
   ],
@@ -317,7 +317,7 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     '出战时，每击退一只狐狸额外获得 3 金'
   ],
   echo:[
-    '额外攻击造成 17 伤害；同一只小鸡有火力装备时至少造成 25 伤害',
+    '在 340 步内额外攻击，造成 17 伤害；配火力装备时至少造成 25 伤害',
     '额外攻击造成 25 伤害；配火力装备时至少造成 37 伤害',
     '额外攻击造成 33 伤害；配火力装备时至少造成 49 伤害'
   ],
@@ -332,7 +332,7 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     '挡住一次致命伤，保留 66 生命并获得 1.75 秒保护'
   ],
   overdrive:[
-    '自身及 150 步内小鸡的装备冷却加快 65%，持续 1.5 秒',
+    '接敌时，自身及 150 步内小鸡的装备冷却加快 65%，持续 1.5 秒',
     '装备冷却加快 65%，范围 200 步，持续 2 秒',
     '装备冷却加快 65%，范围 250 步，持续 2.5 秒'
   ],
@@ -374,7 +374,7 @@ function phase5RosterEntry(chick,selected,home){
   const info=phase5ChickPortrait+'<span><b>#'+phase5RosterNumber(chick)+' · Lv.'+(chick.trainingLevel||1)+'</b>'+
     '<small>生命 '+Math.ceil(chick.health||0)+' · 装备 '+(chick.equipment||[]).length+'/4</small>'+phase5RoleLine(chick)+'</span>';
   if(!home)return '<div class="p5-chick-card"><span class="p5-name">'+info+'</span>'+
-    phase5ShopCard(canRecall?'留守':'未到棚','recall:'+chick.id,!canRecall)+'</div>';
+    phase5ShopCard(canRecall?'留守':'未到棚','recall:'+chick.id,!canRecall)+(!canRecall?'<small class="p5-arrival-note">回牧场等它跟上</small>':'')+'</div>';
   return '<div class="p5-chick-card'+(selected===chick?' p5-selected':'')+'" draggable="true" data-drag-chick="'+chick.id+'">'+
     '<button type="button" class="p5-name" aria-pressed="'+(selected===chick)+'" data-action="select:'+chick.id+'">'+info+'</button>'+
     phase5ShopCard('出战','deploy:'+chick.id,false,'p5-primary')+'</div>';
@@ -669,17 +669,43 @@ update=function updatePhase5Arsenal(dt){
   }
   if(typeof phase5UpdateGearCombat==='function')phase5UpdateGearCombat(dt);
 };
+// One small world-space stamp, created only on first sight. Text, hardware
+// and timber are rasterised once rather than on every animation frame.
+let phase5ChestStamp=null;
+function phase5PaintChest(){
+  const stamp=document.createElement('canvas');
+  stamp.width=120;stamp.height=128;
+  const c=stamp.getContext('2d'),ink='#543a29',gold='#e8b657';
+  c.setTransform(2,0,0,2,60,86);c.lineJoin='round';c.lineCap='round';
+  function plank(x,y,w,h,r,color,stroke=ink,weight=1.8){
+    c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=color;c.fill();
+    if(stroke){c.strokeStyle=stroke;c.lineWidth=weight;c.stroke();}
+  }
+  c.beginPath();c.ellipse(0,13,23,5,0,0,Math.PI*2);c.fillStyle='#36503456';c.fill();
+  plank(-17,-4,34,18,3,'#b37345',ink,2.4);
+  plank(-16,6,32,1.5,0,'#87512f',null);
+  plank(-18,-13,36,14,[7,7,2,2],'#d99755',ink,2.4);
+  plank(-13,-10,26,2,1,'#f3bf76',null);
+  for(const x of [-13,8])plank(x,-13,5,27,1.5,gold,ink,1.4);
+  plank(-18,-3,36,5,1.5,gold);
+  plank(-4,-4,8,10,2,'#ffe190');
+  plank(-1.2,-1.5,2.4,4.5,1,ink,null);
+  c.beginPath();c.moveTo(19,-21);c.lineTo(20.5,-16);c.lineTo(25,-14);
+  c.lineTo(20.5,-12.5);c.lineTo(19,-8);c.lineTo(17.5,-12.5);
+  c.lineTo(13,-14);c.lineTo(17.5,-16);c.closePath();
+  c.fillStyle='#fff7af';c.fill();c.strokeStyle='#a36b32';c.lineWidth=1;c.stroke();
+  c.font='bold 14px "Microsoft YaHei",sans-serif';c.textAlign='center';
+  c.lineWidth=3.5;c.strokeStyle='#fff4c9';c.strokeText('装备',0,-23);
+  c.fillStyle=ink;c.fillText('装备',0,-23);
+  return stamp;
+}
 const phase5ArsenalDrawBase=drawWorld;
 drawWorld=function drawPhase5ArsenalWorld(){
   phase5ArsenalDrawBase();
   const chest=phase5Arsenal.chest;
-  if(!chest)return;
-  context.save();context.translate(chest.x,chest.y);
-  context.fillStyle='#98734c';context.strokeStyle='#5b503b';context.lineWidth=3;
-  context.fillRect(-17,-11,34,25);context.strokeRect(-17,-11,34,25);
-  context.fillStyle='#e6c17a';context.fillRect(-3,-10,6,25);
-  context.fillStyle='#4d392d';context.font='bold 13px sans-serif';
-  context.textAlign='center';context.fillText('装备',0,-23);context.restore();
+  if(!chest||!stage4cVisiblePoint(chest.x,chest.y,64))return;
+  if(!phase5ChestStamp)phase5ChestStamp=phase5PaintChest();
+  context.drawImage(phase5ChestStamp,chest.x-30,chest.y-43,60,64);
 };
 // Treasure chests deliberately remain absent from the minimap.
 // They render only on the world canvas so exploration can surprise the player.

@@ -107,7 +107,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "🌿",
     "cost": 24,
     "cooldown": 3.2,
-    "description": "在撤退路线上布置减速陷阱；三级缠绕"
+    "description": "接敌时在撤退路线上布置绊脚陷阱；三级缠绕"
   },
   {
     "id": "leech",
@@ -188,7 +188,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "👥",
     "cost": 35,
     "cooldown": 3,
-    "description": "模仿一件已装备攻击武器；二三级提高伤害"
+    "description": "额外投射一击；同一只小鸡最强的火力装备强化伤害"
   },
   {
     "id": "timeslow",
@@ -197,7 +197,7 @@ const PHASE5_GEAR = Object.freeze([
     "icon": "⌛",
     "cost": 31,
     "cooldown": 4.5,
-    "description": "阶段性减缓附近狐狸；三级扩大范围"
+    "description": "让可见的近处狐狸短暂停顿；升级扩大范围"
   },
   {
     "id": "phoenix",
