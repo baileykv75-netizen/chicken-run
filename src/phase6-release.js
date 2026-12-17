@@ -56,6 +56,33 @@ function phase6SaveBest(storage,key,seconds){
 // An optional refit changes the tradeoff, not the legacy per-weapon fastest time.
 const phase6Build=()=>player.gunMode?(phase14CoverPistol()?'cover-pistol':'gun'):player.phase10ColdPledge?'cold':'base';
 const PHASE6_BUILD_LABEL={gun:'转枪','cover-pistol':'护航手铳',cold:'冷兵器专精',base:'未选分支'};
+const phase15BuildCompare=document.querySelector('#phase15BuildCompare');
+const phase15BuildSummary=document.querySelector('#phase15BuildSummary');
+const phase15BuildTimes=document.querySelector('#phase15BuildTimes');
+function phase15ClearBuildCompare(){
+  phase15BuildCompare.open=false;
+  phase15BuildCompare.classList.add('hidden');
+  phase15BuildTimes.replaceChildren();
+  phase15BuildSummary.textContent='';
+}
+function phase15ShowBuildCompare(current){
+  const styles=['cold','gun',...(phase6.weapon==='sword'?['cover-pistol']:[])];
+  const records=phase6ReadRecords(PHASE6_STYLE_RECORDS);
+  const prefix=phase6.seed+':'+phase6.weapon+':';
+  const recorded=style=>Number.isFinite(records[prefix+style])&&records[prefix+style]>0;
+  const next=styles.find(style=>style!==current&&!recorded(style));
+  phase15BuildCompare.open=false;
+  phase15BuildSummary.textContent=next?'同图换打法：试试'+PHASE6_BUILD_LABEL[next]:'查看本图各流派纪录';
+  phase15BuildTimes.replaceChildren(...styles.map(style=>{
+    const row=document.createElement('div'),name=document.createElement('dt'),time=document.createElement('dd');
+    name.textContent=PHASE6_BUILD_LABEL[style];
+    if(style===current)row.setAttribute('aria-current','true');
+    time.textContent=recorded(style)?formatEndlessTime(records[prefix+style]):'尚未通关';
+    row.append(name,time);return row;
+  }));
+  phase15BuildCompare.classList.remove('hidden');
+}
+
 function phase6RecordVictory(){
   const seconds=Math.max(1,Math.round(elapsed));
   // Keep the original ordinary/challenge fastest records. This second view
@@ -72,6 +99,7 @@ function phase6RecordVictory(){
   updateBestText();
   ui.resultBest.textContent=styleLabel+' · 用时 '+formatEndlessTime(seconds)+' · '+score+' · 种子 '+phase6.seed;
   document.querySelector('#phase6Replay').classList.remove('hidden');
+  phase15ShowBuildCompare(style);
 }
 const phase6StartButton=document.querySelector('#startButton');
 phase6StartButton.addEventListener('click',()=>document.querySelector('#phase6Replay').classList.add('hidden'),true);
@@ -107,11 +135,13 @@ function phase13PresentDebrief(){
   ui.resultTitle.focus({preventScroll:true});
 }
 document.querySelector('#restartButton').addEventListener('click',()=>{
+  phase15ClearBuildCompare();
   if(state==='menu')phase6StartButton.focus({preventScroll:true});
 });
 const phase6OriginalFinish=finishGame;
 finishGame=function finishHomecoming(){
   if(state==='result')return;
+  phase15ClearBuildCompare();
   phase6OriginalFinish();
   ui.resultTitle.textContent='这次没能归巢';
   ui.resultText.textContent=phase5Debrief(false);

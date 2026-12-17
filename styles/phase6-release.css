@@ -199,3 +199,18 @@
   #restartFromPauseButton{grid-column:2;grid-row:5;}
   #pausePanel>button{margin:0;padding:8px 10px;min-height:40px;font-size:15px;}
 }
+
+
+/* Folded by default so the debrief and the existing replay controls remain
+   accessible in short landscape. An empty route is an invitation, not a time. */
+.p5-build-compare { margin:6px auto 11px; padding:0 8px; max-width:335px; border:1px solid #cbbf9f; border-radius:8px; background:#eee5cd; color:#4b4c37; text-align:left; }
+.p5-build-compare summary { padding:6px 3px; min-height:26px; cursor:pointer; font-size:13px; font-weight:700; }
+.p5-build-compare summary:focus-visible { outline:2px solid #637d55; outline-offset:-1px; }
+.p5-build-compare dl { display:grid; margin:0 0 6px; padding:0 2px; gap:2px; font-size:12px; }
+.p5-build-compare dl > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:3px 1px; border-top:1px solid #d8ccb0; }
+.p5-build-compare dd { margin:0; font-variant-numeric:tabular-nums; color:#394c3c; }
+.p5-build-compare [aria-current="true"] dt { font-weight:800; }
+
+@media (max-height:440px) {
+ .p5-build-compare { margin:4px auto 7px; }
+}
