@@ -46,6 +46,9 @@
 }
 .p5-shop-panel button {font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .p5-shop-panel button:focus-visible {outline:3px solid #165e87;outline-offset:2px}
+/* Opening a card paints its own feedback. Do not let the browser's
+   hit highlight from the old layer flash on top of the new parchment. */
+.p5-shop-panel :is(.p5-gear-preview,.p5-product-preview) {-webkit-tap-highlight-color:transparent}
 .p5-shop-panel img,.p5-shop-panel svg {display:block;flex:none;pointer-events:none}
 .p5-shop-panel small,.p5-sub {font-size:12px;line-height:1.45;color:var(--muted);font-weight:550}
 .p5-shop-panel b,.p5-shop-panel strong {font-weight:800}

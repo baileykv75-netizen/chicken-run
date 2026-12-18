@@ -40,6 +40,8 @@ const url=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
             const id=button.dataset.action.split(':')[1];
             result.ids.push(id);
             result.icons.push(button.querySelector('svg').innerHTML);
+            const tapInk=getComputedStyle(button).webkitTapHighlightColor;
+            if(tapInk && tapInk!=='rgba(0, 0, 0, 0)')result.errors.push(id+': native ink overlays detail');
             click(button.dataset.action);
             const panel=phase5ShopPanel.querySelector('.p5-detail');
             if(!panel.textContent.includes(PHASE5_GEAR_BY_ID[id].name)||
