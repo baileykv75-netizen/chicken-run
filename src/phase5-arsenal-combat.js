@@ -569,7 +569,7 @@ function phase10ResolveGear(chick,item){
         .sort((a,b)=>Number(phase5Windup(b))-Number(phase5Windup(a))||
           impact(b)-impact(a)||distanceSquared(chick,a)-distanceSquared(chick,b))[0];
       if(!focus)return false;
-      let affected=false,held=0,opened=0;
+      let affected=false,held=0,opened=0,controlContact=null;
       for(const f of phase5HostileFoxes(focus.x,focus.y,70+level*22)){
         if(['dash','pounce'].includes(f.phase4gMode)||!worth(f)||!phase4jLineClear(focus.x,focus.y,f.x,f.y,5))continue;
         affected=true;
@@ -581,13 +581,20 @@ function phase10ResolveGear(chick,item){
         if(!phase5BreakCharge(f,false,chick)){
           if(fresh){phase13Credit(chick,'controls');held++;}
           else if(newOpening)opened++;
+          if(level===1&&(fresh||newOpening)&&!controlContact)controlContact=f;
         }
         if(level>=2)phase5Deal(chick,f,6+level*3,0);
       }
       if(held)phase5RolePing(focus,'冻住 '+held+' 只追兵','#d0f2fb',item.id,true);
       else if(opened)phase5RolePing(focus,'露出破绽','#d0f2fb',item.id,true);
       if(affected){
-        addParticles(focus.x,focus.y,'❄',3);
+        // One bounded confirmation per real white-frost opening; an
+        // interrupted lunge already has its own stronger break contact.
+        const shown=controlContact&&phase4lEmit('controlContact',controlContact.x,controlContact.y,{
+          radius:22,angle:Math.atan2(controlContact.y-chick.y,controlContact.x-chick.x),
+          impact:{palette:'escortControl',shape:'clamp',force:1,family:'escort-control'}
+        });
+        if(!shown)addParticles(focus.x,focus.y,'❄',3);
         phase10SquadAction(chick,focus,item.id,false,chick,held>0||opened>0);
       }
       return affected;

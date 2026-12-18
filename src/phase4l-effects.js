@@ -37,7 +37,7 @@ function phase4lVisible(x,y,margin=150) {
 }
 function phase4lEmit(kind,x,y,options={}) {
   if (!Number.isFinite(x) || !Number.isFinite(y) || !phase4lVisible(x,y)) return false;
-  const routine=kind==='hit'||kind==='shot'||kind==='guardContact'||kind==='breakContact';
+  const routine=kind==='hit'||kind==='shot'||kind==='guardContact'||kind==='breakContact'||kind==='controlContact';
   const impact=options.impact||null;
   if(routine){
     // Multiple pellets or two adjacent allies can hit the same point on the
@@ -55,7 +55,7 @@ function phase4lEmit(kind,x,y,options={}) {
   }
   const cap=phase4lQualityCap();
   while(phase4lEffects.length>=cap){
-    const easy=phase4lEffects.findIndex(e=>e.kind==='hit'||e.kind==='shot'||e.kind==='death'||e.kind==='guardContact'||e.kind==='breakContact');
+    const easy=phase4lEffects.findIndex(e=>e.kind==='hit'||e.kind==='shot'||e.kind==='death'||e.kind==='guardContact'||e.kind==='breakContact'||e.kind==='controlContact');
     // Hit flourishes do not push out a readable danger ring or egg hatch.
     if(easy<0&&routine)return false;
     phase4lEffects.splice(easy<0?0:easy,1);
@@ -161,6 +161,9 @@ function phase4lDrawEffect(e) {
     phase4lArc(context,radius*.78,0,Math.PI*2,pal[2],2.8,fade*.65);
     context.restore();
     phase4lBurst(context,e,pal,lean?2:12,e.radius*.8,t);
+  }else if(e.kind==='controlContact'&&e.impact){
+    // A real non-damaging opening needs a readable clamp, not damage sparks.
+    phase20PaintContact(e,pal,t,lean);
   }else if(e.kind==='hit'||e.kind==='shot'){
     // pixelfx hit-spark / bullet-impact: short bright core + tapered debris.
     const radius=e.radius*(.28+.9*t);

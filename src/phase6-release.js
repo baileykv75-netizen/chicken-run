@@ -338,7 +338,7 @@ function phase20CoopRouteTip(){
     return '想给小鸡配装备：②林隙 · 首次归巢送白装';
   if(ford&&phase5.deliveries>=3&&health>=.83&&!phase5.fordSignalUnlocked&&
      chicks.some(c=>!c.atCoop&&!c.lost&&!c.carriedBy&&c.health>0&&c.equipment?.length))
-    return '小队有余力：③险滩 · 击退头狐可拿风旗';
+    return '小队有余力：③险滩 · 击倒头狐可拿风旗';
   return '';
 }
 function phase6RouteLegend(rescue){
@@ -347,7 +347,7 @@ function phase6RouteLegend(rescue){
     if(elapsed<phase6.tacticUntil)return phase6.tacticMessage;
     if(phase5.carried.route==='risk'){
       const bonus=PHASE10_PACK_BOUNTY+' 金';
-      return phase5.carried.phase10Bounty?'破阵已记 · 带蛋回棚领额外 '+bonus:'险滩 · 可直接绕行，或击退 ★ 头狐多拿 '+bonus;
+      return phase5.carried.phase10Bounty?'破阵已记 · 带蛋回棚领额外 '+bonus:'险滩 · 可直接绕行，或击倒 ★ 头狐多拿 '+bonus;
     }
     if(phase5.carried.route==='cover'){
       if(phase5RunStats.routes.cover>0&&phase13HerbEscort())return '林隙 · 带受伤的护航鸡一起到棚领草药';
@@ -356,10 +356,12 @@ function phase6RouteLegend(rescue){
     return phase5.carried.hint||'背蛋回鸡棚';
   }
   if(rescue)return '追上叼鸡狐 · 重击或打倒';
-  const nearby=phase5.eggs.find(e=>Math.hypot(player.x-e.x,player.y-e.y)<285);
-  if(nearby)return (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+phase10RouteOffer(nearby)+' · '+nearby.hint;
+  // The reward and the navigation arrow should keep describing the same
+  // chosen egg. Without a pin, the nearest-route contextual tip takes over.
   const caption=typeof phase7RouteCaption==='function'&&phase7RouteCaption();
   if(caption)return caption;
+  const nearby=phase5.eggs.find(e=>Math.hypot(player.x-e.x,player.y-e.y)<285);
+  if(nearby)return (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+phase10RouteOffer(nearby)+' · '+nearby.hint;
   const stationTip=phase20CoopRouteTip();
   if(stationTip)return stationTip;
   for(const egg of phase5.eggs)if(phase20TrailLevel(egg.route)>=2)

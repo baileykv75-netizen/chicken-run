@@ -274,7 +274,7 @@ function phase10RouteOffer(egg) {
     if(phase13HerbEscort())return estate+' · 护伤鸡到棚可领草药';
     return estate;
   }
-  if(egg.route==='risk')return supply+' · 破阵另 +'+PHASE10_PACK_BOUNTY+' 金'+(phase5.fordSignalUnlocked?'':' · 首获风旗');
+  if(egg.route==='risk')return supply+' · 击倒★另 +'+PHASE10_PACK_BOUNTY+' 金'+(phase5.fordSignalUnlocked?'':' · 首获风旗');
   return supply;
 }
 function phase10RoutePayout(egg) {
@@ -639,7 +639,7 @@ function phase13AnnouncePack(incoming,point,redirected=false,readTrail=false){
   incoming.warning={point,ready:incoming.realClock+.95,redirected};
   phase6.directionUntil=elapsed+1.1;
   phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
-  const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击退星标头狐，打散同队'}[incoming.route];
+  const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击倒星标头狐，打散同队'}[incoming.route];
   phase14RouteBanner((redirected?'⚠ 追兵转向｜':readTrail?'⚠ 循足迹封路｜':'⚠ 狐狸接近｜')+routeName,Math.max(waveNoticeTimer,2.1));
 }
 updateDirector = function updatePhase5Director(dt) {

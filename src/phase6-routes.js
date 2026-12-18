@@ -10,7 +10,7 @@
     cover: {label:'林隙', color:'#347966', bonus:24, band:[.36,.47], count:10,
       pattern:'侧袭', hint:'借岩石、倒木或灌丛甩开侧袭'},
     risk: {label:'险滩', color:'#904b75', bonus:42, band:[.555,.74], count:13,
-      pattern:'合围', hint:'击退星标头狐，打散同队追兵'}
+      pattern:'合围', hint:'击倒星标头狐，打散同队追兵'}
   };
   function rng(seed) {
     let state = 2166136261;

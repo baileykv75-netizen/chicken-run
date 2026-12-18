@@ -49,12 +49,43 @@ const {resolve}=require('node:path');
      hit.normal=measure(hit.native,false);hit.lean=measure(hit.native,true);
      delete hit.native;
     }
-    return hits;
+    phase4lEffects.length=0;
+    const fixed=[[52,3],[66,20]].map(([dx,dy])=>fx(player.x+dx,player.y+dy));
+    foxes=fixed;
+    chick.x=player.x;chick.y=player.y;
+    const frost={id:'frost',level:1};
+    const heldBefore=phase5RoleStats.controls,damageBefore=phase5RoleStats.damage;
+    const whiteCast=phase5GearActive(chick,frost);
+    const contours=phase4lEffects.filter(e=>e.kind==='controlContact');
+    const white={cast:whiteCast,hp:fixed.map(f=>f.health),stun:fixed.map(f=>f.stunnedFor),
+      change:phase5RoleStats.controls-heldBefore,damage:phase5RoleStats.damage-damageBefore,
+      markers:contours.map(e=>e.impact.shape),normal:contours[0]?measure(contours[0],false):null,
+      lean:contours[0]?measure(contours[0],true):null};
+    phase5GearActive(chick,frost);
+    white.repeat=phase4lEffects.filter(e=>e.kind==='controlContact').length;
+    phase4lEffects.length=0;
+    const cap=phase4lQualityCap();
+    for(let i=0;i<cap;i++)phase4lEffects.push({kind:'warning',age:0});
+    const protectedFox=fx(player.x+52,player.y+3);
+    foxes=[protectedFox];phase5GearActive(chick,frost);
+    white.protected=phase4lEffects.length===cap&&phase4lEffects.every(e=>e.kind==='warning');
+    white.stillFreezes=protectedFox.health===100&&protectedFox.stunnedFor>.3;
+    return {hits,white};
    });
    await page.close();assert.deepEqual(errors,[]);return result;
   }
-  const main=await checked(process.argv[2]||'index.html');
-  const baseline=process.argv[3]?await checked(process.argv[3]):null;
+  const {hits:main,white}=await checked(process.argv[2]||'index.html');
+  const prior=process.argv[3]?await checked(process.argv[3]):null;
+  const baseline=prior?.hits||null;
+  assert.ok(white.cast);
+  assert.deepEqual(white.hp,[100,100],'white frost does not fake damage');
+  assert.ok(white.stun.every(v=>v>.30));assert.equal(white.change,2);assert.equal(white.damage,0);
+  assert.deepEqual(white.markers,['clamp'],'one confirmation for two real freezes per activation');
+  assert.deepEqual(white.normal,{stroke:0,fill:2,closePath:4,rotate:1});
+  assert.deepEqual(white.lean,{stroke:0,fill:1,closePath:2,rotate:1});
+  assert.equal(white.repeat,1,'no cue for refreshing the same opening');
+  assert.ok(white.protected&&white.stillFreezes,'danger rings keep their slots and the real control remains');
+  if(prior)assert.deepEqual(white.hp,prior.white.hp);
   assert.deepEqual(Object.fromEntries(Object.entries(main).map(([k,v])=>[k,v.shape])),
     {rotary:'edge',frost:'clamp',hammer:'crush',guardian:'point'});
   assert.deepEqual(Object.values(main).map(x=>x.palette),['escortSteel','escortControl','escortHeavy','hit']);
@@ -71,7 +102,8 @@ const {resolve}=require('node:path');
    for(const mode of ['normal','lean'])
      for(const call of ['stroke','fill','rotate'])assert.ok(v[mode][call]<=a[mode][call],k+' '+mode+' '+call);
   }
-  if(baseline)assert.equal(main.frost.normal.stroke,baseline.frost.normal.stroke-2);
-  console.log('Role contour real-hit comparison',JSON.stringify({main,baseline}));
+  if(baseline)assert.equal(main.frost.normal.stroke,
+    baseline.frost.normal.stroke-(baseline.frost.shape==='clamp'?0:2));
+  console.log('Role contour real-hit comparison',JSON.stringify({main,baseline,white}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
