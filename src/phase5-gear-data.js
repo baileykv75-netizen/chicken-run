@@ -228,6 +228,10 @@ const PHASE5_GEAR = Object.freeze([
   {
     id:'bramble-line',name:'拦逃藤索',category:'控制',icon:'⤳',cost:29,cooldown:8,shopOnly:true,
     description:'只绊住正在叼鸡逃跑的狐狸。每次抓捕只能绊一次，不造成伤害，也不会自动救回小鸡。'
+  },
+  {
+    id:'ford-signal',name:'岔路风旗',category:'控制',icon:'⚑',cost:38,cooldown:7.2,shopOnly:true,routeOnly:true,
+    description:'有追兵时，小鸡在撤退路上放一对风旗。穿过旗线的普通狐狸会追错方向；不伤血，也骗不过精英。'
   }
 ]);
 // Rescue gear needs multiple deployed chicks; intentional purchase leaves
@@ -241,6 +245,7 @@ function phase8LoadoutAdvice(chick){
   if(!chick)return '';
   const ids=new Set(phase5ChickItems(chick).map(item=>item.id));
   const has=id=>ids.has(id);
+  if(has('ford-signal'))return '让守卫先转身跑，小鸡跟上后会在追兵前摆下风旗。沿路撤，别跟着被引开的狐狸转弯。';
   if(has('bramble-line'))return has('armor')?
     '装甲保住护卫，藤索绊慢叼鸡狐。护卫要跟得上；狐狸一慢，就追上去救。':
     '另一只小鸡被叼走时，藤索才有用。可给护卫配铁壁装甲，让它跟紧；绊慢后要自己追上去救。';

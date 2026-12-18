@@ -330,7 +330,7 @@ const { chromium } = require('playwright');
     const arsenalChecks=await page.evaluate(()=>{
       selectedWeapon='spear';resetGame();state='playing';
       const chick=chicks[0];
-      const initial={catalog:PHASE5_GEAR.length,gold:phase5.gold,level:chick.trainingLevel,
+      const initial={catalog:PHASE5_GEAR.filter(g=>!g.routeOnly).length,routeGear:PHASE5_GEAR.filter(g=>g.routeOnly).map(g=>g.id),gold:phase5.gold,level:chick.trainingLevel,
         hp:chick.health,max:chick.maxHealth,safe:chick.atCoop,
         availableSkills:currentSkillDefinitions().map(s=>s.id)};
       phase5.gold=1500;
@@ -380,7 +380,7 @@ const { chromium } = require('playwright');
     });
     console.log('ARSENAL CHECK',JSON.stringify(arsenalChecks));
     const ar=arsenalChecks;
-    if(ar.initial.catalog!==27||ar.initial.gold!==25||ar.initial.level!==1||
+    if(ar.initial.catalog!==27||ar.initial.routeGear.join(',')!=='ford-signal'||ar.initial.gold!==25||ar.initial.level!==1||
        ar.initial.availableSkills.includes('chick-awaken')||
        ar.initial.availableSkills.includes('rogue-cultivation')||
        !ar.purchased.every(Boolean)||
@@ -393,7 +393,7 @@ const { chromium } = require('playwright');
        !ar.noFreeHeal||!ar.healed.paidHeal||
        ar.healed.hp!==ar.healed.max||ar.healed.spent<=0||
        !ar.sold||ar.saleGain<=0||ar.loss.itemsLeft!==1||ar.loss.slots!==0||
-       ar.active.length+ar.passive.length!==27)
+       ar.active.length+ar.passive.length!==28)
       throw Error('Phase 5 arsenal regression: '+JSON.stringify(ar));
     const shopUi=await page.evaluate(()=>{
       resetGame();state='playing';
@@ -415,7 +415,7 @@ const { chromium } = require('playwright');
         type:'normal',xp:0,dead:false,stunnedFor:0,hitFlash:0,carrying:null,target:chick};
       foxes=[fox];
       const activated=[],exceptions=[];
-      for(const type of PHASE5_GEAR.filter(t=>t.cooldown>0)){
+      for(const type of PHASE5_GEAR.filter(t=>t.cooldown>0&&!t.routeOnly)){
         // Isolate each ability: previous knockback must not move the fox outside
         // the next weapon's effective reach.
         fox.x=chick.x+(type.id==='hookbow'?140:35);fox.y=chick.y;fox.stunnedFor=0;

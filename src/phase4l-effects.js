@@ -13,6 +13,9 @@ const PHASE4L = Object.freeze({
     hammer: ['#aa9584','#d3b89b','#efe0bd'],
     gun: ['#bf9976','#e3c69b','#f6e1ae'],
     hit: ['#c09f83','#e6c7aa','#fff0c9'],
+    escortSteel: ['#a98d65','#ebc47d','#fff4bd'],
+    escortControl: ['#55958d','#9fe4db','#e8fff2'],
+    escortHeavy: ['#a46658','#e79766','#fff0ce'],
     death: ['#a8a99c','#c9c6b5','#eee1c5'],
     hatch: ['#d1b78a','#f6dda1','#fff0d1'],
     danger: ['#9f6d66','#bb8277','#e2b9a0'],
@@ -20,8 +23,8 @@ const PHASE4L = Object.freeze({
 });
 let phase4lEffects = [];
 let phase4lSerial = 0;
-let phase4lPrevEgg = null;
-let phase4lPrevGrabbed = new Set();
+let phase4lPrevEggDeliveries = -1;
+let phase4lPrevGrabbed = new Set(),phase20GrabScratch=new Set();
 function phase4lQualityCap() {
   if (typeof stage4cLowFxMode !== 'undefined' && stage4cLowFxMode) return PHASE4L.lowFxCap;
   if (typeof isTouchDevice === 'function' && isTouchDevice()) return PHASE4L.mobileCap;
@@ -34,28 +37,34 @@ function phase4lVisible(x,y,margin=150) {
 }
 function phase4lEmit(kind,x,y,options={}) {
   if (!Number.isFinite(x) || !Number.isFinite(y) || !phase4lVisible(x,y)) return false;
-  const routine=kind==='hit'||kind==='shot';
+  const routine=kind==='hit'||kind==='shot'||kind==='guardContact'||kind==='breakContact';
+  const impact=options.impact||null;
   if(routine){
     // Multiple pellets or two adjacent allies can hit the same point on the
     // same tick. One impact still reads, and the health calculation is separate.
     for(let i=phase4lEffects.length-1;i>=0;i--){
       const prior=phase4lEffects[i];
       if(prior.age>.065)break;
-      if(prior.kind===kind&&(prior.x-x)**2+(prior.y-y)**2<12**2)return false;
+      if(prior.kind!==kind||(prior.x-x)**2+(prior.y-y)**2>=12**2)continue;
+      // A muzzle flash isn't a hit, and a chick's independent impact should
+      // still read when it lands the same frame as the guardian.
+      if(prior.impact?.family!==impact?.family||!!prior.impact!==!!impact)continue;
+      if(impact&&impact.force>(prior.impact.force||0))prior.impact=impact;
+      return false;
     }
   }
   const cap=phase4lQualityCap();
   while(phase4lEffects.length>=cap){
-    const easy=phase4lEffects.findIndex(e=>e.kind==='hit'||e.kind==='shot'||e.kind==='death');
+    const easy=phase4lEffects.findIndex(e=>e.kind==='hit'||e.kind==='shot'||e.kind==='death'||e.kind==='guardContact'||e.kind==='breakContact');
     // Hit flourishes do not push out a readable danger ring or egg hatch.
     if(easy<0&&routine)return false;
     phase4lEffects.splice(easy<0?0:easy,1);
   }
   const duration=kind==='slam'?.37:kind==='hatch'?.62:kind==='death'?.46:
-    kind==='warning'?.4:kind==='shot'?.18:kind==='spear'?.26:.24;
+    kind==='warning'?.4:kind==='guardContact'?.29:kind==='breakContact'?.24:kind==='shot'?.18:kind==='spear'?.26:.24;
   const intensity=typeof stage4cLowFxMode !== 'undefined' && stage4cLowFxMode?.68:1;
   phase4lEffects.push({kind,x,y,duration,age:0,angle:options.angle||0,
-    radius:Math.max(8,Math.min(options.radius||35,150)),intensity,
+    radius:Math.max(8,Math.min(options.radius||35,150)),intensity,impact,
     seed:++phase4lSerial,angleOffset:(phase4lSerial%2?1:-1)*.1});
   return true;
 }
@@ -78,12 +87,34 @@ function phase4lBurst(ctx,e,colors,amount,radius,t,spread=Math.PI*2,angle=0) {
     ctx.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len);ctx.stroke();
   }
 }
+// Two connected shapes instead of another particle list. All geometry stays
+// in world space and never shakes the camera or pauses the simulation.
+function phase20PaintContact(e,pal,t,lean){
+  const c=context,data=e.impact,fade=(1-t)*e.intensity;
+  // Terminal draw inside the world-effect transform; caller already saves it.
+  c.rotate(e.angle);
+  const l=(10+data.force*7)*(1-.48*t),h=l*(data.shape==='edge'?.46:.68);
+  if(!lean){
+    c.globalAlpha=fade*.67;c.fillStyle='#3a3329';
+    c.beginPath();c.moveTo(-l-2,0);c.lineTo(-2,-h-2);c.lineTo(l+2,0);
+    c.lineTo(2,h+2);c.closePath();c.fill();
+  }
+  c.globalAlpha=fade*.92;c.fillStyle=pal[2];
+  c.beginPath();c.moveTo(-l,0);c.lineTo(-2,-h*.48);c.lineTo(l*.73,0);
+  c.lineTo(2,h*.55);c.closePath();c.fill();
+  // Heavy contact gets a short broken ring; control gets bracket-like arms.
+  if(!lean&&data.force>=1.45){
+    const r=e.radius*(.32+.70*t);
+    phase4lArc(c,r,-.93,.16,pal[1],Math.max(1.2,3.2*(1-t)),fade*.78);
+    phase4lArc(c,r,Math.PI-.7,Math.PI+.28,pal[0],1.65,fade*.83);
+  }
+}
 function phase4lDrawEffect(e) {
   const t=Math.min(1,e.age/e.duration);
-  const pal=PHASE4L.palettes[e.kind==='slash'?'sword':
+  const pal=PHASE4L.palettes[e.impact?.palette||(e.kind==='slash'?'sword':
     e.kind==='spear'?'spear':e.kind==='slam'?'hammer':
     e.kind==='shot'?'gun':e.kind==='death'?'death':
-    e.kind==='hatch'?'hatch':e.kind==='warning'?'danger':'hit'];
+    e.kind==='hatch'?'hatch':e.kind==='warning'?'danger':'hit')];
   context.save();context.translate(e.x,e.y);
   const fade=(1-t)*e.intensity;
   if(e.kind==='slash'){
@@ -118,10 +149,38 @@ function phase4lDrawEffect(e) {
     const radius=e.radius*(.28+.9*t);
     const crowded=typeof stage4e1TouchDevice!=='undefined'&&stage4e1TouchDevice&&phase4lEffects.length>=11;
     const lean=e.intensity<1||crowded||(typeof stage4e1LightRendering!=='undefined'&&stage4e1LightRendering);
+    if(e.impact){
+      // Paint a distinct contact mark and fewer fragments to keep the per-hit
+      // draw budget close to the old spark, even during full auto bursts.
+      phase4lBurst(context,e,pal,lean?1:e.impact.force>=1.45?5:4,radius,t,
+        e.impact.shape==='edge'?1.18:2.18,e.angle);
+      phase20PaintContact(e,pal,t,lean);
+      context.restore();
+      return;
+    }
     phase4lBurst(context,e,pal,lean?3:e.kind==='shot'?9:6,radius,t,
       e.kind==='shot'?Math.PI*1.6:Math.PI*2,e.angle+Math.PI);
     context.globalAlpha=fade*.85;context.fillStyle=pal[2];context.beginPath();
     context.ellipse(0,0,Math.max(.4,5*(1-t)),Math.max(.4,3*(1-t)),0,0,Math.PI*2);context.fill();
+  }else if(e.kind==='guardContact'||e.kind==='breakContact'){
+    const guard=e.kind==='guardContact',light=e.intensity<1||stage4e1LightRendering;
+    const size=e.radius*(.64+t*.44);
+    context.rotate(e.angle);
+    context.beginPath();
+    if(guard){
+      // The plate faces the real blocked approach, not the screen.
+      context.moveTo(0,-size*.72);context.quadraticCurveTo(size*.62,-size*.62,size*.77,0);
+      context.quadraticCurveTo(size*.62,size*.62,0,size*.72);
+    }else{
+      // A broken bracket reads as a canceled strike, not another gun spark.
+      context.moveTo(-size,-size*.56);context.lineTo(-size*.42,0);context.lineTo(-size,size*.56);
+      context.moveTo(size,-size*.56);context.lineTo(size*.42,0);context.lineTo(size,size*.56);
+    }
+    context.globalAlpha=fade*.88;context.lineCap='round';context.lineJoin='round';
+    if(!light){context.strokeStyle=guard?'#70583f':'#3c655e';context.lineWidth=5.8;context.stroke();}
+    context.strokeStyle=guard?'#f2d498':'#d8f5eb';context.lineWidth=light?3:2.8;context.stroke();
+    if(!light)phase4lBurst(context,e,guard?PHASE4L.palettes.escortSteel:PHASE4L.palettes.escortControl,
+      3,size*.9,t,1.25,0);
   }else if(e.kind==='death'){
     // pixelfx poof: drifting soft fragments, no animated character substitution.
     for(let i=0;i<9;i++){
@@ -156,12 +215,15 @@ updateEffects=function phase4lUpdateEffects(dt) {
   // The original gameplay logic is unaffected by this visual state inspection.
   if (!player || state!=='playing') return;
   const carrier=typeof phase4i!=='undefined' ? phase4i?.egg?.carrier : null;
-  if(phase4lPrevEgg && !phase4i?.egg && phase4i?.deliveries>phase4lPrevEgg.deliveries){
+  const deliveries=phase4i?.deliveries??-1;
+  if(phase4lPrevEggDeliveries>=0&&!phase4i?.egg&&deliveries>phase4lPrevEggDeliveries){
     const coop=phase4iCoop();phase4lEmit('hatch',coop.x,coop.y,{radius:46});
   }
-  phase4lPrevEgg=typeof phase4i!=='undefined'?{
-    deliveries:phase4i?.deliveries||0,carrier:carrier?.id||null}:null;
-  const nowGrabbed=new Set();
+  phase4lPrevEggDeliveries=deliveries;
+  // Avoid allocating even in a quiet frame. The previous capture snapshot
+  // remains unchanged until every current chick has been checked.
+  const nowGrabbed=phase20GrabScratch;
+  nowGrabbed.clear();
   for(const chick of chicks) {
     if(!chick.lost&&chick.carriedBy){
       nowGrabbed.add(chick.id);
@@ -169,17 +231,27 @@ updateEffects=function phase4lUpdateEffects(dt) {
         phase4lEmit('warning',chick.x,chick.y,{radius:28});
     }
   }
-  phase4lPrevGrabbed=nowGrabbed;
+  phase20GrabScratch=phase4lPrevGrabbed;phase4lPrevGrabbed=nowGrabbed;
 };
 const phase4lBaseDamageFox=damageFox;
 damageFox=function phase4lDamageFox(fox,amount,direction,knockback,stun=0,source=player){
   const before=fox?.health;
   phase4lBaseDamageFox(fox,amount,direction,knockback,stun,source);
   if(Number.isFinite(before)&&fox.health<before){
-    const gun=source===player&&!!player?.gunMode;
+    const guardian=source===player||source?.echoOwner===player;
+    const gun=guardian&&!!player?.gunMode;
+    const gear=typeof phase10GearContext==='undefined'?null:phase10GearContext;
+    const escort=(!guardian&&gear)||(source!==player&&Number.isInteger(source?.id)&&chicks.includes(source));
+    const control=escort&&(gear==='frost'||gear==='pulse'||gear==='hookbow'||gear==='bramble-line');
+    const heavy=escort?(gear==='grenade'||gear==='hammer'||gear==='gravity'):guardian&&player?.weapon==='hammer'&&!gun;
+    const palette=escort?(control?'escortControl':heavy?'escortHeavy':'escortSteel'):
+      gun?'gun':guardian&&player?.weapon==='spear'?'spear':heavy?'hammer':'hit';
+    const lost=before-Math.max(0,fox.health);
+    const force=lost>=30||heavy?1.7:control||stun>=.28?1.48:1;
     phase4lEmit(gun?'shot':'hit',fox.x,fox.y,{
-      radius:gun?21:Math.min(36,20+(fox.radius||14)*.35),
-      angle:direction?Math.atan2(direction.y,direction.x):0});
+      radius:gun?22+force*4:Math.min(42,22+(fox.radius||14)*.35+force*3),
+      angle:direction?Math.atan2(direction.y,direction.x):0,
+      impact:{palette,force,shape:gun||palette==='spear'?'edge':'point',family:escort?'escort':'guardian'}});
   }
 };
 const phase4lBaseDefeatFox=defeatFox;
@@ -195,6 +267,7 @@ performWeaponAttack=function phase4lWeaponAttack(){
   if(ok&&player&&state==='playing'){
     const d=player.facing||{x:1,y:0},a=Math.atan2(d.y,d.x);
     if(player.gunMode) {
+      if(player.phase20LastAnchorShotAt===elapsed)return ok;
       const gun=player.gunArchetype||'revolver';
       phase4lEmit('shot',player.x+d.x*23,player.y+d.y*23,
         {angle:a,radius:gun==='shotgun'?34:23});
@@ -209,9 +282,10 @@ performWeaponAttack=function phase4lWeaponAttack(){
 };
 const phase4lBaseHammerResolve=resolveHammerAttack;
 resolveHammerAttack=function phase4lHammerImpact(){
-  const {x,y}=phase13HammerLanding(player);
-  phase4lBaseHammerResolve();
-  phase4lEmit('slam',x,y,{radius:Math.min(135,player.slamRadius||95)});
+  const {x,y}=phase13HammerLanding(player),r=phase20HammerRadius(player);
+  try{phase4lBaseHammerResolve();}
+  finally{player.phase20HammerVector=null;}
+  phase4lEmit('slam',x,y,{radius:Math.min(135,r||95)});
 };
 function phase13DrawHammerTell(){
   if(state!=='playing'||!player||player.gunMode||player.weapon!=='hammer'||
@@ -225,7 +299,7 @@ function phase13DrawHammerTell(){
   context.strokeStyle='#45563a';context.globalAlpha=.65;context.lineWidth=4;
   context.setLineDash([13,9]);
   context.beginPath();context.arc(x,y,radius,0,Math.PI*2);context.stroke();
-  context.strokeStyle='#fff1c1';context.globalAlpha=.84;context.lineWidth=2;
+  context.strokeStyle=player.phase20HammerVector?'#f3c386':'#fff1c1';context.globalAlpha=.84;context.lineWidth=2;
   context.stroke();
   context.setLineDash([]);
   context.lineCap='round';
@@ -262,7 +336,7 @@ drawWorld=function phase4lDrawWorld(){
 };
 const phase4lBaseReset=resetGame;
 resetGame=function phase4lReset(){
-  phase4lEffects=[];phase4lPrevEgg=null;
-  phase4lPrevGrabbed=new Set();phase4lSerial=0;
+  phase4lEffects.length=0;phase4lPrevEggDeliveries=-1;
+  phase4lPrevGrabbed.clear();phase20GrabScratch.clear();phase4lSerial=0;
   phase4lBaseReset();
 };

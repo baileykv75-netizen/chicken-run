@@ -174,6 +174,7 @@ function phase5BreakCharge(fox,allowDash,chick){
     fox.phase4gCooldown=4.2;
   }
   phase13Credit(chick,'interrupts');
+  if(chick)phase4lEmit('breakContact',fox.x,fox.y-1,{radius:24,angle:Math.atan2(fox.y-chick.y,fox.x-chick.x)});
   phase13MarkEscortSound('interrupt',fox);
   phase5RolePing(fox,'打断','#d0f2fb',phase10GearContext,true);
   phase10SquadAction(chick,fox,phase10GearContext,false,chick,true);
@@ -208,6 +209,7 @@ function phase5ArmorGuard(chick,item){
   phase13EscortOpening(foe,chick,Math.max(foe.phase5OpeningUntil||0,elapsed+.95),item.id);
   chick.phase5GuardReady=elapsed+6;
   phase13Credit(chick,'guards');
+  phase4lEmit('guardContact',ward.x+v.x*13,ward.y+v.y*13-3,{radius:25,angle:Math.atan2(v.y,v.x)});
   phase13MarkEscortSound('guard',ward);
   phase5RolePing(foe,'替队友挡下','#ffdf95',item.id,true);
   phase10SquadAction(chick,ward,item.id,false,chick,true);
@@ -786,9 +788,11 @@ function phase5UpdateGearCombat(dt){
       return false;
     });
   }
+  let live=0;
   for(const decoy of phase5Decoys) {
     decoy.life-=dt;
-    if(decoy.life<=0){
+    if(decoy.life>0)phase5Decoys[live++]=decoy;
+    else{
       decoy.dummy.lost=true;
       for(const f of foxes)if(f.target===decoy.dummy)f.target=null;
       if(decoy.level>=3)
@@ -796,15 +800,16 @@ function phase5UpdateGearCombat(dt){
           phase5Deal(decoy.owner,f,19,28,.12,decoy.dummy);
     }
   }
-  phase5Decoys=phase5Decoys.filter(d=>d.life>0);
+  phase5Decoys.length=live;live=0;
   for(const area of phase5BurnZones){
     area.life-=dt;area.tick-=dt;
     if(area.tick<=0){
       area.tick=.55;
       for(const f of phase5HostileFoxes(area.x,area.y,area.r))phase5Deal(area.owner,f,11,0,0,area);
     }
+    if(area.life>0)phase5BurnZones[live++]=area;
   }
-  phase5BurnZones=phase5BurnZones.filter(a=>a.life>0);
+  phase5BurnZones.length=live;live=0;
   for(const trap of phase5Traps){
     trap.life-=dt;trap.tick-=dt;
     if(trap.tick<=0){
@@ -815,8 +820,9 @@ function phase5UpdateGearCombat(dt){
         if(trap.level>=2)phase5Deal(trap.owner,f,7+trap.level*3,3,0,trap);
       }
     }
+    if(trap.life>0)phase5Traps[live++]=trap;
   }
-  phase5Traps=phase5Traps.filter(t=>t.life>0);
+  phase5Traps.length=live;
   for(const chick of chicks){
     if(chick.atCoop||chick.lost||chick.carriedBy||(chick.health||0)<=0||!chick.equipment?.length)continue;
     const layout=phase8CombatLoadout(chick);

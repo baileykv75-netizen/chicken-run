@@ -18,7 +18,7 @@ const seed = 'WASD-777';
     page.setDefaultTimeout(6000);
     page.on('pageerror', e => errors.push(String(e)));
     page.on('response', r => { if (r.status()>=400 && !r.url().includes('favicon')) errors.push(r.url()); });
-    await page.goto(url);
+    await page.goto(url,{timeout:20000});
     await page.locator('#phase6Daily').click();
     assert.match(await page.inputValue('#phase6Seed'), /^DAY-\d{4}-\d\d-\d\d$/);
     await page.fill('#phase6Seed','');

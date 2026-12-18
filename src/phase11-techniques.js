@@ -26,7 +26,18 @@ buildUpgradeChoices=function phase11Draft(excluded=new Set()){
   const context=stage4bDraftContext();
   if(context.hurt||context.rescue)return base;
   const optional=base.find(c=>['armor','health','speed'].includes(c.id))||base[0];
-  return [...phase11TechniqueCards(),optional].filter(Boolean);
+  const techniques=phase11TechniqueCards();
+  if(player.weapon==='hammer'&&!excluded.has('tech-cross-hammer')){
+    techniques.push({id:'tech-cross-hammer',name:'侧步横锤',icon:'↔',rarity:'战技',tag:'横移换落点',
+      description:'蓄力开始时向狐狸侧面跑，锤圈移向跑动的一侧，统一向外推开狐狸。横锤范围和伤害较小；直走、后退或停住仍砸普通宽圈。',
+      apply:()=>{
+        if(player.weapon==='hammer'&&player.phase10ColdPledge&&!player.gunMode&&!player.phase11Technique)
+          player.phase11Technique='tech-cross-hammer';
+      }
+    });
+    return techniques;
+  }
+  return [...techniques,optional].filter(Boolean);
 };
 
 function phase11Opening(fox){return phase5Exposed(fox)||fox.stunnedFor>.15;}
@@ -34,7 +45,7 @@ function phase11Opening(fox){return phase5Exposed(fox)||fox.stunnedFor>.15;}
 const phase11DamageBase=damageFox;
 damageFox=function phase11Damage(fox,amount,direction,knockback,stun=0,source=player){
   const kind=player?.phase11Technique;
-  const eligible=!!kind&&state==='playing'&&(source===player||source?.echoOwner===player)&&!player.gunMode&&
+  const eligible=(kind==='tech-riposte'||kind==='tech-escort')&&state==='playing'&&(source===player||source?.echoOwner===player)&&!player.gunMode&&
     !fox.dead&&!fox.carrying&&!(player.phase11ReadyAt>elapsed)&&
     phase11Opening(fox)&&!phase5Charging(fox)&&
     distanceSquared(fox,player)<=290**2;
@@ -157,7 +168,7 @@ function phase11EscortDodge(chick,gap,follow) {
 const phase11FieldDraw=drawWorld;
 drawWorld=function phase11DrawWorld(){
   phase11FieldDraw();
-  if(!player?.phase11Technique||player.gunMode||(player.phase11ReadyAt||0)>elapsed)return;
+  if(!player?.phase11Technique||player.phase11Technique==='tech-cross-hammer'||player.gunMode||(player.phase11ReadyAt||0)>elapsed)return;
   // The older elite recovery marker is already visible, so don't stamp it
   // twice. Once a technique is ready, add that same symbol to gear-created openings.
   let drawn=0;

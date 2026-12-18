@@ -20,6 +20,7 @@ const mock={
   phase4i:{egg:null,deliveries:0},phase4iCoop:()=>({x:200,y:200}),
   updateEffects:noop,drawBackground:noop,drawWorld:noop,resetGame:noop,
   phase13HammerLanding:p=>({x:p.x+26.6,y:p.y}),
+  phase20HammerRadius:p=>p.slamRadius,
   performWeaponAttack:()=>true,resolveHammerAttack:noop,
   damageFox:(fox,amount)=>{fox.health-=amount;},
   defeatFox:(fox)=>{fox.dead=true;fox.health=0;},

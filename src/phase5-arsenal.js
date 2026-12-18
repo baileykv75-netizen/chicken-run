@@ -77,7 +77,7 @@ function phase5SelectedChick(){
 }
 function phase5BuyGear(id){
   const type=PHASE5_GEAR_BY_ID[id];
-  if(!type||phase5.gold<type.cost)return false;
+  if(!type||(type.routeOnly&&!phase5.fordSignalUnlocked)||phase5.gold<type.cost)return false;
   phase5.gold-=type.cost;phase5AddItem(id);
   return true;
 }
@@ -170,6 +170,7 @@ const phase5Sketches = {
   orbit:'<circle cx="20" cy="20" r="13" fill="#b4cdbc"/><circle cx="20" cy="20" r="7" fill="#fff4cf"/><path fill="#e7b85a" d="M17 10L9 4l19-1-5 7zM27 24l10-4-9 15-3-6zM11 22l-2 10-6-15 7 1z"/>',
   thorns:'<path fill="#8b9d95" d="M11 10L19 6l10 4 5 18-15 8-13-8z"/><path fill="#f3cc7d" d="M6 20l-3-9 11 6zM34 20l3-9-11 6zM16 21l4-9 4 9-4 6zM6 28l-3-5 9 2zM34 28l3-5-9 2z"/>',
   hookbow:'<path d="M7 26L31 8M14 12Q28 10 33 23M14 12L33 23M24 22l7 8q4 4 6 0" fill="none" stroke="#658a8a" stroke-width="3"/>',
+  'ford-signal':'<path d="M9 34V8m22 26V13M9 9l12 1-4 5-8 1m22-3-10 1 4 5 6 1M9 24l22 3" fill="none"/><path d="m10 10 9 1-3 3-6 1m20-1-7 1 3 3 4 1" fill="#b58159" stroke="none"/>',
   'bramble-line':'<path d="M5 29q4 6 11 1t5-15q-2-7 5-9t9 6q-1 6-8 7l-9 1q-9 1-9-4t7-4" fill="none" stroke="#6d865a" stroke-width="3" stroke-linecap="round"/><path d="M26 23q0 8 9 7-1-7-9-7Z" fill="#b3995e"/>',
   'return-scythe':'<path d="M25 5C10 4 6 18 14 26c6 6 13 5 21-2-6 2-10 1-13-3-5-5-3-10 3-16z" fill="#aabaaf"/><path d="M17 26L9 37" stroke="#9a6a47" stroke-width="4"/>',
   frost:'<path fill="#79c3cd" d="M20 3l5 10 10-2-5 9 5 9-10-2-5 10-5-10-10 2 5-9-5-9 10 2z"/><path stroke="#fff8db" d="M20 11v18M12 16l16 8m0-8-16 8"/><circle fill="#f5ffff" cx="20" cy="20" r="4"/>',
@@ -203,7 +204,7 @@ function phase5GearImage(item){
 // arrival list; a survivor's visible number therefore never changes.
 function phase5RosterNumber(chick){return chicks.indexOf(chick)+1;}
 function phase5RoleName(item){
-  return ({rotary:'追击',armor:'护卫',pulse:'破冲',frost:'冻控','bramble-line':'营救'})[item.id]||
+  return ({rotary:'追击',armor:'护卫',pulse:'破冲',frost:'冻控','bramble-line':'营救','ford-signal':'带队撤离'})[item.id]||
     PHASE5_GEAR_BY_ID[item.id].category;
 }
 function phase5RoleLine(chick){
@@ -291,6 +292,11 @@ const PHASE5_GEAR_LEVEL_EFFECTS = {
     '掷出 194 步，出镰 15 伤害，约 0.48 秒后回到小鸡当前站位，回程 23 伤害。',
     '范围 218 步，出镰 19 伤害、回程 29 伤害。',
     '范围 242 步，出镰 23 伤害、回程 35 伤害；刀路更宽。'
+  ],
+  'ford-signal':[
+    '撤退时自动布下旗线，维持 2.4 秒。第一只从后方真正穿线的普通狐跑向侧方约 0.7 秒。地形不通就不诱导。',
+    '旗线加宽，可分走两只追狐；冷却约 6.34 秒。',
+    '引开的狐狸露出短暂破绽，可以放心撤，也可以回身配合小鸡反打。'
   ],
   'bramble-line':[
     '可见的 182 步内，寻找叼鸡狐；守卫离狐狸不超过 240 步。绊慢 55%，持续 1.05 秒。',
@@ -627,7 +633,7 @@ function phase5ShopRender(detailOnly=false,focusAction=null){
     for(const category of ['火力','守护','控制','生存','战术','奇术'])
       html+=phase5ShopCard(category,'category:'+category,false,phase5Arsenal.category===category?'p5-active':'');
     html+='</div><div class="p5-catalog">';
-    for(const type of PHASE5_GEAR.filter(g=>g.category===phase5Arsenal.category))html+=phase5ShopProduct(type);
+    for(const type of PHASE5_GEAR)if(type.category===phase5Arsenal.category&&(!type.routeOnly||phase5.fordSignalUnlocked))html+=phase5ShopProduct(type);
     html+='</div>';
   }else{
     html+='<div class="p5-section-head"><b>出售装备</b><small>返还约 65% 金币 · 出战中的装备需先留守</small></div><div class="p5-sell-list">';

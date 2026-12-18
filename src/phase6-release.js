@@ -315,8 +315,10 @@ function phase6RouteLegend(rescue){
       const bonus=PHASE10_PACK_BOUNTY+' 金';
       return phase5.carried.phase10Bounty?'破阵已记 · 带蛋回棚领额外 '+bonus:'险滩 · 可直接绕行，或击退 ★ 头狐多拿 '+bonus;
     }
-    if(phase5.carried.route==='cover'&&phase5RunStats.routes.cover>0&&phase13HerbEscort())
-      return '林隙 · 带受伤的护航鸡一起到棚领草药';
+    if(phase5.carried.route==='cover'){
+      if(phase5RunStats.routes.cover>0&&phase13HerbEscort())return '林隙 · 带受伤的护航鸡一起到棚领草药';
+      if(!phase5.encounter?.woodlandUsed)return '林隙 · 借掩体甩开两只追兵，拖慢增援';
+    }
     return phase5.carried.hint||'背蛋回鸡棚';
   }
   if(rescue)return '追上叼鸡狐 · 重击或打倒';
@@ -364,6 +366,27 @@ function phase13ForestPost(fox,order,screen){
   }
   return null;
 }
+// A cover reward earned in the field rather than a larger cash payout.
+function phase20WoodlandBreak(fox,tx,ty){
+  const outing=phase5.encounter;
+  if(!outing||outing.route!=='cover'||outing.woodlandUsed||phase5.carried?.route!=='cover'||
+     fox.phase6Run!==phase5.runs||(fox.target&&fox.target!==player)||
+     (tx-player.x)**2+(ty-player.y)**2>20**2||
+     outing.next>=outing.plan.spawns.length)return false;
+  // A single fox already hesitates in cover. Escaping two actual pursuers
+  // during the same maneuver buys the next reinforcement break once per egg.
+  const previous=outing.woodlandWitness;
+  if(!previous||previous.fox===fox||elapsed-previous.at>.85){
+    outing.woodlandWitness={fox,at:elapsed};
+    return false;
+  }
+  outing.woodlandUsed=true;
+  outing.woodlandWitness=null;
+  outing.woodlandQuiet=2;
+  phase6Tactic('甩掉两只追兵 · 后续援军晚 2 秒',1.65,true);
+  phase4iMessage('林隙甩尾 · 已在场的狐狸不会消失');
+  return true;
+}
 const phase6OriginalSteer=phase4jSteer;
 phase4jSteer=function steerRouteFox(fox,tx,ty){
   const order=fox.phase6Order;
@@ -388,7 +411,8 @@ phase4jSteer=function steerRouteFox(fox,tx,ty){
       fox.phase6BlindUntil=elapsed+1.45;
       if(phase5.carried?.route==='cover'&&phase6Progress()>=6&&order.slot===2&&(!fox.target||fox.target===player))
         fox.phase13ForestScreen={x:player.x,y:player.y};
-      phase6Tactic('侧袭狐丢了视野，趁机撤离',1.35);
+      if(!phase20WoodlandBreak(fox,tx,ty)&&!(phase6.tacticImmediate&&elapsed<phase6.tacticUntil))
+        phase6Tactic('侧袭狐丢了视野，趁机撤离',1.35);
     }
     if(elapsed<fox.phase6BlindUntil && range>86)return {x:0,y:0};
     const watchesGuardian=(!fox.target||fox.target===player)&&phase5.carried?.route==='cover';
@@ -500,7 +524,7 @@ defeatFox=function breakRoutePack(fox){
     other.stunnedFor=Math.max(other.stunnedFor||0,until-elapsed);
   }
   addParticles(fox.x,fox.y,'✦',5);
-  if(qualifying)phase6Tactic(first?'已破阵 · 同队失势，带蛋回棚领 +12 金':'头狐倒下 · 趁同队失势撤离',1.7);
+  if(qualifying)phase6Tactic(first?(phase5.fordSignalUnlocked?'已破阵 · 同队失势，带蛋回棚领 +12 金':'已破阵 · 带蛋回去领岔路风旗和 +12 金'):'头狐倒下 · 趁同队失势撤离',1.7);
 };
 
 // World-space feedback avoids cluttering the minimap or showing hidden chests.

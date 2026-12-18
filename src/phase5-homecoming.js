@@ -38,7 +38,7 @@ function phase5Debrief(won){
   }
   const gear=contribution?'小队贡献：'+contribution:'';
   const technique=player.phase11Uses&&typeof PHASE11_RIPOSTE!=='undefined'?
-    '战技：'+(player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':
+    '战技：'+(player.phase11Technique==='tech-cross-hammer'?'侧步横锤':player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':
     phase14CoverPistol()?'护航手铳：截招 '+(player.phase14CoverUses||0)+' 次':'';
   const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
     (phase5DebriefEntry.gearLost?' · 损失装备 '+phase5DebriefEntry.gearLost+' 件':'');
@@ -259,10 +259,12 @@ function phase10RouteOffer(egg) {
   const read=phase20TrailCopy(egg.route);
   const supply='最多回 '+phase10RouteSupply(egg.route)+' HP'+(read?' · '+read:'');
   if(egg.route==='cover'){
-    if(phase5RunStats.routes.cover===0)return supply+' · 首送白装';
-    if(phase13HerbEscort())return supply+' · 护伤鸡到棚可领草药';
+    const estate=supply+' · 绕掩体可拖慢增援';
+    if(phase5RunStats.routes.cover===0)return estate+' · 首送白装';
+    if(phase13HerbEscort())return estate+' · 护伤鸡到棚可领草药';
+    return estate;
   }
-  if(egg.route==='risk')return supply+' · 破阵另 +'+PHASE10_PACK_BOUNTY+' 金';
+  if(egg.route==='risk')return supply+' · 破阵另 +'+PHASE10_PACK_BOUNTY+' 金'+(phase5.fordSignalUnlocked?'':' · 首获风旗');
   return supply;
 }
 function phase10RoutePayout(egg) {
@@ -294,6 +296,9 @@ function phase10RoutePayout(egg) {
   }
   if(egg.route==='risk'&&egg.phase10Bounty===true){
     phase5.gold+=PHASE10_PACK_BOUNTY;notes.push('破阵 +'+PHASE10_PACK_BOUNTY+' 金');
+    if(!phase5.fordSignalUnlocked&&phase5AddItem('ford-signal')){
+      phase5.fordSignalUnlocked=true;notes.push('背包获得岔路风旗');
+    }
   }
   return notes.join(' · ');
 }
@@ -377,7 +382,7 @@ phase4iUpdateEgg = function phase5NoLegacyEggs(){};
 const phase5ResetBase = resetGame;
 resetGame = function resetPhase5() {
   phase5RunStats=phase5FreshStats();phase5DebriefEntry=null;phase13HerbArrival=null;
-  phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;phase5.trails={};
+  phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;phase5.trails={};phase5.fordSignalUnlocked=false;
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
   phase5.patrol=null;phase5.patrolReady=0;phase5.routeBanner=undefined;
@@ -606,7 +611,11 @@ updateDirector = function updatePhase5Director(dt) {
   phase10UpdatePatrol();
   const incoming=phase5.encounter;
   if (incoming && (phase5.carried||phase5.dropped)) {
-    incoming.clock+=dt*heat.pace;
+    // Time itself never pauses. An already announced pack remains committed,
+    // while the woodland window delays only reinforcements not yet announced.
+    const quiet=!incoming.warning?Math.min(dt,incoming.woodlandQuiet||0):0;
+    if(quiet>0)incoming.woodlandQuiet-=quiet;
+    incoming.clock+=(dt-quiet)*heat.pace;
     incoming.realClock=(incoming.realClock||0)+dt;
     const event=incoming.plan.spawns[incoming.next];
     const packLimit=({short:5,cover:7,risk:10})[incoming.route]+Math.floor(progress/4)+heat.pack;
@@ -618,7 +627,7 @@ updateDirector = function updatePhase5Director(dt) {
       }
     }
     const announces=event&&(event.first??incoming.next===0);
-    if (announces&&!incoming.warning&&free&&incoming.clock>=event.at-.95*heat.pace) {
+    if (announces&&!incoming.warning&&free&&quiet<dt&&incoming.clock>=event.at-.95*heat.pace) {
       const point=phase6Incoming(event);
       if(point)phase13AnnouncePack(incoming,point,false,event.readTrail);
     }
@@ -640,7 +649,7 @@ updateDirector = function updatePhase5Director(dt) {
       const p=incoming.warning.point;
       phase6.direction=Math.atan2(p.y-player.y,p.x-player.x);
     }
-    if (event&&free&&incoming.clock>=event.at&&(!announces||
+    if (event&&free&&(incoming.warning||quiet<dt)&&incoming.clock>=event.at&&(!announces||
         (incoming.warning&&incoming.realClock>=incoming.warning.ready))) {
       const point=incoming.warning?.point ?? phase6Incoming(event);
       // An announced pack waits until its latest fixed point is clear,
@@ -651,7 +660,7 @@ updateDirector = function updatePhase5Director(dt) {
         phase5.waveLeft=waveRemaining=incoming.plan.spawns.length-incoming.next;
       }
     }
-    if(incoming.realClock>incoming.plan.duration+9){phase5.encounter=null;phase5.waveLeft=waveRemaining=0;}
+    if(incoming.realClock>incoming.plan.duration+9+(incoming.woodlandUsed?2:0)){phase5.encounter=null;phase5.waveLeft=waveRemaining=0;}
   } else {
     phase5.waveLeft=waveRemaining=0;
   }

@@ -179,6 +179,18 @@ beginHammerWindup = function beginBalancedHammerWindup() {
   const target = nearestLivingFox(player.attackRange + 12);
   if (!target) return false;
   player.hammerDirection = getAttackDirection(target);
+  player.phase20HammerVector=null;
+  if(player.phase11Technique==='tech-cross-hammer'&&player.phase10ColdPledge&&!player.gunMode){
+    // A committed sideways movement shifts this specific swing. Standing,
+    // advancing and backing off keep the original wide, stronger slam.
+    const f=player.hammerDirection;
+    const side=-f.y*(player.phase8Vx||0)+f.x*(player.phase8Vy||0);
+    const forward=f.x*(player.phase8Vx||0)+f.y*(player.phase8Vy||0);
+    if(Math.abs(side)>Math.max(55,Math.abs(forward)*1.25)){
+      const sign=Math.sign(side);
+      player.phase20HammerVector={x:-f.y*sign,y:f.x*sign};
+    }
+  }
   player.facing = player.hammerDirection;
   player.hammerWindup = player.hammerWindupBase;
   playTone(150, 0.08, 0.025, 'square');
@@ -188,10 +200,16 @@ beginHammerWindup = function beginBalancedHammerWindup() {
 // The render and impact use the same locked direction and current position.
 function phase13HammerLanding(p){
   const direction=p.hammerDirection||p.facing;
-  const offset=Math.min(44,p.attackRange*.38);
+  const offset=Math.min(44,p.attackRange*.38),side=p.phase20HammerVector;
+  if(side){
+    const dx=direction.x*offset*.79+side.x*46,dy=direction.y*offset*.79+side.y*46;
+    const length=Math.hypot(dx,dy),reach=phase14TraceLength(p.x,p.y,dx/length,dy/length,length);
+    return {x:p.x+dx*reach/length,y:p.y+dy*reach/length};
+  }
   return {x:p.x+direction.x*offset,y:p.y+direction.y*offset};
 }
-function phase13HammerContactRadius(p){return p.slamRadius+20;}
+function phase20HammerRadius(p){return p.slamRadius*(p.phase20HammerVector ? .79 : 1);}
+function phase13HammerContactRadius(p){return phase20HammerRadius(p)+20;}
 resolveHammerAttack = function resolveBalancedHammerAttack() {
   const {x:centerX,y:centerY}=phase13HammerLanding(player);
 

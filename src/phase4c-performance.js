@@ -21,29 +21,37 @@ addParticles = function addStage4cParticles(x, y, symbol, count = 4) {
 };
 
 resolveHammerAttack = function resolveStage4cHammerAttack() {
-  const {x:centerX,y:centerY}=phase13HammerLanding(player);
+  const {x:centerX,y:centerY}=phase13HammerLanding(player),side=player.phase20HammerVector;
 
   hammerSlams.push({
     x: centerX,
     y: centerY,
-    radius: player.slamRadius,
+    radius: phase20HammerRadius(player),
     life: 0.34,
     maxLife: 0.34,
   });
 
   stage4cBatchDamage = true;
-  let hitCount = 0;
+  let hitCount = 0,shifted=false;
   const radiusSquared = phase13HammerContactRadius(player) ** 2;
   for (const fox of foxes) {
     if (fox.dead || fox.health <= 0) continue;
     const dx = fox.x - centerX;
     const dy = fox.y - centerY;
     if (dx * dx + dy * dy <= radiusSquared) {
-      damageFox(fox, player.attackDamage, normalized(dx, dy), player.knockback, player.stunDuration);
+      if(side){
+        const hp=fox.health,x=fox.x,y=fox.y;
+        damageFox(fox,player.attackDamage*.84,side,player.knockback*1.22,player.stunDuration);
+        if(fox.health<hp&&((fox.x-x)*side.x+(fox.y-y)*side.y>4))shifted=true;
+      }else damageFox(fox, player.attackDamage, normalized(dx, dy), player.knockback, player.stunDuration);
       hitCount += 1;
     }
   }
   stage4cBatchDamage = false;
+  if(shifted){
+    player.phase11Uses=(player.phase11Uses||0)+1;
+    phase5RolePing({x:centerX,y:centerY},'侧步横锤 · 让开一线','#f0d8a4',null,true);
+  }
 
   cameraShake = Math.max(cameraShake, Math.min(8, 4 + hitCount * 0.22));
   addParticles(centerX, centerY, '💥', hitCount > 8 ? 5 : 8);

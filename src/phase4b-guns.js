@@ -236,7 +236,7 @@ weaponUpgrades = function stage4bGunUpgrades() {
     return upgrades;
   }
   if (player.gunArchetype === 'rifle') {
-    return [
+    const upgrades=[
       {
         id: 'rifle-pierce', icon: '🧷', name: '穿甲弹',
         description: '步枪额外穿透 2 只狐狸',
@@ -253,6 +253,9 @@ weaponUpgrades = function stage4bGunUpgrades() {
         apply: () => { player.dashEvery = 3; player.dashDistance *= 1.08; },
       },
     ];
+    const {hurt,rescue}=stage4bDraftContext();
+    if(player.level>=8&&!hurt&&!rescue&&!phase20AnchorRifle())upgrades.push(phase20AnchorCard());
+    return upgrades;
   }
   return [
     {
@@ -365,8 +368,12 @@ function updateStage4bSystems(deltaTime) {
   updateBrucie(deltaTime);
   updateExpeditions(deltaTime);
   updateCombatChicks(deltaTime);
-  for (const shot of stage4bGunShots) shot.life -= deltaTime;
-  stage4bGunShots = stage4bGunShots.filter((shot) => shot.life > 0);
+  let visibleShots=0;
+  for(const shot of stage4bGunShots){
+    shot.life-=deltaTime;
+    if(shot.life>0)stage4bGunShots[visibleShots++]=shot;
+  }
+  stage4bGunShots.length=visibleShots;
 }
 
 const stage4bUpdate = update;
@@ -390,10 +397,11 @@ function phase13DrawReload(){
   if(progress===null){
     // Compact displays hide the weapon title. Keep the ready mark beside
     // the same feet as the reload bar, without another menu or HUD row.
-    if(phase14CoverIndicator()){
+    const anchor=phase20AnchorIndicator();
+    if(anchor||phase14CoverIndicator()){
       const x=Math.round(player.x),y=Math.round(player.y)+40;
       context.save();
-      context.fillStyle='#e4d19a';context.strokeStyle='#524939';context.lineWidth=1.5;
+      context.fillStyle=anchor?'#c8e3d9':'#e4d19a';context.strokeStyle='#524939';context.lineWidth=1.5;
       context.beginPath();context.moveTo(x,y-4);context.lineTo(x+5,y);
       context.lineTo(x,y+4);context.lineTo(x-5,y);context.closePath();
       context.fill();context.stroke();context.restore();
@@ -422,7 +430,8 @@ updateHud = function updateStage4bHud() {
     ui.weaponName.textContent = (phase14CoverPistol()?'护航铳':'左轮')+' · '+stateText+(ready?' ◇':'');
   } else if (player.gunArchetype === 'rifle') {
     ui.weaponIcon.textContent = '🎯';
-    ui.weaponName.textContent = '步枪 · '+stateText;
+    const label=phase20AnchorHudLabel()||'步枪 · '+stateText;
+    if(ui.weaponName.textContent!==label)ui.weaponName.textContent=label;
   } else {
     ui.weaponIcon.textContent = '💥';
     ui.weaponName.textContent = '霰弹 · '+stateText;
@@ -467,7 +476,7 @@ function drawStage4bDog(dog) {
 function drawStage4bGunShot(shot) {
   context.save();
   context.globalAlpha = clamp(shot.life / 0.16, 0, 1);
-  context.strokeStyle = shot.kind === 'shotgun' ? '#ffd36a' : shot.kind==='cover'?'#dce6af':'#fff3b0';
+  context.strokeStyle = shot.kind === 'shotgun' ? '#ffd36a' : shot.kind==='cover'?'#dce6af':shot.kind==='anchor'?'#c2e6e1':'#fff3b0';
   context.lineWidth = shot.kind === 'rifle' ? 4 : shot.kind === 'shotgun' ? 9 : 3;
   context.lineCap = 'round';
   context.beginPath();

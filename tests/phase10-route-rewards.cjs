@@ -61,7 +61,7 @@ const {resolve}=require('node:path');
     return {near,cover,coverAgain,bad,stale,marked,receiptVisible,delta:afterBank[0]-beforeBank[0],noDouble:counts()[0]===afterBank[0],before,shortOffer:phase10RouteOffer(e('short')),coverOffer:phase10RouteOffer(e('cover'))};
   });
   assert.equal(t.shortOffer,'最多回 16 HP');
-  assert.equal(t.coverOffer,'最多回 12 HP');
+  assert.equal(t.coverOffer,'最多回 12 HP · 绕掩体可拖慢增援');
   assert.deepEqual(t.near,[14,20,0,1]);
   assert.deepEqual(t.cover,[24,12,1,1]);
   assert.deepEqual(t.coverAgain,[24,12,0,1]);

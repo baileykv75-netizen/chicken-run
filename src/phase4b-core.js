@@ -298,7 +298,7 @@ function buildUpgradeChoices(excludedIds = new Set()) {
 
   // A weapon, a build direction and a practical escape/recovery option. A
   // reroll exhausts unseen cards across all pools before reusing *any* pick.
-  const prototype=weapons.find(c=>c.id==='revolver-cover');
+  const prototype=weapons.find(c=>c.id==='revolver-cover'||c.id==='rifle-anchor');
   const refitWindow=prototype&&(player.level-8)%3===0&&!used.has(prototype.id);
   take(refitWindow?prototype:randomFrom(fresh(weapons).filter(c=>c!==prototype)));
   const options = fresh(mechanisms);
@@ -412,6 +412,7 @@ function stage4bCardInfo(card) {
     case 'knife-shield': return stat('格挡', ['每 3 击蓄 1 盾', '反击伤害 +30%', '每 2 击蓄盾 · 存 2 盾'][rank], ['立即补盾。贴身时挡住碰撞，震退周围狐狸。','贴身触发时按武器反击，短暂无敌。','再次提高反击伤害，可连续应对围攻。'][rank]);
     case 'break-cauldron': return stat('蓄势', '集满 20 鼎火开超限', STAGE4C_CAULDRON_RULES + '。');
     case 'tech-riposte': return stat('战技 · 反打',card.tag);
+    case 'tech-cross-hammer': return stat('战技 · 开路','横移蓄力 · 侧向开路',detail);
     case 'tech-escort': return stat('战技 · 护队',card.tag);
     case 'cold-mastery': return stat('打法承诺', current+'专精 · 仍可破鼎');
     case 'end-cold-weapons': return stat('爆发 / 装填', current + ' → ' + evolved, ({sword:'中距离多目标，打完 4 轮要装填。',spear:'远距离贯穿，齐射不叠打同一目标，打完 3 轮要装填。',hammer:'近距离控场，打完 2 轮要装填。'})[p.weapon]+' 本局不可撤销。');
@@ -443,6 +444,7 @@ function stage4bCardInfo(card) {
       return stat('范围',delta('索敌',before,next,' 步'),phase14CoverPistol(p)?
         '更早锁定逼近的狐狸；每轮仍最多锁定 3 只，截招距离不变。':'更早锁定两侧逼近的狐狸，不增加锁定数量。');
     }
+    case 'rifle-anchor': return stat('取舍 · 换位','每匣 3 → 2 轮 · 首轮可错角',detail);
     case 'rifle-pierce': return stat('穿透', delta('穿透', p.maxPierce, p.maxPierce + 2, ' 只'), '让追兵排成一线，一次穿过更多目标。');
     case 'rifle-bolt': return stat('快攻', interval(0.87, 0.28), '缩短攻击间隔，最低 0.28 秒。');
     case 'rifle-slide': return stat('机动', '滑步距离 +8%', '每 3 次射击触发一次位移。');
@@ -466,6 +468,8 @@ function stage4bCardInfo(card) {
 function stage4bCardArt(id) {
   if (id === 'brucie') return '<img alt="" src="./assets/sprites/brucie.svg">';
   const paths = {
+    'tech-cross-hammer':'M9 31 26 14 M18 7 32 19 36 14 24 3Z M5 24H15 M8 20 4 24 8 28',
+    'rifle-anchor':'M6 29 18 20 9 12 22 5 34 14 22 23 30 34 M18 20H32 M30 18 33 20 30 23',
     'knife-shield':'M20 5 34 10 32 22Q30 30 20 35Q9 30 8 22L6 10Z M20 10V30M12 17H28',
     armor:'M20 5 34 10 32 22Q30 30 20 35Q9 30 8 22L6 10Z M12 15 20 20 28 15 M13 22 20 26 27 22',
     health:'M20 34 7 21C-1 10 12 1 20 11C28 1 41 10 33 21Z M20 14V26 M14 20H26',
