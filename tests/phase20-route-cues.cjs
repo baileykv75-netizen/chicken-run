@@ -11,6 +11,14 @@ const {resolve}=require('node:path');
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.addInitScript(()=>{const native=requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>f.name==='gameLoop'?0:native(f);});
    await p.goto(pathToFileURL(resolve(process.argv[2]||'index.html')).href);
+   const intro=p.locator('#startPanel .instructions');
+   assert.ok(await intro.isVisible());
+   const text=await intro.innerText();
+   assert.match(text,/近径快，连跑会遇伏.*林隙可借掩体.*险滩高赏，头狐可绕/);
+   assert.match(text,/地图点蛋或按 1 .* 2 .* 3 标路/);
+   assert.match(await p.locator('#phase20ModeHelp').innerText(),/最早第 4 趟封路/);
+   assert.equal(await p.locator('#phase20Mode').inputValue(),'standard');
+   assert.equal(await intro.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await p.locator('#startButton').click();
    const begin=await p.evaluate(()=>{
     phase7DrawMap();phase6UIFrame();
@@ -40,7 +48,7 @@ const {resolve}=require('node:path');
    assert.match(out.hot,/近径足迹暴露.*②林隙/);
    assert.match(out.ford,/③险滩.*风旗/);
    assert.equal(out.noYard,'');assert.ok(out.fits);assert.deepEqual(errors,[]);
-   console.log(width+' route comparison: choice not forced, route pin priority, shallow health/tactical tips, bounds intact');
+   console.log(width+' route comparison: clear opening advice, choice not forced, route pin priority, shallow health/tactical tips, bounds intact');
    await p.close();
   }
  }finally{await b.close();}
