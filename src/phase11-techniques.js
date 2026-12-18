@@ -29,7 +29,7 @@ buildUpgradeChoices=function phase11Draft(excluded=new Set()){
   const techniques=phase11TechniqueCards();
   if(player.weapon==='sword'&&!excluded.has('tech-guard-sword')){
     techniques.push({id:'tech-guard-sword',name:'守锋截斩',icon:'⌖',rarity:'战技',tag:'停步截招',
-      description:'松开方向片刻，下一次挥剑可截停剑程内正蓄力打你的追兵，只斩这一只并给小鸡留下破绽。每 5 秒一次；狐狸已冲出、隔着障碍或不是冲你来时，仍是普通斩击。',
+      description:'松开方向片刻，挥剑将好时可先截停剑程内正蓄力的追兵，只斩这一只并留出破绽。每 5 秒一次；狐狸已冲出、隔着障碍或不是冲你来时，仍是普通斩击。',
       apply:()=>{
         if(player.weapon==='sword'&&player.phase10ColdPledge&&!player.gunMode&&!player.phase11Technique)
           player.phase11Technique='tech-guard-sword';
@@ -88,6 +88,12 @@ function phase20GuardTarget(){
   }
   return best;
 }
+// A ready stance can use the tail of the ordinary cooldown to intercept.
+// Consume the same attack, never grant an extra free sword swing.
+function phase20GuardCanAdvance(timer){
+  return timer>0&&timer<=.15&&player.phase11Technique==='tech-guard-sword'&&
+    !player.gunMode&&!!phase20GuardTarget();
+}
 const phase20SwordAttackBase=performSwordAttack;
 performSwordAttack=function phase20SwordAttack(extra=false){
   if(extra||state!=='playing'||player.gunMode||player.phase11Technique!=='tech-guard-sword')
@@ -111,6 +117,7 @@ performSwordAttack=function phase20SwordAttack(extra=false){
   damageFox(target,player.attackDamage*.72,direction,Math.min(16,player.knockback));
   phase4lEmit('spear',player.x+direction.x*20,player.y+direction.y*20,{angle,radius:Math.min(61,player.attackRange*.68)});
   phase4lEmit('breakContact',target.x,target.y,{angle,radius:25});
+  playTone(710,.043,.036,'triangle');
   phase5RolePing(target,'守锋截斩','#d0f2fb',null,true);
   return true;
 };

@@ -495,10 +495,17 @@ damageFox=function damagePhase4jFox(fox,damage,direction,knockback,stun=0,source
 };
 // Knockback from older skills should not strand the player or chicks inside a rock.
 const phase4jUpdateBase=update;
+// Weak keys keep a single reusable snapshot for each live entity. The epoch
+// prevents a newcomer or replacement from inheriting an older chick's position.
+const phase20TerrainBefore=new WeakMap();
+let phase20TerrainEpoch=0;
 update=function updatePhase4jTerrain(dt) {
-  const px=player?.x,py=player?.y;
-  const recorded=new Map();
-  for(const chick of chicks)recorded.set(chick,[chick.x,chick.y]);
+  const px=player?.x,py=player?.y,epoch=++phase20TerrainEpoch;
+  for(const chick of chicks){
+    let before=phase20TerrainBefore.get(chick);
+    if(!before){before={x:0,y:0,epoch:0};phase20TerrainBefore.set(chick,before);}
+    before.x=chick.x;before.y=chick.y;before.epoch=epoch;
+  }
   phase4jUpdateBase(dt);
   if(state!=='playing' || !player)return;
   if(!phase4jClear(player.x,player.y,player.radius||18) && Number.isFinite(px+py)){
@@ -508,10 +515,10 @@ update=function updatePhase4jTerrain(dt) {
   }
   for(const chick of chicks){
     if(chick.lost||chick.carriedBy||phase4jClear(chick.x,chick.y,chick.radius||10))continue;
-    const before=recorded.get(chick);
-    if(!before)continue;
+    const before=phase20TerrainBefore.get(chick);
+    if(before?.epoch!==epoch)continue;
     const nx=chick.x,ny=chick.y;
-    chick.x=before[0];chick.y=before[1];
+    chick.x=before.x;chick.y=before.y;
     phase4jMoveEntity(chick,nx,ny,chick.radius||10);
   }
 };

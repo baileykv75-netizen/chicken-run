@@ -87,23 +87,37 @@ function phase4lBurst(ctx,e,colors,amount,radius,t,spread=Math.PI*2,angle=0) {
     ctx.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len);ctx.stroke();
   }
 }
-// Two connected shapes instead of another particle list. All geometry stays
-// in world space and never shakes the camera or pauses the simulation.
+// A contact silhouette is one Canvas path, even when it has two jaws.
+function phase20ContactPath(c,shape,l,h){
+  c.beginPath();
+  if(shape==='clamp'){
+    c.moveTo(-l,-h);c.lineTo(-l*.47,-h);c.lineTo(-l*.20,0);
+    c.lineTo(-l*.47,h);c.lineTo(-l,h);c.lineTo(-l*.60,0);c.closePath();
+    c.moveTo(l,h);c.lineTo(l*.47,h);c.lineTo(l*.20,0);
+    c.lineTo(l*.47,-h);c.lineTo(l,-h);c.lineTo(l*.60,0);c.closePath();
+  }else if(shape==='crush'){
+    c.moveTo(-l,-h*.38);c.lineTo(-l*.54,-h*.83);c.lineTo(l*.09,-h*.56);
+    c.lineTo(l*.48,-h);c.lineTo(l,0);c.lineTo(l*.36,h);
+    c.lineTo(-l*.21,h*.59);c.lineTo(-l,h*.37);c.closePath();
+  }else{
+    c.moveTo(-l,0);c.lineTo(-2,-h);c.lineTo(l*.76,0);
+    c.lineTo(2,h);c.closePath();
+  }
+}
 function phase20PaintContact(e,pal,t,lean){
-  const c=context,data=e.impact,fade=(1-t)*e.intensity;
+  const c=context,data=e.impact,fade=(1-t)*e.intensity,shape=data.shape;
   // Terminal draw inside the world-effect transform; caller already saves it.
   c.rotate(e.angle);
-  const l=(10+data.force*7)*(1-.48*t),h=l*(data.shape==='edge'?.46:.68);
+  const l=(10+data.force*7)*(1-.48*t),h=l*(shape==='edge'?.46:shape==='clamp'?.63:.68);
   if(!lean){
     c.globalAlpha=fade*.67;c.fillStyle='#3a3329';
-    c.beginPath();c.moveTo(-l-2,0);c.lineTo(-2,-h-2);c.lineTo(l+2,0);
-    c.lineTo(2,h+2);c.closePath();c.fill();
+    phase20ContactPath(c,shape,l+2,h+2);c.fill();
   }
   c.globalAlpha=fade*.92;c.fillStyle=pal[2];
-  c.beginPath();c.moveTo(-l,0);c.lineTo(-2,-h*.48);c.lineTo(l*.73,0);
-  c.lineTo(2,h*.55);c.closePath();c.fill();
-  // Heavy contact gets a short broken ring; control gets bracket-like arms.
-  if(!lean&&data.force>=1.45){
+  phase20ContactPath(c,shape,l+1,shape==='crush'?h*.68:h*.53);c.fill();
+  // Control keeps the two jaws even on low FX; don't paint redundant rings.
+  // A real heavy hit keeps its broken, expanding ring.
+  if(!lean&&data.force>=1.45&&shape!=='clamp'){
     const r=e.radius*(.32+.70*t);
     phase4lArc(c,r,-.93,.16,pal[1],Math.max(1.2,3.2*(1-t)),fade*.78);
     phase4lArc(c,r,Math.PI-.7,Math.PI+.28,pal[0],1.65,fade*.83);
@@ -256,7 +270,7 @@ damageFox=function phase4lDamageFox(fox,amount,direction,knockback,stun=0,source
     phase4lEmit(gun?'shot':'hit',fox.x,fox.y,{
       radius:gun?22+force*4:Math.min(42,22+(fox.radius||14)*.35+force*3),
       angle:direction?Math.atan2(direction.y,direction.x):0,
-      impact:{palette,force,shape:gun||palette==='spear'?'edge':'point',family:escort?'escort':'guardian'}});
+      impact:{palette,force,shape:control?'clamp':heavy?'crush':gun||palette==='spear'||escort?'edge':'point',family:escort?'escort':'guardian'}});
   }
 };
 const phase4lBaseDefeatFox=defeatFox;

@@ -220,7 +220,7 @@ update = function updateEndlessGame(deltaTime) {
   }
 
   attackTimer -= deltaTime;
-  if (attackTimer <= 0 && player.hammerWindup <= 0) {
+  if (player.hammerWindup <= 0 && (attackTimer <= 0 || phase20GuardCanAdvance(attackTimer))) {
     const attacked = performWeaponAttack();
     attackTimer = attacked
       ? player.attackInterval

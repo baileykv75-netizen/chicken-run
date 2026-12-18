@@ -39,23 +39,39 @@ const {resolve}=require('node:path');
       foxes=opt.two?[foe,other,nearThreat]:[foe,other];
       for(let i=0;i<(opt.short?9:16);i++)phase20GuardStance({x:opt.moving?1:0,y:0},1/60);
       const selected=phase20GuardTarget()===foe;
-      const swung=performSwordAttack(!!opt.extra);
-      return {selected,swung,uses:player.phase11Uses,mode:foe.phase4gMode,otherHits:1000-other.health,
+      const early=phase20GuardCanAdvance(.12),outsideWindow=phase20GuardCanAdvance(.16);
+      let swung;
+      if(opt.early){
+        attackTimer=.12;
+        joystick.x=joystick.y=0;
+        update(1/60);
+        const after=foe.health;
+        update(1/60);
+        swung=after<1000&&after===foe.health&&attackTimer>player.attackInterval*.9;
+      }else swung=performSwordAttack(!!opt.extra);
+      return {selected,swung,early,outsideWindow,uses:player.phase11Uses,mode:foe.phase4gMode,otherHits:1000-other.health,
         foeHits:1000-foe.health,open:phase5Exposed(foe),invulnerable:player.invulnerableFor,brute:!!foe.phase8BruteTell,
         otherMode:nearThreat.phase4gMode,swordRhythm:player.swordRhythm,record:phase6Build()};
     }
-    return Object.fromEntries([['active',{two:true}],['brute',{brute:true}],['stalk',{stalk:true}],['chick',{stalk:true,chick:true}],
-      ['dash',{dash:true}],['wrong',{wrong:true}],['covered',{wall:true}],['moving',{moving:true}],['short',{short:true}],
-      ['cool',{cool:true}],['extra',{extra:true}]].map(([name,opt])=>[name,run(opt)]));
+    const baseTone=playTone,tones=[];
+    playTone=(frequency,...rest)=>{tones.push(frequency);return baseTone(frequency,...rest);};
+    try{
+      return Object.fromEntries([['active',{two:true}],['earlyTiming',{two:true,early:true}],['brute',{brute:true}],['stalk',{stalk:true}],['chick',{stalk:true,chick:true}],
+        ['dash',{dash:true}],['wrong',{wrong:true}],['covered',{wall:true}],['moving',{moving:true}],['short',{short:true}],
+        ['cool',{cool:true}],['extra',{extra:true}]].map(([name,opt])=>{
+          tones.length=0;
+          return [name,{...run(opt),newCue:tones.filter(f=>f===710).length}];
+        }));
+    }finally{playTone=baseTone;}
   });
-  for(const k of ['active','brute','stalk']){
+  for(const k of ['active','earlyTiming','brute','stalk']){
     const x=result[k];
     assert.ok(x.selected&&x.swung&&x.uses===1&&x.open&&x.foeHits>0&&x.foeHits<60);
     assert.equal(x.otherHits,0);assert.equal(x.invulnerable,0);assert.equal(x.brute,false);assert.equal(x.otherMode,'windup');
-    assert.equal(x.record,'guard-sword');
+    assert.equal(x.record,'guard-sword');assert.equal(x.early,true);assert.equal(x.outsideWindow,false);assert.equal(x.newCue,1);
   }
   for(const k of ['chick','dash','wrong','covered','moving','short','cool','extra']){
-    const x=result[k];assert.equal(x.uses,0,k);
+    const x=result[k];assert.equal(x.uses,0,k);assert.equal(x.newCue,0,k);
     if(k!=='covered') assert.ok(x.swung&&x.otherHits>0,k);
   }
   assert.ok(result.moving.swordRhythm>0);
