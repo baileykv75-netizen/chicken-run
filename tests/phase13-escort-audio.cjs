@@ -133,5 +133,7 @@ const {resolve}=require('node:path');
   assert.deepEqual(result.audio[3],{peak:0,last:0,dominant:0});
   assert.deepEqual(errors,[]);
   console.log('Escort audio: real combat hooks, visual range, mute, one cue per beat and distinct short waveforms',result);
+  await page.close();
+  await require('./phase20-frost-bind-audio.fixture.cjs')(browser,process.argv[2]);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -112,12 +112,13 @@ function phase10SquadAction(chick,foe,item,ended,source=chick,decisive=false,hoo
   if(hookTrail)cue.hookTrail=hookTrail.slice();
   phase10SquadSignals.set(chick,cue);
 }
-const PHASE13_ESCORT_SOUND_PRIORITY={'scythe-return':0,guard:1,interrupt:2,snare:3};
-let phase15ScytheSoundReady=0;
+const PHASE13_ESCORT_SOUND_PRIORITY={'frost-bind':-1,'scythe-return':0,guard:1,interrupt:2,snare:3};
+let phase15ScytheSoundReady=0,phase20FrostSoundReady=0;
 let phase13EscortSound=null,phase13EscortSoundReady=0;
 function phase13MarkEscortSound(kind,target){
   if(!soundEnabled||state!=='playing'||document.hidden||elapsed<phase13EscortSoundReady||
       (kind==='scythe-return'&&elapsed<phase15ScytheSoundReady)||
+      (kind==='frost-bind'&&elapsed<phase20FrostSoundReady)||
       distanceSquared(player,target)>300**2||!phase4jVisible(target,24))return;
   if(!phase13EscortSound||PHASE13_ESCORT_SOUND_PRIORITY[kind]>PHASE13_ESCORT_SOUND_PRIORITY[phase13EscortSound])
     phase13EscortSound=kind;
@@ -569,7 +570,7 @@ function phase10ResolveGear(chick,item){
         .sort((a,b)=>Number(phase5Windup(b))-Number(phase5Windup(a))||
           impact(b)-impact(a)||distanceSquared(chick,a)-distanceSquared(chick,b))[0];
       if(!focus)return false;
-      let affected=false,held=0,opened=0,controlContact=null;
+      let affected=false,held=0,opened=0,controlContact=null,freshBind=null;
       for(const f of phase5HostileFoxes(focus.x,focus.y,70+level*22)){
         if(['dash','pounce'].includes(f.phase4gMode)||!worth(f)||!phase4jLineClear(focus.x,focus.y,f.x,f.y,5))continue;
         affected=true;
@@ -579,7 +580,10 @@ function phase10ResolveGear(chick,item){
         f.stunnedFor=Math.max(f.stunnedFor||0,duration);
         if(level===1)f.phase13FrostReady=elapsed+duration+.24;
         if(!phase5BreakCharge(f,false,chick)){
-          if(fresh){phase13Credit(chick,'controls');held++;}
+          if(fresh){
+            phase13Credit(chick,'controls');held++;
+            if(level===1&&!freshBind)freshBind=f;
+          }
           else if(newOpening)opened++;
           if(level===1&&(fresh||newOpening)&&!controlContact)controlContact=f;
         }
@@ -595,6 +599,8 @@ function phase10ResolveGear(chick,item){
           impact:{palette:'escortControl',shape:'clamp',force:1,family:'escort-control'}
         });
         if(!shown)addParticles(focus.x,focus.y,'❄',3);
+        // A fresh nearby lock is audible; refreshing frost/opening never chirps.
+        if(freshBind)phase13MarkEscortSound('frost-bind',freshBind);
         phase10SquadAction(chick,focus,item.id,false,chick,held>0||opened>0);
       }
       return affected;
@@ -861,7 +867,8 @@ function phase5UpdateGearCombat(dt){
     playStage4dEscortCue(phase13EscortSound);
     // This softer contact may yield to a rescue/guard on the same frame
     // and must not use the budget for an urgent signal on the next frame.
-    if(phase13EscortSound==='scythe-return')phase15ScytheSoundReady=elapsed+.7;
+    if(phase13EscortSound==='frost-bind')phase20FrostSoundReady=elapsed+.95;
+    else if(phase13EscortSound==='scythe-return')phase15ScytheSoundReady=elapsed+.7;
     else phase13EscortSoundReady=elapsed+.7;
   }
   phase13EscortSound=null;
@@ -890,7 +897,7 @@ resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
   Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0,salvaged:0});
   phase13TeamRelays=0;phase13LastRelay=null;phase14GravityPulls=new WeakMap();phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase14BannerCueAt=new WeakMap();phase10GearContext=null;
-  phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=phase15ScytheSoundReady=0;
+  phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=phase15ScytheSoundReady=phase20FrostSoundReady=0;
   phase5GearResetBase();
 };
 const phase5GearDefeatBase=defeatFox;
