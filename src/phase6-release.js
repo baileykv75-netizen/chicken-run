@@ -222,13 +222,13 @@ function phase14RadarContact(){
 function phase6UIFrame(){
   const playing=state==='playing';
   if(!playing)phase5ShopButton.style.display='none';
-  let rescue=null,rescueChick=null,fallen=null,patient=null,lagging=null,min=Infinity,downGap=Infinity,lagGap=Infinity,least=1;
+  let rescue=null,rescueChick=null,fallen=null,patient=null,lagging=null,min=Infinity,downGap=Infinity,lagGap=Infinity,least=1,recallReady=0;
   const freeTravel=playing&&!phase5.carried&&!phase5.dropped&&player;
   const withEgg=playing&&phase5.carried&&!phase5.dropped&&player;
   const nearbyAid=320**2;
   const mark=freeTravel&&typeof phase7SelectedEgg==='function'?phase7SelectedEgg():null;
+  const atHome=freeTravel&&phase5NearCoop();
   if(freeTravel||withEgg){
-    const atHome=freeTravel&&phase5NearCoop();
     for(const chick of chicks){
       if(chick.lost||chick.atCoop)continue;
       if(chick.carriedBy&&!chick.carriedBy.dead){
@@ -242,6 +242,7 @@ function phase6UIFrame(){
       }else if(atHome&&chick.equipment?.length){
         const fraction=chick.health/chick.maxHealth;
         if(phase5WithinRecallRange(chick)){
+          if(!chick.carriedBy)recallReady++;
           if(fraction<.38&&fraction<least){least=fraction;patient=chick;}
         }else{
           const d=distanceSquared(chick,player);
@@ -263,7 +264,12 @@ function phase6UIFrame(){
     ? (phase5NearCoop()&&phase13CoopCanGather(fallen)?fallenName+'倒在棚内 · 可在整备栏接回并治疗':
        fallenName+'倒地 · 赶开狐狸，靠近 1.5 秒扶起') : patient?'装备鸡负伤 · 可在鸡棚付费治伤':'';
   const tactic=withEgg&&elapsed<phase6.tacticUntil&&phase6.tacticMessage;
-  const lastChick=freeTravel&&phase5SafeCount()===9;
+  const need=freeTravel?PHASE5_GOAL-phase5SafeCount():0;
+  const lastChick=need===1;
+  // The player can finish by stowing the flock already here; don't send
+  // them on another egg run by default. Never auto-recall or steal a pin.
+  const flockReady=atHome&&!mark&&!rescue&&!fallen&&need>1&&recallReady>=need
+    ? '凑齐小鸡 · 在鸡棚「留守」 '+need+' 只即可通关' : '';
   // Stowing a healthy escort is a shortcut to the goal, not an order.
   // Keep a deliberately pinned last-egg route in both the arrow and caption.
   const finalRoute=lastChick&&mark&&!rescue&&!fallen;
@@ -278,7 +284,7 @@ function phase6UIFrame(){
   // On touch layouts the arrival banner and this caption share a slot.
   // Give the live lane the slot without deleting or restarting the banner.
   phase6Legend.classList.toggle('has-mask-warning',!!fixedLane);
-  const label=fixedLane||(phase6.tacticImmediate&&tactic)||captureChoice||tactic||finalHint||((deferFallen||finalRoute)&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
+  const label=fixedLane||(phase6.tacticImmediate&&tactic)||captureChoice||tactic||finalHint||flockReady||((deferFallen||finalRoute)&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   const incoming=playing&&elapsed<phase6.directionUntil;
