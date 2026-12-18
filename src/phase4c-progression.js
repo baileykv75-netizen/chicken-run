@@ -127,13 +127,13 @@ function stage4cOverlimitDefinitions() {
     {
       id: 'hammer-sky', icon: '🌋', rarity: '超限', maxLevel: 1,
       name: '天崩',
-      description: () => '每次砸地后产生一次延迟震波；霰弹枪获得额外爆发',
+      description: () => {const route=stage4bHammerLimitPreview('hammer-sky');return route.text+'。'+route.effect;},
       apply: () => stage4cApplyOverlimit('hammer-sky'),
     },
     {
       id: 'hammer-control', icon: '🔔', rarity: '超限', maxLevel: 1,
       name: '镇场',
-      description: () => '眩晕目标被击败时，把控制传播给附近狐狸',
+      description: () => {const route=stage4bHammerLimitPreview('hammer-control');return route.text+'。'+route.effect;},
       apply: () => stage4cApplyOverlimit('hammer-control'),
     },
   ];

@@ -370,6 +370,19 @@ function stage4bSpearLimitPreview(id, p = player) {
   return {text: beat + ' · 两段位移', effect: '首段距离 +18%。向移动方向穿阵，岩石仍会挡住去路。'};
 }
 
+function stage4bHammerLimitPreview(id, p = player) {
+  const shotgun = p.gunArchetype === 'shotgun';
+  if(id === 'hammer-sky')return {
+    text:'伤害 +12% · 延迟再震',
+    effect:shotgun?'霰弹在前方留下余爆。移开也会引爆，但不会穿过岩石和倒木。'
+      :'在落锤处留下第二次震波。守卫走开也照样触发。'
+  };
+  const stunRound = n => Math.round(n * 100) / 100;
+  const scale = shotgun ? .55 : 1;
+  return {text:'眩晕 '+stunRound(p.stunDuration*scale)+' → '+stunRound((p.stunDuration+.42)*scale)+' 秒',
+    effect:'击退更强。击败已眩晕的狐狸，周围狐狸也会被震晕。'};
+}
+
 function stage4bCardInfo(card) {
   const p = player, id = card.id, rank = skillLevel(id);
   const round = n => Math.round(n * 100) / 100;
@@ -442,8 +455,10 @@ function stage4bCardInfo(card) {
       const route = stage4bSpearLimitPreview(id, p);
       return stat('超限 · ' + (id === 'spear-sun' ? '穿透' : '机动'), route.text, route.effect);
     }
-    case 'hammer-sky': return stat('超限 · 爆发', '伤害 +12% · 二次震波', '重击后延迟爆发，在同一片区域再次打击。');
-    case 'hammer-control': return stat('超限 · 控场', '连锁眩晕 0.42 秒', '击败眩晕中的狐狸，周围狐狸也会被震晕。');
+    case 'hammer-sky': case 'hammer-control': {
+      const route=stage4bHammerLimitPreview(id,p);
+      return stat('超限 · '+(id==='hammer-sky'?'爆发':'控场'),route.text,route.effect);
+    }
     default: return stat(card.rarity || '强化', card.name);
   }
 }
