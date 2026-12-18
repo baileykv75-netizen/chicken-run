@@ -22,6 +22,7 @@ function phase4fReset() {
     samples: [], sampleClock: 0, adjustClock: 0,
     spawned: 0, killed: 0, damage: 0, lost: 0, grabs: 0,
     priorCarried: new Set(), priorLost: new Set(),
+    carryScratch: new Set(), lostScratch: new Set(),
     activeBuff: null, waveSerial: 0, waveSpawning: false,
     nextWaveAt: ENDLESS_CONFIG.waveInterval,
     lastHealth: 100, hudTick: -1, lastDecision: '初始缓冲',
@@ -120,8 +121,12 @@ function phase4fAdjust() {
 }
 
 function phase4fCaptureChicks() {
-  const carrying = new Set();
-  const lost = new Set();
+  // Keep the previous frame until all transitions have been read. Reuse
+  // the other buffer instead of creating two trackers on every update.
+  const carrying = phase4f.carryScratch;
+  const lost = phase4f.lostScratch;
+  if (carrying.size) carrying.clear();
+  if (lost.size) lost.clear();
   for (const chick of chicks) {
     if (chick.carriedBy) {
       carrying.add(chick.id);
@@ -132,6 +137,8 @@ function phase4fCaptureChicks() {
       if (!phase4f.priorLost.has(chick.id)) phase4f.lost += 1;
     }
   }
+  phase4f.carryScratch = phase4f.priorCarried;
+  phase4f.lostScratch = phase4f.priorLost;
   phase4f.priorCarried = carrying;
   phase4f.priorLost = lost;
 }
