@@ -162,6 +162,7 @@ drawWorld = function drawStage4cOptimizedWorld() {
   }
   for (const fox of foxes) {
     if (stage4cVisiblePoint(fox.x, fox.y, 80)) drawFox(fox);
+    else if (fox.phase4gKind) phase4gDrawEdgeTell(fox);
   }
   if (player) drawPlayer();
   for (const shot of spearShots) {

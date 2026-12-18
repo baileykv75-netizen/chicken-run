@@ -44,5 +44,51 @@ const {resolve}=require('node:path');
       const r=outcome[scene];assert.equal(r.firstMode,'windup',scene);
       assert.equal(r.health,87,scene);assert.equal(r.tells,1,scene);
     }
+    const edgeTells=await page.evaluate(()=>{
+      resetGame();state='playing';phase4j.solids=[];phase4j.mud=[];phase4j.bushes=[];
+      player.x=1500;player.y=1300;camera.x=player.x;camera.y=player.y;camera.zoom=1;
+      width=320;height=700;deviceScale=1;cameraShake=14;
+      canvas.width=width;canvas.height=height;
+      const ix=camera.x-width/2;
+      const nativeStroke=context.stroke;
+      const capture={red:0,mauve:0,green:0,swipe:0};
+      const ink={'#aa4938':'red','#784e59':'mauve','rgba(65, 105, 93, 0.85)':'green','rgba(162, 83, 63, 0.65)':'swipe'};
+      context.stroke=function(...a){const label=ink[this.strokeStyle];if(label)capture[label]++;return nativeStroke.apply(this,a);};
+      const enemy=(kind,offset,mode,dx)=> {
+        const f={x:ix+offset,y:camera.y,radius:25,speed:210,type:'brute',health:100,maxHealth:100,dead:false,hitFlash:0,stunnedFor:0};
+        if(kind==='boss')f.phase4gKind='boss';
+        else phase4gMakeElite(f,kind);
+        f.phase4gMode=mode;f.phase4gClock=.3;
+        if(dx) phase4gLockCharge(f,{x:f.x+dx,y:f.y},520,.50);
+        return f;
+      };
+      function drawCue(f) {
+        for(const key of Object.keys(capture)) capture[key]=0;
+        foxes=[f];draw();
+        return {ink:Object.values(capture),actor:stage4cVisiblePoint(f.x,f.y,80)};
+      }
+      try{return {
+        charger:drawCue(enemy('charger',-96,'windup',175)),
+        away:drawCue(enemy('charger',-96,'windup',-175)),
+        pounce:drawCue(enemy('stalker',-96,'stalkTell',175)),
+        call:drawCue(enemy('caller',-126,'callTell')),
+        distantCall:drawCue(enemy('caller',-280,'callTell')),
+        swipe:drawCue(enemy('boss',-94,'swipeTell')),
+        spent:drawCue(enemy('charger',-96,'recover',175)),
+        visible:drawCue(enemy('charger',+15,'windup',175)),
+      };}finally{context.stroke=nativeStroke;}
+    });
+    console.log('Camera-edge tells',JSON.stringify(edgeTells));
+    assert.deepEqual(edgeTells,{
+      charger:{ink:[2,0,0,0],actor:false},
+      away:{ink:[0,0,0,0],actor:false},
+      pounce:{ink:[0,2,0,0],actor:false},
+      call:{ink:[0,0,2,0],actor:false},
+      distantCall:{ink:[0,0,0,0],actor:false},
+      swipe:{ink:[0,0,0,1],actor:false},
+      spent:{ink:[0,0,0,0],actor:false},
+      visible:{ink:[2,0,0,0],actor:true},
+    },'retain visible warnings even when the attack source is offscreen');
+    assert.deepEqual(faults,[]);
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -502,6 +502,45 @@ resetGame = function resetPhase4gGame() {
   phase4gResetBase();
 };
 
+function phase4gChargeTellMode(mode) {
+  return mode==='windup'||mode==='chargeTell'||mode==='stalkTell';
+}
+
+// Draw the same committed tell whether the actor is in view or only the
+// corridor reaches into it. No extra outline for an uncommitted or spent tell.
+function phase4gDrawTell(fox) {
+  if (!fox.carrying && phase4gChargeTellMode(fox.phase4gMode)) phase4gDrawCharge(fox);
+  if (!fox.carrying && fox.phase4gMode==='callTell') {
+    context.lineWidth=2.5;context.strokeStyle='rgba(65,105,93,.85)';
+    context.setLineDash([6,8]);context.beginPath();context.arc(fox.x,fox.y,205,0,Math.PI*2);context.stroke();
+    context.setLineDash([]);context.beginPath();context.arc(fox.x,fox.y,18+187*Math.min(1,fox.phase4gClock/.88),0,Math.PI*2);context.stroke();
+  }
+  if (fox.phase4gKind==='boss' && fox.phase4gMode==='swipeTell') {
+    context.fillStyle='rgba(190,102,78,.15)';
+    context.strokeStyle='rgba(162,83,63,.65)';
+    context.lineWidth=3;context.beginPath();context.arc(fox.x,fox.y,116,0,Math.PI*2);
+    context.fill();context.stroke();
+  }
+}
+
+function phase4gDrawEdgeTell(fox) {
+  if (!fox.phase4gKind || !phase4gAlive(fox) || fox.carrying) return;
+  const mode=fox.phase4gMode, pad=(Math.max(0,cameraShake)+3)/camera.zoom;
+  let visible=false;
+  if (phase4gChargeTellMode(mode)) {
+    const lock=fox.phase4gTelegraph, a=fox.phase4gChargeStart;
+    if (!lock || !a) return;
+    const endX=a.x+lock.dir.x*lock.length,endY=a.y+lock.dir.y*lock.length;
+    const extent=(fox.radius||15)+7+pad;
+    const w=width/(2*camera.zoom)+extent,h=height/(2*camera.zoom)+extent;
+    visible=Math.max(a.x,endX)>=camera.x-w&&Math.min(a.x,endX)<=camera.x+w&&
+      Math.max(a.y,endY)>=camera.y-h&&Math.min(a.y,endY)<=camera.y+h;
+  } else if (mode==='callTell') visible=stage4cVisiblePoint(fox.x,fox.y,206.25+pad);
+  else if (mode==='swipeTell' && fox.phase4gKind==='boss') visible=stage4cVisiblePoint(fox.x,fox.y,117.5+pad);
+  if (!visible) return;
+  context.save();phase4gDrawTell(fox);context.restore();
+}
+
 // Distinct, muted-color silhouettes, and readable telegraphs without pixel-art clash.
 const phase4gDrawFoxBase = drawFox;
 drawFox = function drawPhase4gFox(fox) {
@@ -513,21 +552,10 @@ drawFox = function drawPhase4gFox(fox) {
   const face = (fox.carrying && fox.phase4jEscapeFacing) || fox.phase4gFacing || { x: 1, y: 0 };
   context.save();
   if (kind === 'stalker' && fox.phase4gMode === 'sneak') context.globalAlpha = 0.42;
-  if(!fox.carrying && ['windup','chargeTell','stalkTell'].includes(fox.phase4gMode))phase4gDrawCharge(fox);
-  if(!fox.carrying&&fox.phase4gMode==='callTell'){
-    context.lineWidth=2.5;context.strokeStyle='rgba(65,105,93,.85)';
-    context.setLineDash([6,8]);context.beginPath();context.arc(fox.x,fox.y,205,0,Math.PI*2);context.stroke();
-    context.setLineDash([]);context.beginPath();context.arc(fox.x,fox.y,18+187*Math.min(1,fox.phase4gClock/.88),0,Math.PI*2);context.stroke();
-  }
+  phase4gDrawTell(fox);
   if(!fox.carrying&&fox.phase4gMode==='recover'){
     context.fillStyle='#4a4535';context.font='bold 13px system-ui,sans-serif';context.textAlign='center';
     context.fillText('✧',fox.x,fox.y-radius-16);
-  }
-  if(boss && fox.phase4gMode==='swipeTell'){
-    context.fillStyle='rgba(190,102,78,.15)';
-    context.strokeStyle='rgba(162,83,63,.65)';
-    context.lineWidth=3;context.beginPath();context.arc(fox.x,fox.y,116,0,Math.PI*2);
-    context.fill();context.stroke();
   }
   const angle=Math.atan2(face.y,face.x),left=face.x<0;
   const key=boss||kind==='charger'?'foxBrute':kind==='stalker'?'foxSwift':'foxNormal';
