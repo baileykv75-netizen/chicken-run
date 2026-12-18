@@ -385,9 +385,13 @@ drawWorld = function drawPhase4hWorld() {
   phase4hDrawWorldBase();
   const e = phase4h?.event;
   if (!e || e.status !== 'active') return;
+  const anchor=phase4hAnchor(e);
+  // No draw/text submissions for a truly offscreen sign. Keep space for
+  // the full shelter ring, label, antialiasing and the current camera shake.
+  const margin=(e.id==='shelter'?116:84)+(cameraShake+2)/camera.zoom;
+  if(!phase4jVisible(anchor,margin))return;
   const pulse = 1 + Math.sin(elapsed * 4) * 0.06;
   context.save();
-  const anchor=phase4hAnchor(e);
   context.translate(anchor.x,anchor.y);
   context.scale(pulse,pulse);
   context.fillStyle = 'rgba(238,225,180,.19)';
