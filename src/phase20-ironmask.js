@@ -65,6 +65,15 @@ function phase20MaskPlan() {
   }
   return null;
 }
+function phase20MaskCallout(plan) {
+  return plan.cross?'铁面狐横切归路 · 变速或换边':'铁面狐封路 · 不吃伤害，横移或绕石';
+}
+function phase20MaskWarning() {
+  const a=phase20Mask.attack,m=PHASE20_MASK;
+  // Keep the warning tied to the locked physical lane, not the latest
+  // combat line. Dropping the egg does not cancel a charge already underway.
+  return a&&!a.hit&&elapsed-a.at<m.tell+m.dash?phase20MaskCallout(a):'';
+}
 function phase20MaskStep() {
   const m=PHASE20_MASK,a=phase20Mask.attack;
   if(a){
@@ -106,7 +115,7 @@ function phase20MaskStep() {
   if(!plan){phase20Mask.next=elapsed+.36;return;}
   phase20Mask.attack=plan;phase20Mask.trip=phase5.runs;phase20Mask.next=elapsed+11;phase20Mask.tells++;
   if(plan.cross)phase20Mask.crossTells++;
-  phase6Tactic(plan.cross?'铁面狐横切归路 · 变速或换边':'铁面狐封路 · 不吃伤害，横移或绕石',m.tell+.2,true);
+  phase6Tactic(phase20MaskCallout(plan),m.tell+.2,true);
   playTone(148,.18,.032,'triangle');
 }
 const phase20MaskFoxesBase=updateFoxes;

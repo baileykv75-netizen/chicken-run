@@ -267,7 +267,10 @@ function phase6UIFrame(){
   const herbArrival=freeTravel&&phase13HerbArrival?'往院里走 · 等 '+phase5EscortName(phase13HerbArrival.escort,true)+' 跟上领草药':'';
   // A nearby live capture has a short rescue window. Keep the home arrow
   // while letting the player see the choice even during ordinary route advice.
-  const label=(phase6.tacticImmediate&&tactic)||captureChoice||tactic||finalHint||((deferFallen||finalRoute)&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
+  // An active, unavoidable-by-damage lane has its own clock. It should not
+  // disappear because another fox just triggered a line or the egg dropped.
+  const fixedLane=playing&&typeof phase20MaskWarning==='function'&&phase20MaskWarning();
+  const label=fixedLane||(phase6.tacticImmediate&&tactic)||captureChoice||tactic||finalHint||((deferFallen||finalRoute)&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;
   const incoming=playing&&elapsed<phase6.directionUntil;
