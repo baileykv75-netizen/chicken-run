@@ -69,6 +69,62 @@ const assert=require('node:assert/strict');
         phase4lEmit('hit',px+(i%9)*22,py+60+Math.floor(i/9)*20);
       }
       const priorities=phase4lEffects[0]?.kind==='warning'&&phase4lEffects[1]?.kind==='hatch'&&phase4lEffects.length===cap;
+      // Omitting identity operations must not change how fractional world
+      // camera positions sample the SVG raster, or affect the caller state.
+      const actors=[stage4d2Sprites.chick,stage4d2Sprites.foxNormal,stage4eSceneImages.fence];
+      const priorTiles=actors.map(image=>stage4d2RasterCache.get(image));
+      // Raw file:// images can taint readback. Give the same actual draw
+      // helpers origin-clean, subpixel-detail tiles for this local test only.
+      const sprites=actors.map((image,i)=>{
+        const tile=document.createElement('canvas');tile.width=67;tile.height=43;
+        const ink=tile.getContext('2d');
+        ink.fillStyle=['#e98b36','#a7422b','#7a8364'][i];
+        ink.beginPath();ink.ellipse(29.37,20.62,24.13,16.7,.23,0,Math.PI*2);ink.fill();
+        ink.strokeStyle='#502a239b';ink.lineWidth=2.7;
+        ink.beginPath();ink.moveTo(15.121,25.68);ink.lineTo(56.731,13.41);ink.stroke();
+        stage4d2RasterCache.set(image,tile);
+        return tile;
+      });
+      canvas.width=160;canvas.height=115;
+      const saveTransform=()=>context.getTransform().toFloat64Array().join(',');
+      const legacy=(image,x,y,w,h,rotation,flip,alpha,scene=false)=>{
+        context.save();context.translate(x,y);context.rotate(rotation);
+        if(!scene)context.scale(flip?-1:1,1);
+        context.globalAlpha*=alpha;
+        context.drawImage(image,-w/2,-h/2,w,h);context.restore();
+      };
+      const renderSprites=newPath=>{
+        if(newPath){
+          stage4d2DrawImage('chick',49.37,34.629,29.3,23.4);
+          stage4d2DrawImage('foxNormal',80.575,55.23,34.67,33.1,.27,true,.81);
+          stage4eDrawSceneImage('fence',103.24,42.137,36,21);
+        }else{
+          legacy(sprites[0],49.37,34.629,29.3,23.4,0,false,1);
+          legacy(sprites[1],80.575,55.23,34.67,33.1,.27,true,.81);
+          legacy(sprites[2],103.24,42.137,36,21,0,false,1,true);
+        }
+      };
+      const nativeRotate=context.rotate,nativeScale=context.scale;
+      let rotations=0,scales=0,spriteFidelity=true;
+      for(const scale of [.63,1.12,1.5,1.82]){
+        const reset=()=>{
+          context.resetTransform();context.clearRect(0,0,160,115);
+          context.setTransform(scale,0,0,scale,-30.074,-12.529);
+          context.globalAlpha=.83;
+        };
+        reset();renderSprites(false);
+        const a=context.getImageData(0,0,160,115).data;
+        reset();const before=saveTransform(),beforeAlpha=context.globalAlpha;
+        context.rotate=function(...args){rotations++;return nativeRotate.apply(this,args);};
+        context.scale=function(...args){scales++;return nativeScale.apply(this,args);};
+        try {renderSprites(true);} finally {context.rotate=nativeRotate;context.scale=nativeScale;}
+        const b=context.getImageData(0,0,160,115).data;
+        spriteFidelity&&=a.every((ch,i)=>ch===b[i])&&before===saveTransform()&&beforeAlpha===context.globalAlpha;
+      }
+      actors.forEach((image,i)=>{
+        if(priorTiles[i])stage4d2RasterCache.set(image,priorTiles[i]);
+        else stage4d2RasterCache.delete(image);
+      });
       // Discard the old surface: only the opaque cached floor is tested here.
       canvas.width=321;canvas.height=157;
       let holes=0, maxDrift=0, maxPixels=0, rebuilt=true;
@@ -103,7 +159,7 @@ const assert=require('node:assert/strict');
       stage4ePaintGround(.8,550,1640,1370,2200);
       const paletteChanged=old!==stage4eGround;
       return {atSmallBudget,warmedTwo,neverWarmsDuringPlay,menu,active,paused,resized,resumed,frozen,sameRaster,paletteChanged,
-        cacheReused:rebuilt,holes,maxDrift,maxPixels,merge,priorities};
+        cacheReused:rebuilt,holes,maxDrift,maxPixels,merge,priorities,spriteFidelity,rotations,scales};
     });
     assert.deepEqual(errors,[]);
     assert.equal(report.atSmallBudget,0);
@@ -115,6 +171,9 @@ const assert=require('node:assert/strict');
     assert.equal(report.resized,1);
     assert.equal(report.resumed,1);
     assert(report.frozen&&report.sameRaster&&report.paletteChanged&&report.cacheReused);
+    assert(report.spriteFidelity,'fractional actor/scenery raster and Canvas state must stay identical');
+    assert.equal(report.rotations,4,'only the rotated actor may change the rotation');
+    assert.equal(report.scales,4,'only the mirrored actor may change the scale');
     assert(report.merge&&report.priorities,'clumped sparks coalesce and never cost the danger or hatch cue');
     assert.equal(report.holes,0,'no seam cracks allowed at fractional camera offsets');
     assert(report.maxDrift<1,'ground should differ from the direct painter by <1 RGB level on average');

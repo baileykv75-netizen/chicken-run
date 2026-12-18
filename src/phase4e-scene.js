@@ -24,8 +24,8 @@ function stage4eDrawSceneImage(key, x, y, widthValue, heightValue, rotation = 0,
   if (!stage4eSceneReady(key)) return false;
   context.save();
   context.translate(x, y);
-  context.rotate(rotation);
-  context.globalAlpha *= alpha;
+  if (rotation !== 0) context.rotate(rotation);
+  if (alpha !== 1) context.globalAlpha *= alpha;
   context.drawImage(stage4d2Raster(stage4eSceneImages[key]), -widthValue / 2, -heightValue / 2, widthValue, heightValue);
   context.restore();
   return true;

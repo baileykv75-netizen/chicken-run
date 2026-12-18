@@ -47,9 +47,11 @@ function stage4d2DrawImage(key, x, y, widthValue, heightValue, rotation = 0, fli
   if (!stage4d2Ready(key)) return false;
   context.save();
   context.translate(x, y);
-  context.rotate(rotation);
-  context.scale(flipX ? -1 : 1, 1);
-  context.globalAlpha *= alpha;
+  // Retain the original translation path (fractional Canvas sampling);
+  // skip only identity operations, never the transform of a moving sprite.
+  if (rotation !== 0) context.rotate(rotation);
+  if (flipX) context.scale(-1, 1);
+  if (alpha !== 1) context.globalAlpha *= alpha;
   context.drawImage(stage4d2Raster(stage4d2Sprites[key]), -widthValue / 2, -heightValue / 2, widthValue, heightValue);
   context.restore();
   return true;
