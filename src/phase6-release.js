@@ -323,7 +323,10 @@ function phase6RouteLegend(rescue){
   const nearby=phase5.eggs.find(e=>Math.hypot(player.x-e.x,player.y-e.y)<285);
   if(nearby)return (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+phase10RouteOffer(nearby)+' · '+nearby.hint;
   const caption=typeof phase7RouteCaption==='function'&&phase7RouteCaption();
-  return caption||'点蛋标记 · ①近径 ②林隙 ③险滩';
+  if(caption)return caption;
+  for(const egg of phase5.eggs)if(phase20TrailLevel(egg.route)>=2)
+    return egg.label+'足迹暴露 · 换路可甩开，原路仍可突围';
+  return '点蛋标记 · ①近径 ②林隙 ③险滩';
 }
 function phase6Tactic(message,seconds,immediate=false){
   phase6.tacticMessage=message;

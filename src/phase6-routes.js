@@ -102,27 +102,38 @@
       roaming:Math.floor(p*3), damage:.96+p*.26};
   }
 
+  // What the flock leaves behind is tied to banked runs, not world time,
+  // score, marker selection, or gear. One alternate route lets a hot trail fade.
+  function trailAfter(trails, banked) {
+    if (!Object.hasOwn(profiles, banked)) return trails;
+    return Object.fromEntries(Object.keys(profiles).map(key=>{
+      const old=clamp(trip(trails?.[key]),0,3);
+      return [key, key===banked?Math.min(3,old+1):Math.max(0,old-2)];
+    }));
+  }
   // Angle in radians relative to the direction from player to coop. Times
   // in game seconds from pickup; pause and loadout screens must freeze them.
-  function encounter({seed = 0, round = 0, route = 'short', distance, speed = 205, pressure = null} = {}) {
+  function encounter({seed = 0, round = 0, route = 'short', distance, speed = 205, pressure = null, trail = 0} = {}) {
     if (!Object.prototype.hasOwnProperty.call(profiles, route)) route = 'short';
     const p = profiles[route];
     const n = trip(round), stage = n >= 6 ? 2 : n >= 3 ? 1 : 0;
     const random = rng('ambush/' + [seed, n, route].join(':'));
     const sign = random() < .5 ? -1 : 1;
-    const count = p.count + Math.min(n, 8) + (route === 'risk' ? stage : 0) + (pressure===null?0:pressureBudget(pressure).planned);
+    const readTrail = clamp(trip(trail),0,3)>=2;
+    const count = p.count + Math.min(n, 8) + (route === 'risk' ? stage : 0) + (pressure===null?0:pressureBudget(pressure).planned) + (readTrail ? 2 : 0);
     const range = distance > 0 ? distance : {short:1280, cover:2100, risk:3050}[route];
     const seconds = clamp((range - 105) / Math.max(100, speed || 205), 3, 22);
     // A gap between packs gives the player a readable window to change course.
     const packs = route === 'short' ? 2 : route === 'cover' ? 3 : 3 + (stage === 2 ? 1 : 0);
+    const groups = packs + (readTrail && packs < 4 ? 1 : 0);
     const duration = Math.max(count * .15, seconds * (route === 'short' ? .60 : .74));
     const interval = duration / (count - 1);
     const role = {short:'block', cover:'flank', risk:'pincer'}[route];
     const spawns = [];
     for (let i = 0; i < count; i++) {
-      const pack = Math.floor(i * packs / count);
+      const pack = Math.floor(i * groups / count);
       const side = i % 2 === 0 ? sign : -sign;
-      const first = i === Math.ceil(pack * count / packs);
+      const first = i === Math.ceil(pack * count / groups);
       // Canvas angles increase clockwise. gapSide = +1 means turn right
       // relative to the homeward bearing; neither angle is a compass heading.
       const threatSide = route === 'cover' ? (stage === 2 && pack === 2 ? -sign : sign)
@@ -141,13 +152,20 @@
       let type = roll < .18 + .065 * stage ? 'swift' : 'normal';
       if (first && (pack > 0 || stage > 0)) type = pack % 2 ? 'swift' : 'brute';
       if (!i && route === 'short' && !stage) type = 'normal';
-      const at = duration * (.62 * i / (count - 1) + .38 * pack / (packs - 1));
-      spawns.push({at, angle, type, pack, slot:i-Math.ceil(pack*count/packs), first, role, gapSide});
+      // Scouts on a well-read trail stand closer to the homeward line.
+      // Their location still uses the normal fixed warning and safe distances.
+      const read = readTrail && first && (pack===0 || (trail>=3 && pack===groups-1));
+      if (read) {
+        angle=threatSide*(.15+Math.abs(angle)*.22);
+        type='brute';
+      }
+      const at = duration * (.62 * i / (count - 1) + .38 * pack / (groups - 1));
+      spawns.push({at, angle, type, pack, slot:i-Math.ceil(pack*count/groups), first, role, gapSide, ...(read?{readTrail:true}:{})});
     }
-    return {count, interval, duration, packs, gapSide:spawns[0].gapSide, bonus:p.bonus, pattern:p.pattern, spawns};
+    return {count, interval, duration, packs:groups, gapSide:spawns[0].gapSide, bonus:p.bonus, pattern:p.pattern, spawns};
   }
 
-  const api = Object.freeze({rng, plan, encounter, pressureStep, pressureBudget});
+  const api = Object.freeze({rng, plan, encounter, pressureStep, pressureBudget, trailAfter});
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ChickRoutes = api;
 })(globalThis);

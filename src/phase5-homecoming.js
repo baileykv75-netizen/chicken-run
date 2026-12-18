@@ -76,7 +76,7 @@ function phase8PackSpecial(order,progress,route){
   }
   return null;
 }
-const phase5 = { eggs: [], carried: null, runs: 0, waveTimer: 0, waveLeft: 0, gold: 0, encounter: null, dropped: null, deliveries: 0 };
+const phase5 = { eggs: [], carried: null, runs: 0, waveTimer: 0, waveLeft: 0, gold: 0, encounter: null, dropped: null, deliveries: 0, trails: {} };
 const phase5Map = document.createElement('canvas');
 phase5Map.id = 'phase5Map';
 phase5Map.width = 222;
@@ -181,13 +181,15 @@ function phase14EndRouteBanner(){
   }
   phase5.routeBanner=undefined;
 }
+const phase20TrailLevel=route=>phase5.trails[route]||0;
+const phase20TrailCopy=route=>phase20TrailLevel(route)>=3?'狐狸熟悉归路，两处拦截':phase20TrailLevel(route)>=2?'狐狸认出足迹，前方拦截':'';
 function phase5TriggerAmbush() {
   const egg = phase5.carried;
   const home = phase5Coop();
   const distance = Math.hypot(player.x-home.x,player.y-home.y);
   const plan = ChickRoutes.encounter({
     seed: phase6.seed, round: phase5.deliveries, route: egg?.route || 'short',
-    distance, speed: player.speed, pressure:phase4f.pressure
+    distance, speed: player.speed, pressure:phase4f.pressure, trail:phase20TrailLevel(egg?.route)
   });
   phase5.runs++;
   phase5.encounter = { plan, route:egg?.route||'short', next:0, clock:0, realClock:0, warning:null };
@@ -254,7 +256,8 @@ function phase10RouteSupply(route){
 }
 function phase10RouteOffer(egg) {
   if(!egg)return '';
-  const supply='最多回 '+phase10RouteSupply(egg.route)+' HP';
+  const read=phase20TrailCopy(egg.route);
+  const supply='最多回 '+phase10RouteSupply(egg.route)+' HP'+(read?' · '+read:'');
   if(egg.route==='cover'){
     if(phase5RunStats.routes.cover===0)return supply+' · 首送白装';
     if(phase13HerbEscort())return supply+' · 护伤鸡到棚可领草药';
@@ -307,7 +310,10 @@ function phase5Deliver() {
   if (phase5.carried) {
     routeBonus=phase5.carried.bonus||0;
     phase5.gold+=routeBonus;routeReward=phase10RoutePayout(phase5.carried);phase5.deliveries++;
-    if(phase5.carried.route in phase5RunStats.routes)phase5RunStats.routes[phase5.carried.route]++;
+    if(phase5.carried.route in phase5RunStats.routes){
+      phase5RunStats.routes[phase5.carried.route]++;
+      phase5.trails=ChickRoutes.trailAfter(phase5.trails,phase5.carried.route);
+    }
     phase6.directionUntil=0;
     phase14EndRouteBanner();
     // Banking closes only the reinforcement queue. The chasing foxes
@@ -371,7 +377,7 @@ phase4iUpdateEgg = function phase5NoLegacyEggs(){};
 const phase5ResetBase = resetGame;
 resetGame = function resetPhase5() {
   phase5RunStats=phase5FreshStats();phase5DebriefEntry=null;phase13HerbArrival=null;
-  phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;
+  phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;phase5.trails={};
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
   phase5.patrol=null;phase5.patrolReady=0;phase5.routeBanner=undefined;
@@ -582,12 +588,12 @@ function phase10UpdatePatrol() {
   ui.waveNotice.classList.remove('hidden');
   playTone(204,.15,.045,'triangle');
 }
-function phase13AnnouncePack(incoming,point,redirected=false){
+function phase13AnnouncePack(incoming,point,redirected=false,readTrail=false){
   incoming.warning={point,ready:incoming.realClock+.95,redirected};
   phase6.directionUntil=elapsed+1.1;
   phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
   const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击退星标头狐，打散同队'}[incoming.route];
-  phase14RouteBanner((redirected?'⚠ 追兵转向｜':'⚠ 狐狸接近｜')+routeName,Math.max(waveNoticeTimer,2.1));
+  phase14RouteBanner((redirected?'⚠ 追兵转向｜':readTrail?'⚠ 循足迹封路｜':'⚠ 狐狸接近｜')+routeName,Math.max(waveNoticeTimer,2.1));
 }
 updateDirector = function updatePhase5Director(dt) {
   const progress=phase6Progress();
@@ -614,7 +620,7 @@ updateDirector = function updatePhase5Director(dt) {
     const announces=event&&(event.first??incoming.next===0);
     if (announces&&!incoming.warning&&free&&incoming.clock>=event.at-.95*heat.pace) {
       const point=phase6Incoming(event);
-      if(point)phase13AnnouncePack(incoming,point);
+      if(point)phase13AnnouncePack(incoming,point,false,event.readTrail);
     }
     if (incoming.warning) {
       const warning=incoming.warning;
