@@ -178,7 +178,16 @@ drawBackground = function drawStage4eBackground() {
   context.rect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
   context.clip();
 
-  if (!stage4ePaintGround(pressure, visibleLeft, visibleTop, visibleRight, visibleBottom)) {
+  // The original clip and scenery lookahead stay intact. The tiled ground
+  // and flower strokes need only cover the actual canvas, plus the maximum
+  // camera shake in world units and a small fractional-pixel guard.
+  const screen = stage4eVisibleBounds((Math.max(0, cameraShake) + 4) / camera.zoom);
+  const tileLeft = Math.max(visibleLeft, screen.left);
+  const tileTop = Math.max(visibleTop, screen.top);
+  const tileRight = Math.min(visibleRight, screen.right);
+  const tileBottom = Math.min(visibleBottom, screen.bottom);
+  if (tileLeft < tileRight && tileTop < tileBottom &&
+      !stage4ePaintGround(pressure, tileLeft, tileTop, tileRight, tileBottom)) {
     context.fillStyle = stage4eBackgroundGradient(pressure);
     context.fillRect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
     if (stage4eGrassPattern) {
@@ -261,7 +270,10 @@ drawBackground = function drawStage4eBackground() {
   const decorationStep = stage4cLowFxMode || foxes.length >= 20 ? 2 : 1;
   for (let index = 0; index < decorations.length; index += decorationStep) {
     const decoration = decorations[index];
-    if (decoration.x < bounds.left || decoration.x > bounds.right || decoration.y < bounds.top || decoration.y > bounds.bottom) continue;
+    const extent = decoration.size + 8; // includes the optional flower stem
+    if (decoration.x < bounds.left || decoration.x > bounds.right || decoration.y < bounds.top || decoration.y > bounds.bottom ||
+        decoration.x + extent < screen.left || decoration.x - extent > screen.right ||
+        decoration.y + extent < screen.top || decoration.y - extent > screen.bottom) continue;
     context.fillStyle = decoration.variant > 0.66 ? '#fff2ad' : decoration.variant > 0.33 ? '#f3a9c0' : '#d6e98e';
     context.beginPath();
     context.arc(decoration.x, decoration.y, decoration.size, 0, Math.PI * 2);

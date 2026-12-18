@@ -158,7 +158,28 @@ const assert=require('node:assert/strict');
       const old=stage4eGround;
       stage4ePaintGround(.8,550,1640,1370,2200);
       const paletteChanged=old!==stage4eGround;
-      return {atSmallBudget,warmedTwo,neverWarmsDuringPlay,menu,active,paused,resized,resumed,frozen,sameRaster,paletteChanged,
+
+      // A mobile raster with fractional camera shift still draws every
+      // on-screen tile and flower edge; the old lookahead-only paint is skipped.
+      width=320;height=181;deviceScale=1;camera.zoom=1;camera.x=2100.35;camera.y=1160.4;
+      cameraShake=16;stage4cLowFxMode=false;foxes=[];
+      canvas.width=width;canvas.height=height;
+      const flowerX=[camera.x,camera.x-164,camera.x-230];
+      decorations=flowerX.map(x=>({x,y:camera.y,size:5,variant:.7}));
+      context.setTransform(1,0,0,1,width/2+16-camera.x,height/2-16-camera.y);
+      const nativeImage=context.drawImage,nativeArc=context.arc;
+      let groundTiles=0;const paintedFlowers=[];
+      context.drawImage=function(image,...args){
+        if(stage4eGround?.strips.some(tile=>tile.image===image))groundTiles++;
+        return nativeImage.call(this,image,...args);
+      };
+      context.arc=function(x,y,...args){
+        if(y===camera.y&&flowerX.includes(x))paintedFlowers.push(flowerX.indexOf(x));
+        return nativeArc.call(this,x,y,...args);
+      };
+      try{phase4jBackgroundBase();}
+      finally{context.drawImage=nativeImage;context.arc=nativeArc;}
+      return {groundTiles,paintedFlowers,atSmallBudget,warmedTwo,neverWarmsDuringPlay,menu,active,paused,resized,resumed,frozen,sameRaster,paletteChanged,
         cacheReused:rebuilt,holes,maxDrift,maxPixels,merge,priorities,spriteFidelity,rotations,scales};
     });
     assert.deepEqual(errors,[]);
@@ -178,6 +199,8 @@ const assert=require('node:assert/strict');
     assert.equal(report.holes,0,'no seam cracks allowed at fractional camera offsets');
     assert(report.maxDrift<1,'ground should differ from the direct painter by <1 RGB level on average');
     assert(report.maxPixels<1300000,'bounded to one 96-unit strip at 2x');
+    assert.equal(report.groundTiles,4,'do not issue ground draws for wholly offscreen tiles');
+    assert.deepEqual(report.paintedFlowers,[0,1],'keep a flower that can enter the canvas during camera shake');
     console.log(JSON.stringify(report));
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
