@@ -160,6 +160,10 @@
   .combo-toast { top: max(74px, calc(env(safe-area-inset-top) + 62px)); }
 }
 
+@media (max-width: 400px) {
+  .build-panel-header h2 { font-size: 22px; line-height: 1.2; }
+}
+
 .farm-guide{margin:9px 0 14px;border:1px solid #b99d71;border-radius:8px;background:#f9edcc;color:#554130;text-align:left;}
 .farm-guide summary{padding:10px 12px;font-weight:750;cursor:pointer;line-height:1.3;}
 .farm-guide-content{padding:0 12px 10px;border-top:1px solid #ded0a6;}
