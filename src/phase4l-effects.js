@@ -117,6 +117,9 @@ function phase4lDrawEffect(e) {
     e.kind==='hatch'?'hatch':e.kind==='warning'?'danger':'hit')];
   context.save();context.translate(e.x,e.y);
   const fade=(1-t)*e.intensity;
+  // Keep silhouette, contact, safe hatch, and danger arcs. Drop only debris
+  // under load or in the explicit lightweight mode, without changing lifetime.
+  const lean=e.intensity<1||stage4e1LightRendering||(stage4e1TouchDevice&&phase4lEffects.length>=11);
   if(e.kind==='slash'){
     // pixelfx sword-slash: head sweeps rapidly, rim lingers and cools.
     context.rotate(e.angle);
@@ -126,7 +129,7 @@ function phase4lDrawEffect(e) {
       phase4lArc(context,r,start+tail,start+head,pal[0],8*(1-t*.65),fade*.28);
       phase4lArc(context,r,start+tail,start+head,pal[2],3.2*(1-t*.6),fade*.83);
     }
-    if(t<.65)phase4lBurst(context,e,pal,5,r*.8,t,1.5,start+head);
+    if(t<.65)phase4lBurst(context,e,pal,lean?1:5,r*.8,t,1.5,start+head);
   }else if(e.kind==='spear'){
     context.rotate(e.angle);
     const len=e.radius*(.35+1.45*Math.min(1,t/.5));
@@ -135,7 +138,7 @@ function phase4lDrawEffect(e) {
     context.beginPath();context.moveTo(5,0);context.lineTo(len,0);context.stroke();
     context.strokeStyle=pal[0];context.lineWidth=1.4;
     context.beginPath();context.moveTo(10,5);context.lineTo(len*.93,5);context.stroke();
-    phase4lBurst(context,e,pal,5,Math.min(70,len),t,1.3,0);
+    phase4lBurst(context,e,pal,lean?1:5,Math.min(70,len),t,1.3,0);
   }else if(e.kind==='slam'){
     // pixelfx hammer-smash/ground-slam: quick shock ring with heavy dust.
     const radius=e.radius*(.12+.92*Math.sqrt(t));
@@ -143,12 +146,10 @@ function phase4lDrawEffect(e) {
     phase4lArc(context,radius,0,Math.PI*2,pal[1],8*(1-t),fade*.65);
     phase4lArc(context,radius*.78,0,Math.PI*2,pal[2],2.8,fade*.65);
     context.restore();
-    phase4lBurst(context,e,pal,12,e.radius*.8,t);
+    phase4lBurst(context,e,pal,lean?2:12,e.radius*.8,t);
   }else if(e.kind==='hit'||e.kind==='shot'){
     // pixelfx hit-spark / bullet-impact: short bright core + tapered debris.
     const radius=e.radius*(.28+.9*t);
-    const crowded=typeof stage4e1TouchDevice!=='undefined'&&stage4e1TouchDevice&&phase4lEffects.length>=11;
-    const lean=e.intensity<1||crowded||(typeof stage4e1LightRendering!=='undefined'&&stage4e1LightRendering);
     if(e.impact){
       // Paint a distinct contact mark and fewer fragments to keep the per-hit
       // draw budget close to the old spark, even during full auto bursts.
@@ -163,7 +164,7 @@ function phase4lDrawEffect(e) {
     context.globalAlpha=fade*.85;context.fillStyle=pal[2];context.beginPath();
     context.ellipse(0,0,Math.max(.4,5*(1-t)),Math.max(.4,3*(1-t)),0,0,Math.PI*2);context.fill();
   }else if(e.kind==='guardContact'||e.kind==='breakContact'){
-    const guard=e.kind==='guardContact',light=e.intensity<1||stage4e1LightRendering;
+    const guard=e.kind==='guardContact',light=lean;
     const size=e.radius*(.64+t*.44);
     context.rotate(e.angle);
     context.beginPath();
@@ -183,7 +184,7 @@ function phase4lDrawEffect(e) {
       3,size*.9,t,1.25,0);
   }else if(e.kind==='death'){
     // pixelfx poof: drifting soft fragments, no animated character substitution.
-    for(let i=0;i<9;i++){
+    for(let i=0;i<9;i+=(lean?3:1)){
       const a=(i/9)*Math.PI*2+e.seed*.4,r=e.radius*(.2+.75*t)*(i%3===0?.8:1);
       const x=Math.cos(a)*r,y=Math.sin(a)*r*.58-9*t;
       context.globalAlpha=fade*.6;context.fillStyle=pal[i%pal.length];
@@ -248,6 +249,10 @@ damageFox=function phase4lDamageFox(fox,amount,direction,knockback,stun=0,source
       gun?'gun':guardian&&player?.weapon==='spear'?'spear':heavy?'hammer':'hit';
     const lost=before-Math.max(0,fox.health);
     const force=lost>=30||heavy?1.7:control||stun>=.28?1.48:1;
+    // Read-only sprite pose; hitboxes, outlines, warnings and camera stay put.
+    fox.phase20Pose=force;
+    fox.phase20PoseX=direction?.x||0;
+    fox.phase20PoseY=direction?.y||0;
     phase4lEmit(gun?'shot':'hit',fox.x,fox.y,{
       radius:gun?22+force*4:Math.min(42,22+(fox.radius||14)*.35+force*3),
       angle:direction?Math.atan2(direction.y,direction.x):0,
@@ -274,6 +279,7 @@ performWeaponAttack=function phase4lWeaponAttack(){
       phase4lEmit('shot',origin.x+d.x*23,origin.y+d.y*23,
         {angle:a,radius:gun==='shotgun'?34:23});
     }else if(player.weapon==='sword'){
+      if(player.phase20SwordInterceptAt===elapsed)return ok;
       phase4lEmit('slash',player.x+d.x*18,player.y+d.y*18,{angle:a,radius:Math.min(84,player.attackRange*.72)});
     }else if(player.weapon==='spear'){
       phase4lEmit('spear',player.x+d.x*20,player.y+d.y*20,{angle:a,radius:48});

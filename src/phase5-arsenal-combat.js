@@ -306,6 +306,15 @@ function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
   damageFox(fox,damage*(boost?.multiplier||1),dir,knockback,stun,source);
   const dealt=Math.max(0,previous-Math.max(0,fox.health));
   if(dealt>0){
+    if(source===chick&&!chick.lost&&!chick.atCoop&&!chick.carriedBy&&chick.health>0){
+      const until=elapsed+.15;
+      // A single pose on a real contact, not a new sale, projectile, or field effect.
+      if(!(chick.phase20FirePoseUntil>elapsed+.12)){
+        chick.phase20FirePoseUntil=until;
+        chick.phase20FireX=dir.x;
+        chick.phase20FireY=dir.y;
+      }
+    }
     const ended=!!(fox.dead||fox.health<=0);
     phase13Credit(chick,'damage',dealt);
     if(ended)phase13Credit(chick,'kills');

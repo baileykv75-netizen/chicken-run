@@ -7,7 +7,7 @@ const {pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
  try{
-  const choices={sword:[['护航手铳','cover-pistol']],spear:[['留影步枪','anchor-rifle']],
+  const choices={sword:[['护航手铳','cover-pistol'],['守锋截斩','guard-sword']],spear:[['留影步枪','anchor-rifle'],['牵线回枪','angle-spear']],
     hammer:[['侧步横锤','cross-hammer'],['退蹬霰弹','recoil-shotgun']]};
   for(const [width,height,weapon] of [[320,568,'sword'],[568,320,'sword'],[844,390,'spear'],[1366,768,'hammer']]){
    const page=await browser.newPage({viewport:{width,height},offline:true,hasTouch:width<900,isMobile:width<900});
@@ -56,8 +56,8 @@ const {pathToFileURL}=require('node:url');
    await page.locator('#startButton').click();
    for(const [label,id] of choices[weapon]){
      const preview=await page.evaluate(key=>{
-       if(key==='cross-hammer'){
-          player.phase10ColdPledge=true;player.phase11Technique='tech-cross-hammer';
+       if(['cross-hammer','guard-sword','angle-spear'].includes(key)){
+          player.phase10ColdPledge=true;player.phase11Technique='tech-'+key;
        }else{
           activateGunWorldline();
           if(key==='anchor-rifle')phase20AnchorCard().apply();

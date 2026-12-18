@@ -43,7 +43,7 @@ const {resolve}=require('node:path');
     elapsed=a.ready-.02;
     const before=performWeaponAttack();
     elapsed=a.ready+.02;
-    updateHud();
+    updateHud(true);
     const label=ui.weaponName.textContent,settledWithoutTrigger=player.phase10Ammo===0&&phase20AnchorIndicator();
     const y=player.y;
     player.y=sy;const sameSpotUnmarked=!phase20AnchorIndicator();

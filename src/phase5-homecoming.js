@@ -38,7 +38,7 @@ function phase5Debrief(won){
   }
   const gear=contribution?'小队贡献：'+contribution:'';
   const technique=player.phase11Uses&&typeof PHASE11_RIPOSTE!=='undefined'?
-    '战技：'+(player.phase11Technique==='tech-cross-hammer'?'侧步横锤':player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':
+    '战技：'+(player.phase11Technique==='tech-cross-hammer'?'侧步横锤':player.phase11Technique==='tech-angle-spear'?'牵线回枪':player.phase11Technique==='tech-guard-sword'?'守锋截斩':player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':
     phase14CoverPistol()?'护航手铳：截招 '+(player.phase14CoverUses||0)+' 次':
     player.phase20AnchorRifle?'留影步枪：错角命中 '+(player.phase20AnchorFlanks||0)+' 次':
     player.phase20Recoil?'退蹬霰弹：后撤 '+(player.phase20RecoilUses||0)+' 次':'';
@@ -254,13 +254,20 @@ function phase13TickHerbArrival(){
   }
 }
 function phase10RouteSupply(route){
-  if(route==='short')return phase5.deliveries<2?20:16;
+  if(route==='short'){
+    const trail=phase20TrailLevel('short');
+    // Fresh shortcut is still the emergency option. After four deliveries,
+    // repeated use of the same exposed lane leaves less supply to bank.
+    if(phase5.deliveries>=4&&trail>=2)return trail>=3?8:12;
+    return phase5.deliveries<2?20:16;
+  }
   return route==='cover'?12:8;
 }
 function phase10RouteOffer(egg) {
   if(!egg)return '';
   const read=phase20TrailCopy(egg.route);
-  const supply='最多回 '+phase10RouteSupply(egg.route)+' HP'+(read?' · '+read:'');
+  const reduced=egg.route==='short'&&phase5.deliveries>=4&&phase20TrailLevel('short')>=2;
+  const supply='最多回 '+phase10RouteSupply(egg.route)+' HP'+(reduced?' · 近径补给告急':'')+(read?' · '+read:'');
   if(egg.route==='cover'){
     const estate=supply+' · 绕掩体可拖慢增援';
     if(phase5RunStats.routes.cover===0)return estate+' · 首送白装';
@@ -389,6 +396,7 @@ resetGame = function resetPhase5() {
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
   phase5.patrol=null;phase5.patrolReady=0;phase5.routeBanner=undefined;
+  phase5.cleanPush=0;phase5.cleanPushAt=-Infinity;phase5.counterPacks=0;
   phase5ResetBase();
   phase4f.pressure=36;phase4f.phase='threat';phase4f.lastDecision='动态压力：警戒';
   phase4i.egg=null;
@@ -469,6 +477,13 @@ function phase5AdjustPressure(){
   const next=ChickRoutes.pressureStep({score:phase4f.pressure,round:phase6Progress(),active,
     carrying:!!(phase5.carried||phase5.dropped),health:player.health/hp,damage:phase4f.damage/hp,
     kills:phase4f.killed,grabs:phase4f.grabs,losses:phase4f.lost});
+  // Only live performance can change the next pack's form. Kills without
+  // harm or losses over two windows (or one large sweep) replace a later ordinary fox, not add one.
+  const clean=active&&!!phase5.carried&&phase5.deliveries>=4&&player.health/hp>=.59&&
+    phase4f.killed>=3&&phase4f.damage/hp<.105&&!phase4f.grabs&&!phase4f.lost;
+  if(clean){phase5.cleanPush=Math.min(2,(phase5.cleanPush||0)+(phase4f.killed>=7?2:1));phase5.cleanPushAt=elapsed;}
+  else if(active&&(phase4f.damage/hp>=.13||phase4f.grabs||phase4f.lost||
+      elapsed-(phase5.cleanPushAt??-Infinity)>11))phase5.cleanPush=0;
   phase4f.pressure=next.score;
   phase4f.phase=ChickRoutes.pressureBudget(next.score).phase;
   phase4f.lastDecision=next.reason;
@@ -500,6 +515,26 @@ function phase13PackHasEliteRoom(entrant,progress){
         distanceSquared(foe,entrant)<480**2)&&++nearby>=limit)return false;
   }
   return true;
+}
+function phase20CounterKind(incoming,order,progress,pressure){
+  if(!incoming||!order||progress<5||pressure<58||incoming.counterUsed||
+     (phase5.cleanPush||0)<2||elapsed-(phase5.cleanPushAt??-Infinity)>11||
+     !phase5.carried||player.health<player.maxHealth*.56||order.pack<1||order.first||
+     (order.slot<1||order.slot>3)||order.type!=='normal')return null;
+  return incoming.route==='cover'?'stalker':'charger';
+}
+function phase20ApplyCounter(fox,kind,incoming){
+  const hp=fox.health,xp=fox.xp,speed=fox.speed;
+  phase4gMakeElite(fox,kind);
+  fox.health=fox.maxHealth=hp;fox.xp=xp;
+  fox.speed=fox.phase4gBaseSpeed=speed;
+  fox.phase4gCooldown=.57;
+  fox.phase20CounterPack=true;incoming.counterUsed=true;
+  phase5.counterPacks=(phase5.counterPacks||0)+1;
+  phase5.cleanPush=0;
+  // Do not tell the eye to leave a more recent or more urgent real telegraph.
+  if(!(phase6.tacticImmediate&&elapsed<phase6.tacticUntil))
+    phase6Tactic(kind==='stalker'?'后队换潜行狐 · 看小鸡脚下的扑击线':'后队换冲锋狐 · 看长线，横移别直退',1.7);
 }
 function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
   if(foxes.length>=currentFoxLimit())return false;
@@ -536,6 +571,10 @@ function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
       // charge, pounce or rally pressure that can be countered by the squad.
       const scripted=phase8PackSpecial(order,progress+(phase4f.pressure>=64?1:0),fox.phase6Route);
       if(scripted&&phase13PackHasEliteRoom(fox,progress))phase4gMakeElite(fox,scripted);
+      else if(!scripted){
+        const kind=phase20CounterKind(phase5.encounter,order,progress,phase4f.pressure);
+        if(kind&&phase13PackHasEliteRoom(fox,progress))phase20ApplyCounter(fox,kind,phase5.encounter);
+      }
     }
     if(isAmbush)phase15PrepBrace(fox,phase5.encounter,progress,phase4f.pressure);
   }

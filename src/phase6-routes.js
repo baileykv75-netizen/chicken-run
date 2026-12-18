@@ -2,12 +2,14 @@
 // changing a terrain rejection or a visual effect cannot reshuffle the ambush.
 (function (root) {
   'use strict';
+  // The three routes retain their risk order, without paying for that
+  // difference twice with an unreasonably long empty outbound walk.
   const profiles = {
-    short: {label:'近径', color:'#aa622e', bonus:14, band:[.27,.39], count:10,
+    short: {label:'近径', color:'#aa622e', bonus:14, band:[.27,.35], count:10,
       pattern:'截路', hint:'绕开拦截线，从两翼突围'},
-    cover: {label:'林隙', color:'#347966', bonus:24, band:[.46,.60], count:10,
+    cover: {label:'林隙', color:'#347966', bonus:24, band:[.36,.47], count:10,
       pattern:'侧袭', hint:'借岩石、倒木或灌丛甩开侧袭'},
-    risk: {label:'险滩', color:'#904b75', bonus:42, band:[.68,.87], count:13,
+    risk: {label:'险滩', color:'#904b75', bonus:42, band:[.555,.74], count:13,
       pattern:'合围', hint:'击退星标头狐，打散同队追兵'}
   };
   function rng(seed) {
@@ -42,6 +44,7 @@
         route==='short'?['stone']:route==='cover'?['hedge','mud']:['logs']
       ).includes(place.kind));
       const preferred=anchors.length>1?anchors[Math.floor(rng('atlas/'+id)()*anchors.length)]:null;
+      const distanceBand=route==='cover'&&preferred?.kind==='hedge'?[.39,.54]:band;
       let best = null, score = -Infinity;
       // Bounded search, including on pathological maps. If a distance band
       // is blocked, prefer a nearby free point to spawning inside a solid.
@@ -55,7 +58,7 @@
         const dx = x - coop.x, dy = y - coop.y, d = Math.hypot(dx, dy);
         if (d < 520) continue;
         const fraction = d / maxRange;
-        const miss = Math.max(band[0] - fraction, 0, fraction - band[1]);
+        const miss = Math.max(distanceBand[0] - fraction, 0, fraction - distanceBand[1]);
         if (-miss * 20 + 2 < score) continue;
         let space = 1, blocked = false;
         for (const other of [...existing, ...eggs]) {

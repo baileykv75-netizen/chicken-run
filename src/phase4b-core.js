@@ -412,6 +412,8 @@ function stage4bCardInfo(card) {
     case 'knife-shield': return stat('格挡', ['每 3 击蓄 1 盾', '反击伤害 +30%', '每 2 击蓄盾 · 存 2 盾'][rank], ['立即补盾。贴身时挡住碰撞，震退周围狐狸。','贴身触发时按武器反击，短暂无敌。','再次提高反击伤害，可连续应对围攻。'][rank]);
     case 'break-cauldron': return stat('蓄势', '集满 20 鼎火开超限', STAGE4C_CAULDRON_RULES + '。');
     case 'tech-riposte': return stat('战技 · 反打',card.tag);
+    case 'tech-guard-sword': return stat('战技 · 截招','停步约 0.22 秒 · 每 5 秒一次',detail);
+    case 'tech-angle-spear': return stat('战技 · 变线','投出后横移 · 主枪斜向返回',detail);
     case 'tech-cross-hammer': return stat('战技 · 开路','横移蓄力 · 侧向开路',detail);
     case 'tech-escort': return stat('战技 · 护队',card.tag);
     case 'cold-mastery': return stat('打法承诺', current+'专精 · 仍可破鼎');
@@ -469,6 +471,8 @@ function stage4bCardInfo(card) {
 function stage4bCardArt(id) {
   if (id === 'brucie') return '<img alt="" src="./assets/sprites/brucie.svg">';
   const paths = {
+    'tech-guard-sword':'M18 3V33 M10 20H26 M8 8 2 14 8 20 M28 8 34 14 28 20',
+    'tech-angle-spear':'M7 8H30L11 31 M12 21 11 31 21 30 M29 3 35 5 33 12Z',
     'tech-cross-hammer':'M9 31 26 14 M18 7 32 19 36 14 24 3Z M5 24H15 M8 20 4 24 8 28',
     'shotgun-recoil':'M5 32 15 22 25 31 M15 22 10 22 M17 19 31 9 36 13 22 24 M24 24 32 24',
     'rifle-anchor':'M6 29 18 20 9 12 22 5 34 14 22 23 30 34 M18 20H32 M30 18 33 20 30 23',

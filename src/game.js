@@ -1477,8 +1477,17 @@ function drawSwordSlash(effect) {
 
 function drawSpearShot(shot) {
   context.save();
+  const chord=shot.angleReturn;
+  if(chord){
+    // Remaining chord and actual projectile use the same fixed path.
+    context.globalAlpha=.59;
+    context.strokeStyle='#496c66';context.lineWidth=3;context.setLineDash([6,6]);
+    context.beginPath();context.moveTo(shot.x,shot.y);context.lineTo(chord.x,chord.y);context.stroke();
+    context.setLineDash([]);context.globalAlpha=1;
+  }
   context.translate(shot.x, shot.y);
-  context.rotate(Math.atan2(shot.direction.y, shot.direction.x) + (shot.returning ? Math.PI : 0));
+  if(chord)context.rotate(Math.atan2(chord.direction.y,chord.direction.x));
+  else context.rotate(Math.atan2(shot.direction.y, shot.direction.x) + (shot.returning ? Math.PI : 0));
   context.strokeStyle = '#8c653e';
   context.lineWidth = 4;
   context.beginPath();

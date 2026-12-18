@@ -27,6 +27,26 @@ buildUpgradeChoices=function phase11Draft(excluded=new Set()){
   if(context.hurt||context.rescue)return base;
   const optional=base.find(c=>['armor','health','speed'].includes(c.id))||base[0];
   const techniques=phase11TechniqueCards();
+  if(player.weapon==='sword'&&!excluded.has('tech-guard-sword')){
+    techniques.push({id:'tech-guard-sword',name:'守锋截斩',icon:'⌖',rarity:'战技',tag:'停步截招',
+      description:'松开方向片刻，下一次挥剑可截停剑程内正蓄力打你的追兵，只斩这一只并给小鸡留下破绽。每 5 秒一次；狐狸已冲出、隔着障碍或不是冲你来时，仍是普通斩击。',
+      apply:()=>{
+        if(player.weapon==='sword'&&player.phase10ColdPledge&&!player.gunMode&&!player.phase11Technique)
+          player.phase11Technique='tech-guard-sword';
+      }
+    });
+    return techniques;
+  }
+  if(player.weapon==='spear'&&!excluded.has('tech-angle-spear')){
+    techniques.push({id:'tech-angle-spear',name:'牵线回枪',icon:'⌝',rarity:'战技',tag:'走位改回线',
+      description:'主枪飞出去后，向侧面移开约一个半身位，主枪拐向折返时的位置。拐线段最多打两只，伤害略低；直走、没移够或有障碍仍走原线。',
+      apply:()=>{
+        if(player.weapon==='spear'&&player.phase10ColdPledge&&!player.gunMode&&!player.phase11Technique)
+          player.phase11Technique='tech-angle-spear';
+      }
+    });
+    return techniques;
+  }
   if(player.weapon==='hammer'&&!excluded.has('tech-cross-hammer')){
     techniques.push({id:'tech-cross-hammer',name:'侧步横锤',icon:'↔',rarity:'战技',tag:'横移换落点',
       description:'蓄力开始时向狐狸侧面跑，锤圈移向跑动的一侧，统一向外推开狐狸。横锤范围和伤害较小；直走、后退或停住仍砸普通宽圈。',
@@ -40,6 +60,60 @@ buildUpgradeChoices=function phase11Draft(excluded=new Set()){
   return [...techniques,optional].filter(Boolean);
 };
 
+function phase20GuardStance(movement,dt){
+  if(player.phase11Technique!=='tech-guard-sword'||player.gunMode)return;
+  player.phase20GuardStill=movement.x**2+movement.y**2>.08**2?0:
+    Math.min(.24,(player.phase20GuardStill||0)+dt);
+}
+function phase20GuardTarget(){
+  if((player.phase20GuardStill||0)<.22||(player.phase11ReadyAt||0)>elapsed)return null;
+  let best=null,distance=Infinity;
+  for(const f of foxes){
+    if(f.dead||f.health<=0||f.carrying||f.stunnedFor>0||f.phase4gKind==='boss')continue;
+    const dx=player.x-f.x,dy=player.y-f.y,gap=dx*dx+dy*dy;
+    if(gap>=distance||gap>(player.attackRange+(f.radius||14))**2)continue;
+    const arc=f.phase8BruteTell,lock=f.phase4gTelegraph,origin=f.phase4gChargeStart;
+    if(arc){
+      const spec=arc.profile||PHASE8_BRUTE;
+      if(gap>spec.reach**2||dx*arc.dx+dy*arc.dy<Math.sqrt(gap)*Math.cos(spec.arc))continue;
+    }else{
+      if(!lock||!origin||!(f.phase4gMode==='windup'&&f.phase4gKind==='charger'||
+          f.phase4gMode==='stalkTell'&&f.phase4gKind==='stalker'&&!f.phase8PounceTarget))continue;
+      const endX=origin.x+lock.dir.x*lock.length,endY=origin.y+lock.dir.y*lock.length;
+      if(pointSegmentDistance(player.x,player.y,origin.x,origin.y,endX,endY)>
+        (player.radius||18)+(f.radius||14)+7)continue;
+    }
+    if(!phase4jLineClear(player.x,player.y,f.x,f.y,6))continue;
+    distance=gap;best=f;
+  }
+  return best;
+}
+const phase20SwordAttackBase=performSwordAttack;
+performSwordAttack=function phase20SwordAttack(extra=false){
+  if(extra||state!=='playing'||player.gunMode||player.phase11Technique!=='tech-guard-sword')
+    return phase20SwordAttackBase(extra);
+  const target=phase20GuardTarget();
+  if(!target)return phase20SwordAttackBase(extra);
+  const direction=normalized(target.x-player.x,target.y-player.y);
+  const angle=Math.atan2(direction.y,direction.x);
+  player.facing=direction;
+  player.phase20SwordInterceptAt=elapsed;
+  player.phase11ReadyAt=elapsed+5;
+  player.phase11Uses=(player.phase11Uses||0)+1;
+  if(target.phase8BruteTell){
+    target.phase8BruteTell=null;target.phase8BruteReady=elapsed+PHASE8_BRUTE.recovery;
+  }else{
+    target.phase4gMode='recover';target.phase4gClock=0;target.phase4gTelegraph=null;
+    target.phase4gChargeStart=null;target.phase8PounceTarget=null;target.phase4gCooldown=4.2;
+  }
+  target.phase5OpeningUntil=Math.max(target.phase5OpeningUntil||0,elapsed+1.08);
+  // No second slash, armour, invulnerability, or escort credit on the guardian's cut.
+  damageFox(target,player.attackDamage*.72,direction,Math.min(16,player.knockback));
+  phase4lEmit('spear',player.x+direction.x*20,player.y+direction.y*20,{angle,radius:Math.min(61,player.attackRange*.68)});
+  phase4lEmit('breakContact',target.x,target.y,{angle,radius:25});
+  phase5RolePing(target,'守锋截斩','#d0f2fb',null,true);
+  return true;
+};
 function phase11Opening(fox){return phase5Exposed(fox)||fox.stunnedFor>.15;}
 
 const phase11DamageBase=damageFox;
@@ -168,7 +242,16 @@ function phase11EscortDodge(chick,gap,follow) {
 const phase11FieldDraw=drawWorld;
 drawWorld=function phase11DrawWorld(){
   phase11FieldDraw();
-  if(!player?.phase11Technique||player.phase11Technique==='tech-cross-hammer'||player.gunMode||(player.phase11ReadyAt||0)>elapsed)return;
+  if(player?.phase11Technique==='tech-guard-sword'&&!player.gunMode){
+    if((player.phase20GuardStill||0)>=.22&&!(player.phase11ReadyAt>elapsed)){
+      context.save();context.translate(player.x,player.y+22);
+      context.globalAlpha=.72;context.strokeStyle='#e9d5a9';context.lineWidth=1.6;
+      context.beginPath();context.moveTo(-9,2);context.lineTo(-6,7);context.lineTo(6,7);context.lineTo(9,2);context.stroke();
+      context.restore();
+    }
+    return;
+  }
+  if(!player?.phase11Technique||!['tech-riposte','tech-escort'].includes(player.phase11Technique)||player.gunMode||(player.phase11ReadyAt||0)>elapsed)return;
   // The older elite recovery marker is already visible, so don't stamp it
   // twice. Once a technique is ready, add that same symbol to gear-created openings.
   let drawn=0;

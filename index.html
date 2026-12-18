@@ -128,7 +128,7 @@
           <p><b>近径</b>奖 14 金。路短，盯住拦路点，从它侧边回去。</p>
           <p><b>林隙</b>奖 24 金。借掩体甩开两只追兵，可让未现身的援军晚 2 秒，每颗蛋一次。首趟送白装；之后护送伤鸡进院可拿草药（最多省 6 金）。</p>
           <p><b>险滩</b>奖 42 金。星标头狐被击退后同队会散，交蛋多领 12 金，首胜还送小鸡的岔路风旗；不一定要打，包围成形前也能绕过去。</p>
-          <p>同路连送两趟后，狐狸沿足迹封路；继续走会再增一道拦截。交回别路的蛋能让旧足迹淡掉，近径补血不变。</p>
+          <p>同路连送两趟后，狐狸沿足迹封路；继续走会再增一道拦截。送回 4 颗蛋后，一直走近径也会让补给变少。交回别路的蛋能让旧足迹淡掉，并恢复近径补给。</p>
           <p>支线可以不做。要追盗宝狐，跟上方事件箭头；它会移动，小地图不会标出宝箱。</p>
           <h3>看到什么，就怎么躲</h3>
           <dl>
@@ -137,10 +137,11 @@
             <div><dt>铁面狐虚线</dt><dd>交回 5 颗蛋后开始封路。它不吃伤害、每趟只冲一次；横移出虚线或绕到岩石后面。近径足迹太深时，它会从侧面截归路；可停一下，等冲过再跑。</dd></div>
             <div><dt>短点线</dt><dd>伏低的潜行狐多半冲着一只小鸡。让队伍换侧，或趁蓄势打断。</dd></div>
             <div><dt>扩散圆环</dt><dd>号令狐会给附近狐狸提速。打断可以争取撤退时间。</dd></div>
+            <div><dt>后队换阵</dt><dd>后半程顺利清掉多只追兵时，某个原本的普通狐狸会改走冲锋或扑击路线，数量不增加。受重伤或丢鸡后不会继续加压。</dd></div>
           </dl>
           <p><b>脚下金箭头：</b>长枪下一投或步枪下一轮会沿移动方向突进；双箭头是「游龙」的两段位移。装填时先看装填条。</p>
           <h3>想打前排，还是带队撤离？</h3>
-          <p><b>冷兵器专精：</b>让狐狸扑空，见到 ✧ 再贴回去反打；反打战技扫后面的追兵，断后战技优先护小鸡；侧步横锤要在蓄力前横移，范围小一点，但能把狐狸往同一侧推。</p>
+          <p><b>冷兵器专精：</b>让狐狸扑空，见到 ✧ 再贴回去反打；反打战技扫后面的追兵，断后战技优先护小鸡；侧步横锤要在蓄力前横移，把狐狸往同一侧推；牵线回枪则在投出后横移，让主枪走斜线回来。</p>
           <p><b>普通转枪：</b>用射程先清出退路；装填时借岩石拉开。留影步枪可在换弹时留一次交叉火力，但每匣少一轮。护航手铳射程和弹量较小，换来每匣一次近距离截招。退蹬霰弹满膛时后撤开火，少一点火力换一步退路。</p>
           <h3>让小鸡各做一件事</h3>
           <p><b>控住再追：</b>铁壁撞开贴身狐狸，机铳追打破绽。同鸡或分装都行，分装时别散开。冰霜打断蓄势；脉冲还能打断突进。</p>
@@ -191,21 +192,21 @@
     <button id="soundButton" class="sound-button" type="button" aria-label="切换声音" aria-pressed="true">🔊</button>
   </main>
 
-  <script src="./src/game.js?v=152"></script>
+  <script src="./src/game.js?v=153"></script>
   <script src="./src/phase4a-core.js?v=113"></script>
   <script src="./src/phase4a-combat.js?v=140"></script>
   <script src="./src/phase4a-loop.js?v=134"></script>
-  <script src="./src/phase4b-core.js?v=150"></script>
+  <script src="./src/phase4b-core.js?v=151"></script>
   <script src="./src/phase4b-systems.js?v=126"></script>
   <script src="./src/phase4b-guns.js?v=135"></script>
   <script src="./src/phase4c-balance.js?v=116"></script>
   <script src="./src/phase4c-performance.js?v=156"></script>
   <script src="./src/phase4c-progression.js?v=148"></script>
   <script src="./src/phase4d-audio.js?v=138"></script>
-  <script src="./src/phase4d-ui.js?v=118"></script>
+  <script src="./src/phase4d-ui.js?v=119"></script>
   <script src="./src/phase4d2-art.js?v=151"></script>
   <script src="./src/phase4e-scene.js?v=120"></script>
-  <script src="./src/phase4e-spear-growth.js?v=150"></script>
+  <script src="./src/phase4e-spear-growth.js?v=151"></script>
   <script src="./src/phase4e-spear-rifle.js?v=122"></script>
   <script src="./src/phase4e1-performance.js?v=154"></script>
   <script src="./src/phase4e2-progression.js?v=113"></script>
@@ -215,16 +216,16 @@
   <script src="./src/phase4h-events.js?v=145"></script>
   <script src="./src/phase4i-growth.js?v=113"></script>
   <script src="./src/phase4j-terrain.js?v=136"></script>
-  <script src="./src/phase4l-effects.js?v=144"></script>
-  <script src="./src/phase6-routes.js?v=149"></script>
-  <script src="./src/phase6-release.js?v=151"></script>
+  <script src="./src/phase4l-effects.js?v=145"></script>
+  <script src="./src/phase6-routes.js?v=150"></script>
+  <script src="./src/phase6-release.js?v=153"></script>
   <script src="./src/phase8-expedition.js?v=135"></script>
   <script src="./src/phase7-map.js?v=118"></script>
-  <script src="./src/phase5-homecoming.js?v=158"></script>
+  <script src="./src/phase5-homecoming.js?v=162"></script>
   <script src="./src/phase5-gear-data.js?v=157"></script>
   <script src="./src/phase5-arsenal.js?v=146"></script>
   <script src="./src/phase5-arsenal-combat.js?v=159"></script>
-  <script src="./src/phase11-techniques.js?v=153"></script>
+  <script src="./src/phase11-techniques.js?v=154"></script>
   <script src="./src/phase20-ironmask.js?v=1"></script>
   <script src="./src/phase20-ford-signal.js?v=1"></script>
   <script src="./src/phase20-anchor-rifle.js?v=1"></script>

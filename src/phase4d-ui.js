@@ -183,7 +183,7 @@ function stage4dWeaponSummary() {
     ? player.gunArchetype==='revolver' ? (phase14CoverPistol()?'护航手铳':'左轮')
       : player.gunArchetype==='rifle' ? (player.phase20AnchorRifle?'留影步枪':'步枪')
       : player.phase20Recoil?'退蹬霰弹':'霰弹枪'
-    : player.phase11Technique==='tech-cross-hammer'?'侧步横锤':WEAPONS[player.weapon].name;
+    : player.phase11Technique==='tech-cross-hammer'?'侧步横锤':player.phase11Technique==='tech-angle-spear'?'牵线回枪':player.phase11Technique==='tech-guard-sword'?'守锋截斩':WEAPONS[player.weapon].name;
   const routeNames = {
     'sword-ring': '无死角', 'sword-chase': '追光',
     'spear-sun': '贯日', 'spear-dragon': '游龙',

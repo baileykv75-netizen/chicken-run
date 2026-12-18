@@ -534,8 +534,7 @@ drawFox = function drawPhase4gFox(fox) {
   const size=boss?79:kind==='charger'?62:kind==='stalker'?48:54;
   const tall=boss?62:kind==='charger'?47:kind==='stalker'?31:39;
   const tilt=(left?-1:1)*Math.asin(Math.sin(angle))*.28;
-  const ready=typeof stage4d2DrawImage==='function'&&stage4d2DrawImage(
-    key,fox.x,fox.y,size,tall,tilt,left,fox.hitFlash>0?.62:1);
+  const ready=typeof phase20DrawFoxPose==='function'&&phase20DrawFoxPose(key,fox,size,tall,tilt,left,.62);
   context.translate(fox.x, fox.y);
   if(!ready){
     // Asset failure still preserves enemy shape and all attack signs.

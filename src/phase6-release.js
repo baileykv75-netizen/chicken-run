@@ -61,12 +61,12 @@ function phase6Build(){
     if(player.phase20Recoil)return 'recoil-shotgun';
     return 'gun';
   }
-  if(player.phase10ColdPledge)return player.phase11Technique==='tech-cross-hammer'?'cross-hammer':'cold';
+  if(player.phase10ColdPledge)return player.phase11Technique==='tech-cross-hammer'?'cross-hammer':player.phase11Technique==='tech-angle-spear'?'angle-spear':player.phase11Technique==='tech-guard-sword'?'guard-sword':'cold';
   return 'base';
 }
 const PHASE6_BUILD_LABEL={gun:'转枪','cover-pistol':'护航手铳','anchor-rifle':'留影步枪',
-  'recoil-shotgun':'退蹬霰弹','cross-hammer':'侧步横锤',cold:'冷兵器专精',base:'未选分支'};
-const PHASE20_TRIAL_STYLES=Object.freeze({sword:['cover-pistol'],spear:['anchor-rifle'],
+  'recoil-shotgun':'退蹬霰弹','cross-hammer':'侧步横锤','angle-spear':'牵线回枪','guard-sword':'守锋截斩',cold:'冷兵器专精',base:'未选分支'};
+const PHASE20_TRIAL_STYLES=Object.freeze({sword:['cover-pistol','guard-sword'],spear:['anchor-rifle','angle-spear'],
   hammer:['cross-hammer','recoil-shotgun']});
 const phase15BuildCompare=document.querySelector('#phase15BuildCompare');
 const phase15BuildSummary=document.querySelector('#phase15BuildSummary');
@@ -319,6 +319,28 @@ function phase6FinalEscortHint(){
 
 // Only foxes assigned to an egg ambush use these roles. The world, chick
 // following, capture escape, decoys and the regular director remain independent.
+// At the coop, name a tradeoff based on what is useful right now. This
+// never pins an egg or interrupts the player's own route or rescue choice.
+function phase20CoopRouteTip(){
+  if(state!=='playing'||!phase5NearCoop())return '';
+  let near=null,woods=null,ford=null;
+  for(const e of phase5.eggs){
+    if(e.route==='short')near=e;
+    else if(e.route==='cover')woods=e;
+    else if(e.route==='risk')ford=e;
+  }
+  const health=player.health/player.maxHealth,trail=phase20TrailLevel('short');
+  if(near&&health<.58&&phase10RouteSupply('short')>phase10RouteSupply('cover')&&trail<2)
+    return '伤重赶路：①近径 · 回棚补 '+phase10RouteSupply('short')+' HP';
+  if(woods&&trail>=2&&phase20TrailLevel('cover')<2)
+    return '近径足迹暴露：②林隙可甩尾，回来就能淡化足迹';
+  if(woods&&!phase5RunStats.routes.cover&&health>=.58)
+    return '想给小鸡配装备：②林隙 · 首次归巢送白装';
+  if(ford&&phase5.deliveries>=3&&health>=.83&&!phase5.fordSignalUnlocked&&
+     chicks.some(c=>!c.atCoop&&!c.lost&&!c.carriedBy&&c.health>0&&c.equipment?.length))
+    return '小队有余力：③险滩 · 击退头狐可拿风旗';
+  return '';
+}
 function phase6RouteLegend(rescue){
   if(!player || phase5.dropped)return '① 近径 · ② 林隙 · ③ 险滩';
   if(phase5.carried){
@@ -338,6 +360,8 @@ function phase6RouteLegend(rescue){
   if(nearby)return (nearby.landmark?nearby.landmark+' · ':'')+nearby.label+' +'+nearby.bonus+' 金 · '+phase10RouteOffer(nearby)+' · '+nearby.hint;
   const caption=typeof phase7RouteCaption==='function'&&phase7RouteCaption();
   if(caption)return caption;
+  const stationTip=phase20CoopRouteTip();
+  if(stationTip)return stationTip;
   for(const egg of phase5.eggs)if(phase20TrailLevel(egg.route)>=2)
     return egg.label+'足迹暴露 · 换路可甩开，原路仍可突围';
   return '点蛋标记 · ①近径 ②林隙 ③险滩';

@@ -72,7 +72,11 @@ drawChick = function drawStage4d2Chick(chick) {
   }
   const key = awakened ? 'chickAwakened' : 'chick';
   const size = awakened ? 33 : 29;
-  if (!stage4d2DrawImage(key, chick.x, chick.y - 1 + bob, size, size)) stage4d2DrawChickFallback(chick);
+  const brace=!chick.atCoop&&chick.phase20FirePoseUntil>elapsed?
+    Math.min(1,(chick.phase20FirePoseUntil-elapsed)/.12):0;
+  const kickX=brace?(chick.phase20FireX||0)*brace:0,kickY=brace?(chick.phase20FireY||0)*brace:0;
+  if (!stage4d2DrawImage(key,chick.x-kickX*3,chick.y-1+bob-kickY*1.8,
+    size*(1+brace*.04),size*(1-brace*.06),kickX*-.13)) stage4d2DrawChickFallback(chick);
   if ((chick.protectedFor || 0) > 0) {
     context.save();
     context.strokeStyle = 'rgba(118,188,255,.75)';
@@ -84,6 +88,16 @@ drawChick = function drawStage4d2Chick(chick) {
   }
 };
 
+// Reweight the original hit blink into a short visible body reaction. The one
+// cached sprite draw still carries the outline; no extra stroke/tint pass.
+function phase20DrawFoxPose(key,fox,widthValue,heightValue,tilt,left,legacyAlpha){
+  if(!(fox.hitFlash>0&&fox.phase20Pose>0))
+    return stage4d2DrawImage(key,fox.x,fox.y,widthValue,heightValue,tilt,left,fox.hitFlash>0?legacyAlpha:1);
+  const recoil=Math.min(1,fox.hitFlash/.114)*fox.phase20Pose;
+  const dx=(fox.phase20PoseX||0)*recoil,dy=(fox.phase20PoseY||0)*recoil;
+  return stage4d2DrawImage(key,fox.x+dx*2.2,fox.y+dy*1.35,
+    widthValue*(1+recoil*.047),heightValue*(1-recoil*.065),tilt+.06*dx,left,1-recoil*.10);
+}
 const stage4d2DrawFoxFallback = drawFox;
 drawFox = function drawStage4d2Fox(fox) {
   if (fox.dead || fox.health <= 0) return;
@@ -94,8 +108,8 @@ drawFox = function drawStage4d2Fox(fox) {
   const key = fox.type === 'swift' ? 'foxSwift' : fox.type === 'brute' ? 'foxBrute' : 'foxNormal';
   const widthValue = fox.type === 'brute' ? 57 : fox.type === 'swift' ? 49 : 51;
   const heightValue = fox.type === 'brute' ? 44 : 36;
-  const alpha = fox.hitFlash > 0 ? 0.55 : 1;
-  const drawn=stage4d2DrawImage(key, fox.x, fox.y, widthValue, heightValue, (Math.cos(angle)<0?-1:1)*Math.asin(Math.sin(angle))*.28, Math.cos(angle)<0, alpha);
+  const left=Math.cos(angle)<0;
+  const drawn=phase20DrawFoxPose(key,fox,widthValue,heightValue,(left?-1:1)*Math.asin(Math.sin(angle))*.28,left,.55);
   if(!drawn)stage4d2DrawFoxFallback(fox);
 
   // Two small tracks identify the foxes actually running on the call's

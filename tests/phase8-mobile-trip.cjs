@@ -103,7 +103,17 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   assert.deepEqual(got,{safe:2,touch:false,x:0,y:0,gear:kit});
 
   // Start fresh so a late trip reward cannot open the upgrade UI mid-gesture.
-  await page.locator('#pauseButton').tap();
+  // A fox already in flight can finish a kill between closing the shop
+  // and a touch click. Resolve genuine drafted upgrades before pausing, not
+  // with a state override or a 30-second wait on a hidden restart button.
+  for(let attempt=0;attempt<7;attempt++){
+    const current=await page.evaluate(()=>state);
+    if(current==='paused')break;
+    if(current==='upgrading')await page.locator('#upgradeChoices button').first().tap({timeout:4000});
+    else if(current==='playing')await page.locator('#pauseButton').tap({timeout:4000});
+    else assert.fail('unexpected coop-to-pause state '+current);
+  }
+  assert.equal(await page.evaluate(()=>state),'paused','touch pause did not open after pending upgrade');
   await page.locator('#restartFromPauseButton').tap();
   assert.equal(await page.evaluate(()=>state==='playing'&&phase5.runs===0),true);
   // A second finger on empty ground must not steal the moving thumb's stick.

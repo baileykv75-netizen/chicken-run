@@ -30,7 +30,7 @@ const {resolve}=require('node:path');
        Object.assign(player,{x,y,phase8Vx:vx,phase8Vy:vy,phase10Ammo:ammo,phase10ReloadAt:elapsed-1,phase20Recoil:mod,invulnerableFor:0});
        phase4j.solids=wall?[{x:x-40,y,r:19,kind:'rock'}]:[];phase4j.mud=[];phase4jInvalidateGeometry();
        const a=f(x+94,y),b=f(x+103,y+66);
-       foxes=[a,b];phase4lEffects=[];updateCamera(0,true);updateHud();
+       foxes=[a,b];phase4lEffects=[];updateCamera(0,true);updateHud(true);
        const before=ui.weaponName.textContent;
        const used=player.phase20RecoilUses||0,ok=performWeaponAttack();
        const ray=stage4bGunShots.at(-1),flare=phase4lEffects.find(e=>!e.impact&&e.kind==='shot');
