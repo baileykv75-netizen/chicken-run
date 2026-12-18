@@ -270,6 +270,9 @@ function phase6UIFrame(){
   // An active, unavoidable-by-damage lane has its own clock. It should not
   // disappear because another fox just triggered a line or the egg dropped.
   const fixedLane=playing&&typeof phase20MaskWarning==='function'&&phase20MaskWarning();
+  // On touch layouts the arrival banner and this caption share a slot.
+  // Give the live lane the slot without deleting or restarting the banner.
+  phase6Legend.classList.toggle('has-mask-warning',!!fixedLane);
   const label=fixedLane||(phase6.tacticImmediate&&tactic)||captureChoice||tactic||finalHint||((deferFallen||finalRoute)&&phase7RouteCaption())||help||herbArrival||lagHint||phase6RouteLegend(rescue);
   if(phase6Legend.hidden===playing)phase6Legend.hidden=!playing;
   if(phase6Legend.textContent!==label)phase6Legend.textContent=label;

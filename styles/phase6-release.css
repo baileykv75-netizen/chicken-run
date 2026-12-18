@@ -105,7 +105,9 @@
     animation:none;transform:none;
   }
   #waveNotice::before,#waveNotice::after {display:none}
-  #phase6Legend:has(~#waveNotice:not(.hidden)) {visibility:hidden}
+  #phase6Legend:not(.has-mask-warning):has(~#waveNotice:not(.hidden)) {visibility:hidden}
+  #phase6Legend.has-mask-warning {opacity:1;color:#561e19;background:#f6e2cc}
+  #phase6Legend.has-mask-warning~#waveNotice {visibility:hidden}
 }
 
 @media (orientation:landscape) and (max-height:460px) and (max-width:844px) and (pointer:coarse) {
