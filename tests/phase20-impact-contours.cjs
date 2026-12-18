@@ -90,7 +90,11 @@ const {resolve}=require('node:path');
     {rotary:'edge',frost:'clamp',hammer:'crush',guardian:'point'});
   assert.deepEqual(Object.values(main).map(x=>x.palette),['escortSteel','escortControl','escortHeavy','hit']);
   assert.equal(main.frost.normal.closePath,4,'two jaws per silhouette fill');
-  assert.equal(main.frost.lean.closePath,2,'two jaws survive liquid/lean mode');
+  assert.equal(main.frost.lean.closePath,2,'two jaws survive lightweight rendering');
+  for(const kind of ['rotary','frost','hammer']){
+    assert.equal(main[kind].lean.stroke,0,kind+' needs only its real silhouette in crowd/flow mode');
+    assert.ok(main[kind].normal.stroke>0,kind+' keeps contact fragments in ordinary rendering');
+  }
   for(const [k,v] of Object.entries(main)){
    assert.equal(v.hp,81);assert.equal(v.emptyUnchanged,true);
    assert.equal(v.normal.fill,2);assert.equal(v.lean.fill,1);

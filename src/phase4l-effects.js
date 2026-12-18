@@ -46,10 +46,20 @@ function phase4lEmit(kind,x,y,options={}) {
       const prior=phase4lEffects[i];
       if(prior.age>.065)break;
       if(prior.kind!==kind||(prior.x-x)**2+(prior.y-y)**2>=12**2)continue;
-      // A muzzle flash isn't a hit, and a chick's independent impact should
-      // still read when it lands the same frame as the guardian.
-      if(prior.impact?.family!==impact?.family||!!prior.impact!==!!impact)continue;
-      if(impact&&impact.force>(prior.impact.force||0))prior.impact=impact;
+      // Coalesce pellets and equivalent contacts, not another role's
+      // readable silhouette on the same fox (nor a muzzle flash with a hit).
+      const before=prior.impact;
+      if(!!before!==!!impact)continue;
+      if(impact){
+        if(before.family!==impact.family||before.palette!==impact.palette||before.shape!==impact.shape)continue;
+        if(impact.force>(before.force||0)){
+          // Carry the chosen impact's own geometry, but do not restart its
+          // lifetime or seed; frequent same-style pellets still cost one cue.
+          prior.impact=impact;
+          prior.x=x;prior.y=y;prior.angle=options.angle||0;
+          prior.radius=Math.max(8,Math.min(options.radius||35,150));
+        }
+      }
       return false;
     }
   }
@@ -170,8 +180,12 @@ function phase4lDrawEffect(e) {
     if(e.impact){
       // Paint a distinct contact mark and fewer fragments to keep the per-hit
       // draw budget close to the old spark, even during full auto bursts.
-      phase4lBurst(context,e,pal,lean?1:e.impact.force>=1.45?5:4,radius,t,
-        e.impact.shape==='edge'?1.18:2.18,e.angle);
+      // A crowded/flow frame keeps both companion silhouettes. The extra
+      // fragment is decoration; paint just the real contact for each chick.
+      if(!lean||e.impact.family!=='escort'){
+        phase4lBurst(context,e,pal,lean?1:e.impact.force>=1.45?5:4,radius,t,
+          e.impact.shape==='edge'?1.18:2.18,e.angle);
+      }
       phase20PaintContact(e,pal,t,lean);
       context.restore();
       return;

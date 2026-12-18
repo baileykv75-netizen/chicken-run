@@ -32,6 +32,32 @@ const {resolve}=require('node:path');
     phase4lEmit('shot',steel.x,steel.y,{angle:0});
     phase4lEmit('shot',steel.x,steel.y,{angle:0,impact:{family:'guardian',force:1,palette:'gun',shape:'edge'}});
     const separateMuzzle=phase4lEffects.length===prior+2;
+    function sameTarget(order){
+      phase4lEffects=[];
+      const f=foe(player.x+42,player.y+34);
+      for(const gear of order){
+        const cold=gear==='frost';
+        phase10GearContext=gear;
+        phase5Deal(chick,f,cold?23:15,0,cold?.35:0,cold?{x:f.x,y:f.y+80}:{x:f.x-80,y:f.y});
+      }
+      phase10GearContext=null;
+      return {health:f.health,stun:f.stunnedFor,
+        marks:phase4lEffects.map(e=>[e.impact.palette,e.impact.shape,e.angle])};
+    }
+    const steelThenFrost=sameTarget(['rotary','frost']),frostThenSteel=sameTarget(['frost','rotary']);
+    phase4lEffects=[];
+    const dx=player.x+32,dy=player.y+18;
+    const emit=(x,y,angle,radius,force,shape='edge')=>
+      phase4lEmit('hit',x,y,{angle,radius,impact:{family:'escort',palette:'escortSteel',shape,force}});
+    emit(dx,dy,.25,20,1);
+    phase4lEffects[0].age=.012;const seed=phase4lEffects[0].seed;
+    emit(dx+2,dy+2,.9,35,1.7);
+    emit(dx+3,dy+4,-1,27,1.48);
+    const rep=phase4lEffects[0];
+    const duplicate={n:phase4lEffects.length,stableSeed:rep.seed===seed,
+      representative:[rep.impact.force,rep.x-dx,rep.y-dy,rep.angle,rep.radius,rep.age]};
+    emit(dx+2,dy+2,0,31,1,'point');
+    const shapeSeparate=phase4lEffects.length===2;
     phase4lEffects=[];
     phase4lEmit('warning',player.x,player.y);
     phase4lEmit('hatch',player.x,player.y);
@@ -54,11 +80,16 @@ const {resolve}=require('node:path');
     const normal=paint(false),light=paint(true);
     for(let i=0;i<150;i++)phase4lEmit('hit',player.x+(i%9)*22,player.y+55+Math.floor(i/9)*15,
       {impact:{family:'escort',force:1,palette:'escortSteel',shape:'point'}});
-    return {impact,harmless,separateMuzzle,normal,light,cap:phase4lQualityCap(),live:phase4lEffects.length,
+    return {impact,harmless,separateMuzzle,steelThenFrost,frostThenSteel,duplicate,shapeSeparate,normal,light,cap:phase4lQualityCap(),live:phase4lEffects.length,
        warnings:phase4lEffects[0]===warning&&phase4lEffects[1]===hatch,damage:[steel.health,ice.health]};
   });
   assert.deepEqual(info.impact.map(i=>[i.family,i.palette]),[['escort','escortSteel'],['escort','escortControl'],['guardian','hit']]);
   assert.deepEqual(info.damage,[72,72]);assert.equal(info.harmless,true);assert.equal(info.separateMuzzle,true);
+  const steel=['escortSteel','edge',0],frost=['escortControl','clamp',-Math.PI/2];
+  assert.deepEqual(info.steelThenFrost,{health:62,stun:.35,marks:[steel,frost]},'same-target rotary then damaging frost both read');
+  assert.deepEqual(info.frostThenSteel,{health:62,stun:.35,marks:[frost,steel]},'same-target damaging frost then rotary both read');
+  assert.deepEqual(info.duplicate,{n:1,stableSeed:true,representative:[1.7,2,2,.9,35,.012]});
+  assert.equal(info.shapeSeparate,true);
   assert.ok(info.light[0]<info.normal[0]&&info.light[1]<info.normal[1]&&info.light[1]>0);
   assert.equal(info.cap,info.live);assert.equal(info.warnings,true);assert.deepEqual(errors,[]);
   console.log('Real hit routines distinguish chick steel, ice, guardian, no damage no contact, light/crowd limits preserve warnings',info);
