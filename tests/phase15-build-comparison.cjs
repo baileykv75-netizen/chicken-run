@@ -33,7 +33,9 @@ const {pathToFileURL}=require('node:url');
    assert.equal(await compare.isVisible(),true);
    assert.equal(await compare.getAttribute('open'),null);
    assert.equal(await page.evaluate(()=>document.activeElement.id),'resultTitle');
-   assert.equal(await summary.innerText(),'同图换打法：试试'+choices[weapon][0][0]);
+   const signatures={sword:{cold:'守锋截斩',gun:'护航手铳'},spear:{cold:'牵线回枪',gun:'留影步枪'},
+      hammer:{cold:'侧步横锤',gun:'退蹬霰弹'}}[weapon];
+   assert.equal(await summary.innerText(),'同图换打法：试试'+signatures.gun);
    for(const id of ['phase6Replay','restartButton','phase15BuildSummary']){
      await page.keyboard.press('Tab');
      assert.equal(await page.evaluate(()=>document.activeElement.id),id);
@@ -70,6 +72,9 @@ const {pathToFileURL}=require('node:url');
      },id);
      assert.match(preview,new RegExp(label));
      assert.match(await page.locator('#resultBest').innerText(),new RegExp(label+' · 用时 03:03'));
+     const twin=choices[weapon].find(([,key])=>key!==id);
+     const twinSeen=await page.evaluate(key=>Number.isFinite(phase6ReadRecords(PHASE6_STYLE_RECORDS)['FARM-PLANS:'+phase6.weapon+':'+key]),twin[1]);
+     assert.equal(await summary.innerText(),twinSeen?'查看本图各流派纪录':'同图换打法：试试'+twin[0]);
      await summary.click();
      assert.equal(await compare.locator('[aria-current=true] dt').innerText(),label);
      const bests=await page.evaluate(()=>phase6ReadRecords(PHASE6_STYLE_RECORDS));

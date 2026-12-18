@@ -72,6 +72,17 @@ const PHASE6_BUILD_LABEL={gun:'转枪','cover-pistol':'护航手铳','anchor-rif
   'recoil-shotgun':'退蹬霰弹','cross-hammer':'侧步横锤','angle-spear':'牵线回枪','guard-sword':'守锋截斩',cold:'冷兵器专精',base:'未选分支'};
 const PHASE20_TRIAL_STYLES=Object.freeze({sword:['cover-pistol','guard-sword'],spear:['anchor-rifle','angle-spear'],
   hammer:['cross-hammer','recoil-shotgun']});
+const PHASE20_GUN_TRIALS=new Set(['gun','cover-pistol','anchor-rifle','recoil-shotgun']);
+function phase20NextBuildTrial(current,trials,recorded){
+  const gun=PHASE20_GUN_TRIALS.has(current);
+  const unplayed=kind=>kind!==current&&!recorded(kind);
+  if(current==='base')return trials.find(unplayed)||['cold','gun'].find(unplayed);
+  // Offer a genuinely different rhythm first, rather than “try cold”
+  // to someone who just finished with a named cold technique.
+  const opposite=gun?'cold':'gun';
+  return trials.find(kind=>unplayed(kind)&&PHASE20_GUN_TRIALS.has(kind)!==gun)||
+    trials.find(unplayed)||(unplayed(opposite)?opposite:undefined);
+}
 const phase15BuildCompare=document.querySelector('#phase15BuildCompare');
 const phase15BuildSummary=document.querySelector('#phase15BuildSummary');
 const phase15BuildTimes=document.querySelector('#phase15BuildTimes');
@@ -115,11 +126,12 @@ function phase15ClearBuildCompare(){
   phase15BuildSummary.textContent='';
 }
 function phase15ShowBuildCompare(current){
-  const styles=['cold','gun',...(PHASE20_TRIAL_STYLES[phase6.weapon]||[])];
+  const trials=PHASE20_TRIAL_STYLES[phase6.weapon]||[];
+  const styles=['cold','gun',...trials];
   const records=phase6ReadRecords(phase6StyleStorage());
   const prefix=phase6.seed+':'+phase6.weapon+':';
   const recorded=style=>Number.isFinite(records[prefix+style])&&records[prefix+style]>0;
-  const next=styles.find(style=>style!==current&&!recorded(style));
+  const next=phase20NextBuildTrial(current,trials,recorded);
   phase15BuildCompare.open=false;
   phase15BuildSummary.textContent=next?'同图换打法：试试'+PHASE6_BUILD_LABEL[next]:'查看本图各流派纪录';
   phase15BuildTimes.replaceChildren(...styles.map(style=>{
