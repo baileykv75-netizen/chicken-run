@@ -155,12 +155,40 @@ function performRifleAttack() {
   return true;
 }
 
+// Optional spacing conversion. Recoil competes with a normal wide first
+// shell: no invulnerability, bonus shell, contact damage, or wall traversal.
+const PHASE20_RECOIL_CARD='shotgun-recoil';
+function phase20RecoilReady(){
+  return player?.gunMode&&player.gunArchetype==='shotgun'&&player.phase20Recoil&&
+    (player.phase10Ammo===PHASE10_GUN_LOAD.shotgun.rounds||
+     player.phase10Ammo===0&&elapsed>=(player.phase10ReloadAt||0));
+}
+function phase20RecoilStep(target,d){
+  if(!phase20RecoilReady()||distanceSquared(player,target)>116**2)return null;
+  const vx=player.phase8Vx||0,vy=player.phase8Vy||0;
+  const away=-d.x*vx-d.y*vy,cross=Math.abs(d.x*vy-d.y*vx);
+  if(away<62||away<cross*1.1)return null;
+  const x=player.x,y=player.y,trial={x,y},r=player.radius||18;
+  // A real step shortened by mud or geometry; stay out of a forced sidestep.
+  phase4jMoveEntity(trial,x-d.x*49,y-d.y*49,r);
+  const backwards=-d.x*(trial.x-x)-d.y*(trial.y-y);
+  const drift=Math.abs(d.x*(trial.y-y)-d.y*(trial.x-x));
+  if(backwards<25||drift>13)return null;
+  return {x,y,backX:trial.x,backY:trial.y,at:elapsed};
+}
+function phase20RecoilCard(){
+  return {id:PHASE20_RECOIL_CARD,icon:'↙',rarity:'改装',name:'改装：退蹬霰弹',
+    description:'满膛首轮时，面前有近敌且你正向后跑，可借后坐多退一步。代价是这轮散射更窄、伤害更低。不够空间、侧跑或第二轮仍是普通霰弹。没有无敌。',
+    apply:()=>{if(player.gunMode&&player.gunArchetype==='shotgun')player.phase20Recoil=true;}};
+}
 function performShotgunAttack() {
   const shotgunRange = Math.max(145, player.slamRadius * 1.55);
   const target = phase10GunTarget(shotgunRange);
   if (!target) return false;
   const direction = normalized(target.x - player.x, target.y - player.y);
   const facingAngle = Math.atan2(direction.y, direction.x);
+  const recoil=phase20RecoilStep(target,direction);
+  const spread=recoil ? .47 : .72, strength=recoil ? .70 : 1;
   let hitAny = false;
   for (const fox of foxes) {
     if (fox.dead || fox.health <= 0) continue;
@@ -170,9 +198,9 @@ function performShotgunAttack() {
     if (distance > shotgunRange + fox.radius) continue;
     let difference = Math.atan2(dy, dx) - facingAngle;
     difference = Math.atan2(Math.sin(difference), Math.cos(difference));
-    if (Math.abs(difference) > 0.72 || !phase10VisibleFoe(fox)) continue;
+    if (Math.abs(difference) > spread || !phase10VisibleFoe(fox)) continue;
     const falloff = clamp(1 - distance / (shotgunRange * 1.45), 0.55, 1);
-    damageFox(fox, player.attackDamage * 0.92 * falloff, normalized(dx, dy), player.knockback * 1.15, player.stunDuration * 0.55);
+    damageFox(fox, player.attackDamage * 0.92 * falloff*strength, normalized(dx, dy), player.knockback * 1.15, player.stunDuration * 0.55);
     hitAny = true;
   }
   player.facing = direction;
@@ -193,7 +221,12 @@ function performShotgunAttack() {
     });
   }
   stage4bGunShots.push({ x1: player.x, y1: player.y, x2: player.x + direction.x * trace, y2: player.y + direction.y * trace, life: 0.16, kind: 'shotgun' });
-  cameraShake = Math.max(cameraShake, 6);
+  if(recoil&&hitAny&&state==='playing'){
+    player.x=recoil.backX;player.y=recoil.backY;
+    player.phase20RecoilOrigin=recoil;player.phase20RecoilUses=(player.phase20RecoilUses||0)+1;
+    phase5RolePing(player,'退蹬 · 让出身位','#eeddb4',null,true);
+  }
+  cameraShake = Math.max(cameraShake, recoil?4:6);
   playTone(125, 0.1, 0.06, 'square');
   return hitAny;
 }
@@ -257,7 +290,7 @@ weaponUpgrades = function stage4bGunUpgrades() {
     if(player.level>=8&&!hurt&&!rescue&&!phase20AnchorRifle())upgrades.push(phase20AnchorCard());
     return upgrades;
   }
-  return [
+  const options=[
     {
       id: 'shotgun-caliber', icon: '💣', name: '加重霰弹',
       description: '霰弹伤害提高 18%，击退提高 20%',
@@ -274,6 +307,9 @@ weaponUpgrades = function stage4bGunUpgrades() {
       apply: () => { player.stunDuration += 0.32; },
     },
   ];
+  const {hurt,rescue}=stage4bDraftContext();
+  if(player.level>=8&&!hurt&&!rescue&&!player.phase20Recoil)options.push(phase20RecoilCard());
+  return options;
 };
 
 function performGunAttack() {
@@ -398,7 +434,7 @@ function phase13DrawReload(){
     // Compact displays hide the weapon title. Keep the ready mark beside
     // the same feet as the reload bar, without another menu or HUD row.
     const anchor=phase20AnchorIndicator();
-    if(anchor||phase14CoverIndicator()){
+    if(anchor||phase14CoverIndicator()||phase20RecoilReady()){
       const x=Math.round(player.x),y=Math.round(player.y)+40;
       context.save();
       context.fillStyle=anchor?'#c8e3d9':'#e4d19a';context.strokeStyle='#524939';context.lineWidth=1.5;
@@ -434,7 +470,8 @@ updateHud = function updateStage4bHud() {
     if(ui.weaponName.textContent!==label)ui.weaponName.textContent=label;
   } else {
     ui.weaponIcon.textContent = '💥';
-    ui.weaponName.textContent = '霰弹 · '+stateText;
+    const label=(player.phase20Recoil?'退蹬霰弹':'霰弹')+' · '+stateText+(phase20RecoilReady()?' ◇':'');
+    if(ui.weaponName.textContent!==label)ui.weaponName.textContent=label;
   }
 };
 

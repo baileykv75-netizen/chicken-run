@@ -298,7 +298,7 @@ function buildUpgradeChoices(excludedIds = new Set()) {
 
   // A weapon, a build direction and a practical escape/recovery option. A
   // reroll exhausts unseen cards across all pools before reusing *any* pick.
-  const prototype=weapons.find(c=>c.id==='revolver-cover'||c.id==='rifle-anchor');
+  const prototype=weapons.find(c=>c.id==='revolver-cover'||c.id==='rifle-anchor'||c.id==='shotgun-recoil');
   const refitWindow=prototype&&(player.level-8)%3===0&&!used.has(prototype.id);
   take(refitWindow?prototype:randomFrom(fresh(weapons).filter(c=>c!==prototype)));
   const options = fresh(mechanisms);
@@ -444,6 +444,7 @@ function stage4bCardInfo(card) {
       return stat('范围',delta('索敌',before,next,' 步'),phase14CoverPistol(p)?
         '更早锁定逼近的狐狸；每轮仍最多锁定 3 只，截招距离不变。':'更早锁定两侧逼近的狐狸，不增加锁定数量。');
     }
+    case 'shotgun-recoil': return stat('取舍 · 后退','满膛首轮可退蹬 · 这轮弹势变窄',detail);
     case 'rifle-anchor': return stat('取舍 · 换位','每匣 3 → 2 轮 · 首轮可错角',detail);
     case 'rifle-pierce': return stat('穿透', delta('穿透', p.maxPierce, p.maxPierce + 2, ' 只'), '让追兵排成一线，一次穿过更多目标。');
     case 'rifle-bolt': return stat('快攻', interval(0.87, 0.28), '缩短攻击间隔，最低 0.28 秒。');
@@ -469,6 +470,7 @@ function stage4bCardArt(id) {
   if (id === 'brucie') return '<img alt="" src="./assets/sprites/brucie.svg">';
   const paths = {
     'tech-cross-hammer':'M9 31 26 14 M18 7 32 19 36 14 24 3Z M5 24H15 M8 20 4 24 8 28',
+    'shotgun-recoil':'M5 32 15 22 25 31 M15 22 10 22 M17 19 31 9 36 13 22 24 M24 24 32 24',
     'rifle-anchor':'M6 29 18 20 9 12 22 5 34 14 22 23 30 34 M18 20H32 M30 18 33 20 30 23',
     'knife-shield':'M20 5 34 10 32 22Q30 30 20 35Q9 30 8 22L6 10Z M20 10V30M12 17H28',
     armor:'M20 5 34 10 32 22Q30 30 20 35Q9 30 8 22L6 10Z M12 15 20 20 28 15 M13 22 20 26 27 22',

@@ -39,13 +39,16 @@ function phase5Debrief(won){
   const gear=contribution?'小队贡献：'+contribution:'';
   const technique=player.phase11Uses&&typeof PHASE11_RIPOSTE!=='undefined'?
     '战技：'+(player.phase11Technique==='tech-cross-hammer'?'侧步横锤':player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':
-    phase14CoverPistol()?'护航手铳：截招 '+(player.phase14CoverUses||0)+' 次':'';
+    phase14CoverPistol()?'护航手铳：截招 '+(player.phase14CoverUses||0)+' 次':
+    player.phase20AnchorRifle?'留影步枪：错角命中 '+(player.phase20AnchorFlanks||0)+' 次':
+    player.phase20Recoil?'退蹬霰弹：后撤 '+(player.phase20RecoilUses||0)+' 次':'';
   const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
     (phase5DebriefEntry.gearLost?' · 损失装备 '+phase5DebriefEntry.gearLost+' 件':'');
   const tactic=phase5RunStats.brokenPacks||phase5RunStats.ralliedPacks?
     '险滩节奏：打散 '+phase5RunStats.brokenPacks+' 队 · 敌方号令 '+phase5RunStats.ralliedPacks+' 次':'';
   const hit=phase5DebriefEntry.lastImpact?.pattern;
-  const hint=won?'':hit==='冲锋'?'最后一击是冲锋：看到地上的长线时横向撤开，别沿线往后跑。':
+  const hint=won?'':hit==='铁面封路'?'最后一击是铁面狐封路：横着跑出虚线，或用岩石挡住路线；再强的武器也不能截停它。':
+    hit==='冲锋'?'最后一击是冲锋：看到地上的长线时横向撤开，别沿线往后跑。':
     hit==='扑击'?'最后一击是扑击：狐狸伏低后只扑向原位置，换侧即可躲开。':
     hit==='重撞'?'最后一击是重撞：别贴着蛮力狐，看到赭色扇面就从侧边绕开。':
     phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':

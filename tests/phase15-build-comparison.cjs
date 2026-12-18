@@ -7,6 +7,8 @@ const {pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
  try{
+  const choices={sword:[['护航手铳','cover-pistol']],spear:[['留影步枪','anchor-rifle']],
+    hammer:[['侧步横锤','cross-hammer'],['退蹬霰弹','recoil-shotgun']]};
   for(const [width,height,weapon] of [[320,568,'sword'],[568,320,'sword'],[844,390,'spear'],[1366,768,'hammer']]){
    const page=await browser.newPage({viewport:{width,height},offline:true,hasTouch:width<900,isMobile:width<900});
    const faults=[],requests=[];
@@ -31,7 +33,7 @@ const {pathToFileURL}=require('node:url');
    assert.equal(await compare.isVisible(),true);
    assert.equal(await compare.getAttribute('open'),null);
    assert.equal(await page.evaluate(()=>document.activeElement.id),'resultTitle');
-   assert.equal(await summary.innerText(),weapon==='sword'?'同图换打法：试试护航手铳':'查看本图各流派纪录');
+   assert.equal(await summary.innerText(),'同图换打法：试试'+choices[weapon][0][0]);
    for(const id of ['phase6Replay','restartButton','phase15BuildSummary']){
      await page.keyboard.press('Tab');
      assert.equal(await page.evaluate(()=>document.activeElement.id),id);
@@ -39,7 +41,7 @@ const {pathToFileURL}=require('node:url');
    await page.keyboard.press('Enter');
    assert.notEqual(await compare.getAttribute('open'),null);
    const data=await compare.locator('dl div').evaluateAll(rows=>rows.map(r=>[r.querySelector('dt').textContent,r.querySelector('dd').textContent,r.getAttribute('aria-current')]));
-   assert.deepEqual(data,[['冷兵器专精','03:41','true'],['转枪','03:14',null],...(weapon==='sword'?[['护航手铳','尚未通关',null]]:[])]);
+   assert.deepEqual(data,[['冷兵器专精','03:41','true'],['转枪','03:14',null],...choices[weapon].map(([title])=>[title,'尚未通关',null])]);
    const end=await page.evaluate(()=>({overflow:document.querySelector('#phase15BuildCompare').scrollWidth>document.querySelector('#phase15BuildCompare').clientWidth+1,legacy:phase6ReadRecords(PHASE6_LEGACY_RECORDS)}));
    assert.deepEqual(end,{overflow:false,legacy:{['FARM-PLANS:'+weapon]:221}});
    await page.locator('#phase6Replay').click();
@@ -47,8 +49,37 @@ const {pathToFileURL}=require('node:url');
    assert.equal(await page.locator('#phase6Seed').inputValue(),'FARM-PLANS');
    assert.equal(await compare.isVisible(),false);
    await page.locator('#startButton').click();
-   await page.evaluate(()=>{player.health=0;finishGame();});
+   await page.evaluate(()=>{phase8RecordHit(27,'铁面封路',{phase6Route:'risk'});player.health=0;finishGame();});
    assert.equal(await compare.isVisible(),false);
+   assert.match(await page.locator('#resultText').innerText(),/铁面狐封路.+横着跑出虚线/);
+   await page.locator('#restartButton').click();
+   await page.locator('#startButton').click();
+   for(const [label,id] of choices[weapon]){
+     const preview=await page.evaluate(key=>{
+       if(key==='cross-hammer'){
+          player.phase10ColdPledge=true;player.phase11Technique='tech-cross-hammer';
+       }else{
+          activateGunWorldline();
+          if(key==='anchor-rifle')phase20AnchorCard().apply();
+          if(key==='recoil-shotgun')phase20RecoilCard().apply();
+          if(key==='cover-pistol')player.phase14CoverPistol=true;
+       }
+       const name=stage4dWeaponSummary();
+       elapsed=183;phase5Victory();
+       return name;
+     },id);
+     assert.match(preview,new RegExp(label));
+     assert.match(await page.locator('#resultBest').innerText(),new RegExp(label+' · 用时 03:03'));
+     await summary.click();
+     assert.equal(await compare.locator('[aria-current=true] dt').innerText(),label);
+     const bests=await page.evaluate(()=>phase6ReadRecords(PHASE6_STYLE_RECORDS));
+     assert.equal(bests['FARM-PLANS:'+weapon+':'+id],183);
+     assert.equal(bests['FARM-PLANS:'+weapon+':cold'],221);
+     assert.equal(bests['FARM-PLANS:'+weapon+':gun'],194);
+     console.log('Independent build record',weapon,id,183);
+     await page.locator('#phase6Replay').click();
+     await page.locator('#startButton').click();
+   }
    assert.deepEqual(faults,[]);assert.deepEqual(requests,[]);
    console.log('Same-map builds',width,weapon,JSON.stringify(data));
    await page.close();

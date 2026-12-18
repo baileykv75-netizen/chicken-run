@@ -269,7 +269,9 @@ performWeaponAttack=function phase4lWeaponAttack(){
     if(player.gunMode) {
       if(player.phase20LastAnchorShotAt===elapsed)return ok;
       const gun=player.gunArchetype||'revolver';
-      phase4lEmit('shot',player.x+d.x*23,player.y+d.y*23,
+      const step=player.phase20RecoilOrigin;
+      const origin=step?.at===elapsed?step:player;
+      phase4lEmit('shot',origin.x+d.x*23,origin.y+d.y*23,
         {angle:a,radius:gun==='shotgun'?34:23});
     }else if(player.weapon==='sword'){
       phase4lEmit('slash',player.x+d.x*18,player.y+d.y*18,{angle:a,radius:Math.min(84,player.attackRange*.72)});

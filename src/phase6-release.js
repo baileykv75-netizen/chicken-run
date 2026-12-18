@@ -54,8 +54,20 @@ function phase6SaveBest(storage,key,seconds){
   }
 }
 // An optional refit changes the tradeoff, not the legacy per-weapon fastest time.
-const phase6Build=()=>player.gunMode?(phase14CoverPistol()?'cover-pistol':'gun'):player.phase10ColdPledge?'cold':'base';
-const PHASE6_BUILD_LABEL={gun:'转枪','cover-pistol':'护航手铳',cold:'冷兵器专精',base:'未选分支'};
+function phase6Build(){
+  if(player.gunMode){
+    if(phase14CoverPistol())return 'cover-pistol';
+    if(player.phase20AnchorRifle)return 'anchor-rifle';
+    if(player.phase20Recoil)return 'recoil-shotgun';
+    return 'gun';
+  }
+  if(player.phase10ColdPledge)return player.phase11Technique==='tech-cross-hammer'?'cross-hammer':'cold';
+  return 'base';
+}
+const PHASE6_BUILD_LABEL={gun:'转枪','cover-pistol':'护航手铳','anchor-rifle':'留影步枪',
+  'recoil-shotgun':'退蹬霰弹','cross-hammer':'侧步横锤',cold:'冷兵器专精',base:'未选分支'};
+const PHASE20_TRIAL_STYLES=Object.freeze({sword:['cover-pistol'],spear:['anchor-rifle'],
+  hammer:['cross-hammer','recoil-shotgun']});
 const phase15BuildCompare=document.querySelector('#phase15BuildCompare');
 const phase15BuildSummary=document.querySelector('#phase15BuildSummary');
 const phase15BuildTimes=document.querySelector('#phase15BuildTimes');
@@ -99,7 +111,7 @@ function phase15ClearBuildCompare(){
   phase15BuildSummary.textContent='';
 }
 function phase15ShowBuildCompare(current){
-  const styles=['cold','gun',...(phase6.weapon==='sword'?['cover-pistol']:[])];
+  const styles=['cold','gun',...(PHASE20_TRIAL_STYLES[phase6.weapon]||[])];
   const records=phase6ReadRecords(PHASE6_STYLE_RECORDS);
   const prefix=phase6.seed+':'+phase6.weapon+':';
   const recorded=style=>Number.isFinite(records[prefix+style])&&records[prefix+style]>0;
