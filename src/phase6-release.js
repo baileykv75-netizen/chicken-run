@@ -1,9 +1,10 @@
 // Release UI and small run-state helpers. Route/encounter planning is pure in phase6-routes.js.
 const phase6 = {
   seed:'', weapon:'sword', challenge:false, dropReady:0, repickAt:0, direction:0, directionUntil:0,
-  random:null, starter:false,
+  random:null, starter:false, hunt:false,
 };
 const phase6Input=document.querySelector('#phase6Seed');
+const phase20Mode=document.querySelector('#phase20Mode');
 const phase6Directions=document.querySelector('#phase6Direction');
 const phase6DirectionCopy=phase6Directions.querySelector('b');
 const phase6Legend=document.querySelector('#phase6Legend');
@@ -14,6 +15,8 @@ function phase6SeedText(value) {
 }
 const PHASE6_LEGACY_RECORDS='chicken-run-v11-records';
 const PHASE6_STYLE_RECORDS='chicken-run-style-records-v1';
+const PHASE20_HUNT_RECORDS='chicken-run-hunt-records-v1';
+const phase6StyleStorage=()=>phase6.hunt?PHASE20_HUNT_RECORDS:PHASE6_STYLE_RECORDS;
 function phase6ReadRecords(storage=PHASE6_LEGACY_RECORDS) {
   try {
     const data=JSON.parse(localStorage.getItem(storage)||'{}');
@@ -25,6 +28,7 @@ function phase6Reset(){
   phase6Input.value=supplied;
   phase6.seed=supplied||Math.random().toString(36).slice(2,10).toUpperCase();
   phase6.challenge=!!supplied;phase6.weapon=selectedWeapon;
+  phase6.hunt=phase20Mode?.value==='hunt';
   phase6.random={
     terrain:ChickRoutes.rng(phase6.seed+':terrain'),
     world:ChickRoutes.rng(phase6.seed+':world'),
@@ -46,7 +50,7 @@ function phase6SaveBest(storage,key,seconds){
   delete records[key];
   records[key]=seconds;
   try{
-    const limit=storage===PHASE6_STYLE_RECORDS?72:64;
+    const limit=storage===PHASE6_STYLE_RECORDS||storage===PHASE20_HUNT_RECORDS?72:64;
     localStorage.setItem(storage,JSON.stringify(Object.fromEntries(Object.entries(records).slice(-limit))));
     return {saved:true,improved:true,best:seconds};
   }catch(_){
@@ -112,7 +116,7 @@ function phase15ClearBuildCompare(){
 }
 function phase15ShowBuildCompare(current){
   const styles=['cold','gun',...(PHASE20_TRIAL_STYLES[phase6.weapon]||[])];
-  const records=phase6ReadRecords(PHASE6_STYLE_RECORDS);
+  const records=phase6ReadRecords(phase6StyleStorage());
   const prefix=phase6.seed+':'+phase6.weapon+':';
   const recorded=style=>Number.isFinite(records[prefix+style])&&records[prefix+style]>0;
   const next=styles.find(style=>style!==current&&!recorded(style));
@@ -134,15 +138,15 @@ function phase6RecordVictory(){
   // compares the same map, starting weapon and committed build, even if
   // the first attempt was entered through a random map.
   const legacyKey=(phase6.challenge?phase6.seed:'normal')+':'+phase6.weapon;
-  phase6SaveBest(PHASE6_LEGACY_RECORDS,legacyKey,seconds);
+  if(!phase6.hunt)phase6SaveBest(PHASE6_LEGACY_RECORDS,legacyKey,seconds);
   const style=phase6Build();
   const styleLabel=PHASE6_BUILD_LABEL[style];
   const key=phase6.seed+':'+phase6.weapon+':'+style;
-  const same=phase6SaveBest(PHASE6_STYLE_RECORDS,key,seconds);
+  const same=phase6SaveBest(phase6StyleStorage(),key,seconds);
   const score=same.saved?(same.improved?'同地图新纪录':'同地图最佳 '+formatEndlessTime(same.best)):
     '本局纪录未保存';
   updateBestText();
-  ui.resultBest.textContent=styleLabel+' · 用时 '+formatEndlessTime(seconds)+' · '+score+' · 种子 '+phase6.seed;
+  ui.resultBest.textContent=(phase6.hunt?'巡猎 · ':'')+styleLabel+' · 用时 '+formatEndlessTime(seconds)+' · '+score+' · 种子 '+phase6.seed;
   document.querySelector('#phase6Replay').classList.remove('hidden');
   phase15ShowBuildCompare(style);
 }
@@ -151,6 +155,7 @@ phase6StartButton.addEventListener('click',()=>document.querySelector('#phase6Re
 document.querySelector('#restartFromPauseButton').addEventListener('click',()=>document.querySelector('#phase6Replay').classList.add('hidden'),true);
 document.querySelector('#phase6Replay').addEventListener('click',()=>{
   phase6Input.value=phase6.seed;
+  if(phase20Mode)phase20Mode.value=phase6.hunt?'hunt':'standard';
   document.querySelector('#restartButton').click();
   phase6Input.focus();
 });
@@ -191,7 +196,7 @@ finishGame=function finishHomecoming(){
   phase6OriginalFinish();
   ui.resultTitle.textContent='这次没能归巢';
   ui.resultText.textContent=phase5Debrief(false);
-  ui.resultBest.textContent=PHASE6_BUILD_LABEL[phase6Build()]+' · 种子 '+phase6.seed;
+  ui.resultBest.textContent=(phase6.hunt?'巡猎 · ':'')+PHASE6_BUILD_LABEL[phase6Build()]+' · 种子 '+phase6.seed;
   document.querySelector('#phase6Replay').classList.remove('hidden');
   phase13PresentDebrief();
 };

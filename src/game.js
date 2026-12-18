@@ -1589,7 +1589,7 @@ function gameLoop(currentTime) {
 
 function handleKeyDown(event) {
   const key = event.key.toLowerCase();
-  if (event.target?.matches?.("input,textarea,[contenteditable]")&&
+  if (event.target?.matches?.("input,textarea,select,[contenteditable]")&&
       !(key==='escape'&&state==='paused'&&ui.pausePanel.contains(event.target)))return;
   if(event.repeat&&(key==='escape'||key===' ')){
     event.preventDefault();

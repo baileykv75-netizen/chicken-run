@@ -3,6 +3,9 @@
 .phase6-seed { display:flex; justify-content:center; gap:7px; align-items:center; margin:8px auto; color:#53422e; font-size:13px; flex-wrap:wrap; }
 .phase6-seed input, .phase6-seed button { font:inherit; color:#3e392d; background:#fbf4df; border:1px solid #a18e5d; border-radius:8px; padding:6px 8px; }
 .phase6-seed input { width:120px; }
+.phase20-mode {column-gap:7px;row-gap:3px;margin-block:2px 9px}
+.phase20-mode select {min-height:32px;padding:3px 7px;font:inherit;color:#3e392d;background:#fbf4df;border:1px solid #a18e5d;border-radius:7px}
+.phase20-mode small {color:#695036;font:inherit;font-size:11px;line-height:1.35}
 #phase6Legend { position:fixed; right:14px; top:278px; z-index:8; pointer-events:none; max-width:min(220px,85vw); color:#362c24; background:#f8eedb; border-radius:7px; padding:4px 8px; font:700 11px/1.4 system-ui,sans-serif; }
 #phase6Direction { position:fixed; z-index:8; top:118px; left:50%; transform:translateX(-50%); background:#702e24; color:#fff8e6; font:700 13px/1 system-ui,sans-serif; border-radius:12px; padding:7px 11px; pointer-events:none; }
 #phase6Direction.is-route {background:#415b43;border:1px solid #e8d49d;}

@@ -517,10 +517,20 @@ function phase13PackHasEliteRoom(entrant,progress){
   return true;
 }
 function phase20CounterKind(incoming,order,progress,pressure){
-  if(!incoming||!order||progress<5||pressure<58||incoming.counterUsed||
-     (phase5.cleanPush||0)<2||elapsed-(phase5.cleanPushAt??-Infinity)>11||
-     !phase5.carried||player.health<player.maxHealth*.56||order.pack<1||order.first||
+  if(!incoming||!order||incoming.counterUsed||!phase5.carried||order.pack<1||order.first||
      (order.slot<1||order.slot>3)||order.type!=='normal')return null;
+  const hp=player.health/player.maxHealth, recent=elapsed-(phase5.cleanPushAt??-Infinity)<=11;
+  if(!phase6.hunt){
+    if(progress<5||pressure<58||(phase5.cleanPush||0)<2||!recent||player.health<player.maxHealth*.56)return null;
+  }else{
+    // No escalation in the first three deliveries, when hurt, or underneath a
+    // live iron-mask tell. This still replaces just one pre-budgeted body.
+    const a=phase20Mask.attack,m=PHASE20_MASK;
+    if(progress<3||pressure<54||hp<.62||a&&elapsed-a.at<m.tell+m.dash)return null;
+    const clean=recent&&(phase5.cleanPush||0)>=1;
+    if(!clean&&!(progress>=6&&pressure>=64&&hp>=.78))return null;
+  }
+  if(phase6.hunt&&incoming.route==='risk')return 'caller';
   return incoming.route==='cover'?'stalker':'charger';
 }
 function phase20ApplyCounter(fox,kind,incoming){
@@ -528,13 +538,17 @@ function phase20ApplyCounter(fox,kind,incoming){
   phase4gMakeElite(fox,kind);
   fox.health=fox.maxHealth=hp;fox.xp=xp;
   fox.speed=fox.phase4gBaseSpeed=speed;
-  fox.phase4gCooldown=.57;
+  fox.phase4gCooldown=kind==='caller'?1.35:.57;
+  // The hunted ford's rear unit rallies the existing squad without
+  // adding bodies; naturally occurring callers keep their old behavior.
+  if(kind==='caller')fox.phase8Called=true;
   fox.phase20CounterPack=true;incoming.counterUsed=true;
   phase5.counterPacks=(phase5.counterPacks||0)+1;
   phase5.cleanPush=0;
   // Do not tell the eye to leave a more recent or more urgent real telegraph.
   if(!(phase6.tacticImmediate&&elapsed<phase6.tacticUntil))
-    phase6Tactic(kind==='stalker'?'后队换潜行狐 · 看小鸡脚下的扑击线':'后队换冲锋狐 · 看长线，横移别直退',1.7);
+    phase6Tactic(kind==='stalker'?'后队换潜行狐 · 看小鸡脚下的扑击线':
+      kind==='caller'?'后队换号令狐 · 见扩散圆环可截断':'后队换冲锋狐 · 看长线，横移别直退',1.7);
 }
 function phase5SpawnThreat(forced=null,isAmbush=false,point=null,order=null){
   if(foxes.length>=currentFoxLimit())return false;

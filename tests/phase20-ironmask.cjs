@@ -84,5 +84,6 @@ const {resolve}=require('node:path');
    console.log('Iron-mask: late carry only, same fixed clipped lane, no auto-target, warning first, one hit, side dodge, reset',proof);
    await p.close();
    await require('./phase20-mask-mobile.fixture.cjs')(b,pathToFileURL(resolve(process.argv[2]||'index.html')).href);
+   await require('./phase20-hunt-mode.fixture.cjs')(b,pathToFileURL(resolve(process.argv[2]||'index.html')).href);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

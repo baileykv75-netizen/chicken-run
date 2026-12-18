@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="./styles/phase4g.css" />
   <link rel="stylesheet" href="./styles/phase4h.css?v=116" />
   <link rel="stylesheet" href="./styles/phase5-shop.css?v=143" />
-  <link rel="stylesheet" href="./styles/phase6-release.css?v=20-mobile-mask" />
+  <link rel="stylesheet" href="./styles/phase6-release.css?v=20-hunt-mode" />
 </head>
 <body>
   <main id="app">
@@ -80,6 +80,12 @@
         <span>没有倒计时。带蛋回棚回血，空手回棚可买补给。</span>
       </div>
       <div class="phase6-seed"><label for="phase6Seed">挑战种子</label><input id="phase6Seed" maxlength="24" placeholder="留空随机" autocomplete="off" /><button id="phase6Daily" type="button">今日地图</button></div>
+      <div class="phase6-seed phase20-mode"><label for="phase20Mode">动态难度</label>
+        <select id="phase20Mode" aria-describedby="phase20ModeHelp">
+          <option value="standard">常规</option><option value="hunt">巡猎</option>
+        </select>
+        <small id="phase20ModeHelp">巡猎：铁面狐提早封路，护送顺利时后队更常换阵。</small>
+      </div>
       <button id="startButton" class="primary-button" type="button">开始归巢之旅</button>
       <button id="codexButton" class="secondary-button codex-entry-button" type="button">📖 技能图鉴与牧场手册</button>
       <p id="bestText" class="best-text">勇敢守护鸡群，争取10只小鸡归巢</p>
@@ -129,12 +135,13 @@
           <p><b>林隙</b>奖 24 金。借掩体甩开两只追兵，可让未现身的援军晚 2 秒，每颗蛋一次。首趟送白装；之后护送伤鸡进院可拿草药（最多省 6 金）。</p>
           <p><b>险滩</b>奖 42 金。击倒（不是推开）星标头狐，同队会散，交蛋多领 12 金；首次破阵交蛋还送岔路风旗。也可以不打，绕开照拿 42 金。</p>
           <p>同路连送两趟后，狐狸沿足迹封路；继续走会再增一道拦截。送回 4 颗蛋后，一直走近径也会让补给变少。交回别路的蛋能让旧足迹淡掉，并恢复近径补给。</p>
+          <p>巡猎模式从第 4 趟起就可能出现铁面狐；健康且护送占优时，险滩后队也可能换成给同伴提速的号令狐。常规模式与普通纪录不变。</p>
           <p>支线可以不做。要追盗宝狐，跟上方事件箭头；它会移动，小地图不会标出宝箱。</p>
           <h3>看到什么，就怎么躲</h3>
           <dl>
             <div><dt>赭色扇面</dt><dd>蛮力狐要重撞。从侧边绕出扇面，别贴着它跑。</dd></div>
             <div><dt>长直线</dt><dd>冲锋狐已锁定方向。横移或借硬掩体，别沿线后退。</dd></div>
-            <div><dt>铁面狐虚线</dt><dd>交回 5 颗蛋后开始封路。它不吃伤害、每趟只冲一次；横移出虚线或绕到岩石后面。近径足迹太深时，它会从侧面截归路；可停一下，等冲过再跑。</dd></div>
+            <div><dt>铁面狐虚线</dt><dd>常规交回 5 颗蛋、巡猎交回 3 颗蛋后开始封路。它不吃伤害、每趟只冲一次；横移出虚线或绕到岩石后面。近径足迹太深时，它会从侧面截归路；可停一下，等冲过再跑。</dd></div>
             <div><dt>短点线</dt><dd>伏低的潜行狐多半冲着一只小鸡。让队伍换侧，或趁蓄势打断。</dd></div>
             <div><dt>扩散圆环</dt><dd>号令狐会给附近狐狸提速。打断可以争取撤退时间。</dd></div>
             <div><dt>后队换阵</dt><dd>后半程顺利清掉多只追兵时，某个原本的普通狐狸会改走冲锋或扑击路线，数量不增加。受重伤或丢鸡后不会继续加压。</dd></div>
@@ -192,7 +199,7 @@
     <button id="soundButton" class="sound-button" type="button" aria-label="切换声音" aria-pressed="true">🔊</button>
   </main>
 
-  <script src="./src/game.js?v=153"></script>
+  <script src="./src/game.js?v=20-hunt-selector"></script>
   <script src="./src/phase4a-core.js?v=113"></script>
   <script src="./src/phase4a-combat.js?v=140"></script>
   <script src="./src/phase4a-loop.js?v=20-guard-window"></script>
@@ -218,15 +225,15 @@
   <script src="./src/phase4j-terrain.js?v=20-field-1"></script>
   <script src="./src/phase4l-effects.js?v=20-contact-pairs-lean"></script>
   <script src="./src/phase6-routes.js?v=150"></script>
-  <script src="./src/phase6-release.js?v=20-mobile-mask"></script>
+  <script src="./src/phase6-release.js?v=20-hunt-mode"></script>
   <script src="./src/phase8-expedition.js?v=135"></script>
   <script src="./src/phase7-map.js?v=118"></script>
-  <script src="./src/phase5-homecoming.js?v=162"></script>
+  <script src="./src/phase5-homecoming.js?v=20-hunt-mode"></script>
   <script src="./src/phase5-gear-data.js?v=157"></script>
   <script src="./src/phase5-arsenal.js?v=146"></script>
   <script src="./src/phase5-arsenal-combat.js?v=20-frost-audio"></script>
   <script src="./src/phase11-techniques.js?v=20-guard-window"></script>
-  <script src="./src/phase20-ironmask.js?v=2"></script>
+  <script src="./src/phase20-ironmask.js?v=20-hunt-mode"></script>
   <script src="./src/phase20-ford-signal.js?v=1"></script>
   <script src="./src/phase20-anchor-rifle.js?v=1"></script>
 </body>
