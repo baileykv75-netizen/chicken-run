@@ -1650,7 +1650,15 @@ function chooseWeapon(event) {
 window.addEventListener('resize', () => {
   lastPaintState = null;
   const oldWidth=world.width,oldHeight=world.height;
+  const wasPortrait=height>=width;
   resizeCanvas();
+  // A held finger still belongs to the old screen coordinates after rotation.
+  // Ordinary resize (e.g. the address bar moving) should keep the current drag.
+  if(joystick.active&&wasPortrait!==(height>=width)){
+    const id=joystick.pointerId;
+    resetJoystick();
+    if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
+  }
   if(world.width!==oldWidth||world.height!==oldHeight)createDecorations();
 });
 window.addEventListener('keydown', handleKeyDown, { passive: false });
