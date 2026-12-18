@@ -241,7 +241,9 @@ function phase8LoadoutAdvice(chick){
   if(!chick)return '';
   const ids=new Set(phase5ChickItems(chick).map(item=>item.id));
   const has=id=>ids.has(id);
-  if(has('bramble-line'))return '藤索留给叼走队友的狐狸。守卫得在附近；绊住后要回头追打，或用重锤把小鸡震下来。';
+  if(has('bramble-line'))return has('armor')?
+    '装甲保住护卫，藤索绊慢叼鸡狐。护卫要跟得上；狐狸一慢，就追上去救。':
+    '另一只小鸡被叼走时，藤索才有用。可给护卫配铁壁装甲，让它跟紧；绊慢后要自己追上去救。';
   if(has('hookbow')&&(has('frost')||has('pulse')))return '打断 → 拉回：用冰霜或脉冲留出破绽，牵索弩把狐狸拉回冷兵器反击距离。';
   if(has('return-scythe'))return '回镰去回都能打。投出后横移，小鸡跟位；淡色虚线显示畅通的回程刀路。';
   if(has('hookbow'))return '牵索弩只拉已经扑空、被击晕的目标，不会把正在冲锋的狐狸拖进人堆。';

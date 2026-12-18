@@ -50,6 +50,9 @@ function phase5Debrief(won){
     hit==='重撞'?'最后一击是重撞：别贴着蛮力狐，看到赭色扇面就从侧边绕开。':
     phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':
     phase5RunStats.eggDrops?'下局先绕开重击，再拾回蛋。重拾不会引来第二轮。':
+    hit==='近身'&&(phase5DebriefEntry.lastImpact.route==='risk'||phase5.carried?.route==='risk')&&safe>=3?
+      (contribution?'险滩被贴身打倒：先横撤到开阔地。下局可先送一趟林隙，再挑战险滩。':
+        '险滩被贴身打倒：下局先送一趟林隙拿白装，带上护卫小鸡再走险滩。'):
     hit==='近身'&&safe>=3?'最后一击是近身：先退到开阔地，再穿过狐狸拦截线。':
     phase5RunStats.routes.short>=2&&!phase5RunStats.routes.cover?
       '下局可试林隙，首次送回林隙的蛋会获得一件白装。':
