@@ -215,8 +215,11 @@ function updateBestText() {
     : '最佳纪录：尚未守夜';
 }
 
+// The live MediaQueryList updates on emulation and hardware changes.
+// Reuse it rather than constructing the same query during every canvas frame.
+const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
 function isTouchDevice() {
-  return window.matchMedia('(pointer: coarse)').matches;
+  return coarsePointerQuery.matches;
 }
 
 function isPortraitTouchLayout() {

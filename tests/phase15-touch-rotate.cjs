@@ -10,7 +10,17 @@ const {pathToFileURL}=require('node:url');
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,offline:true});
   const cdp=await page.context().newCDPSession(page);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+   const call=window.matchMedia.bind(window);
+   let count=0;
+   window.matchMedia=query=>{if(query==='(pointer: coarse)')count++;return call(query);};
+   Object.defineProperty(window,'testCoarseQueryCount',{value:()=>count});
+  });
   await page.goto(pathToFileURL(resolve(process.argv[2])).href);
+  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+  await page.waitForFunction(()=>!isTouchDevice());
+  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  await page.waitForFunction(()=>isTouchDevice()&&isPortraitTouchLayout());
   await page.locator('#phase6Seed').fill('FARM-PR-02');
   await page.locator('#startButton').tap();
   const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
@@ -61,6 +71,7 @@ const {pathToFileURL}=require('node:url');
   await page.waitForFunction(()=>joystick.x===-1);
   await touch('touchCancel');
   assert.deepEqual((await state()).js,[false,null,0,0]);
+  assert.equal(await page.evaluate(()=>window.testCoarseQueryCount()),1,'new query objects requested during real input and RAF');
   assert.deepEqual(errors,[]);
   console.log('Rotate held touch, landscape restart, portrait restart, cancel, world continuity passed.');
  }finally{await browser.close();}
