@@ -57,6 +57,40 @@ function stage4d2DrawImage(key, x, y, widthValue, heightValue, rotation = 0, fli
   return true;
 }
 
+// Four silhouettes are cached once and clipped by the caller's normal chick
+// culling. No per-frame vector construction or new text over combat.
+const phase72RoleMarks=new Map();
+function phase72RoleMark(role){
+  let stamp=phase72RoleMarks.get(role);
+  if(stamp)return stamp;
+  stamp=document.createElement('canvas');
+  stamp.width=36;stamp.height=36;
+  const c=stamp.getContext('2d');
+  c.scale(3,3);
+  c.lineWidth=1.15;c.lineJoin='round';c.lineCap='round';
+  c.strokeStyle='#523e31';c.beginPath();
+  if(role==='guard'){
+    c.fillStyle='#c89e67';c.moveTo(1.5,3);c.quadraticCurveTo(6,3,10.5,1.6);
+    c.lineTo(10,7);c.quadraticCurveTo(9,9.5,6,11);c.quadraticCurveTo(2,9,1.5,3);
+  }else if(role==='frost'){
+    c.fillStyle='#a9ccd5';c.moveTo(6,1);c.lineTo(10.5,6);c.lineTo(6,11);c.lineTo(1.5,6);
+  }else if(role==='rescue'){
+    c.fillStyle='#a0af78';c.moveTo(1,3);c.lineTo(11,3);c.lineTo(10,8);c.lineTo(7,10);
+    c.lineTo(4,8);c.lineTo(1,9);
+  }else{
+    c.fillStyle='#bd8267';c.moveTo(2,2);c.lineTo(10,2);c.lineTo(11,7);c.lineTo(7,7);
+    c.lineTo(5,10);c.lineTo(4,7);c.lineTo(1,7);
+  }
+  c.closePath();c.fill();c.stroke();
+  c.strokeStyle='#fbebc2';c.beginPath();
+  if(role==='guard'){c.moveTo(6,4);c.lineTo(6,8);}
+  else if(role==='frost'){c.moveTo(4,6);c.lineTo(8,6);c.moveTo(6,4);c.lineTo(6,8);}
+  else if(role==='rescue'){c.moveTo(4,5);c.lineTo(6,7);c.lineTo(8,5);}
+  else{c.moveTo(4,4.5);c.lineTo(7,4.5);}
+  c.stroke();
+  phase72RoleMarks.set(role,stamp);
+  return stamp;
+}
 const stage4d2DrawChickFallback = drawChick;
 drawChick = function drawStage4d2Chick(chick) {
   if (chick.lost || chick.scouting || chick.carriedBy) return;
@@ -77,8 +111,19 @@ drawChick = function drawStage4d2Chick(chick) {
   const brace=!chick.atCoop&&chick.phase20FirePoseUntil>elapsed?
     Math.min(1,(chick.phase20FirePoseUntil-elapsed)/.12):0;
   const kickX=brace?(chick.phase20FireX||0)*brace:0,kickY=brace?(chick.phase20FireY||0)*brace:0;
-  if (!stage4d2DrawImage(key,chick.x-kickX*3,chick.y-1+bob-kickY*1.8,
-    size*(1+brace*.04),size*(1-brace*.06),kickX*-.13)) stage4d2DrawChickFallback(chick);
+  // A short spring on the existing sprite when safely back on its feet.
+  // No collider/position change, extra draw or animation in reduced-motion.
+  const relief=chick.phase72ReliefUntil-elapsed;
+  const lift=relief>0&&chick.health>0&&!reduceCameraMotion?.matches&&!stage4cLowFxMode?
+    Math.sin(Math.PI*Math.min(1,relief/.6)):0;
+  if (!stage4d2DrawImage(key,chick.x-kickX*3,chick.y-1+bob-kickY*1.8-lift*6,
+    size*(1+brace*.04-lift*.025),size*(1-brace*.06+lift*.09),kickX*-.13)) stage4d2DrawChickFallback(chick);
+  // Shoulder stamp follows the body, not its hitbox. Number/role text remains
+  // in the roster where it can be read without covering a fight.
+  if(chick.equipment?.length&&chick.health>0){
+    const role=phase8CombatLoadout(chick).visualRole;
+    if(role)context.drawImage(phase72RoleMark(role),chick.x-15-kickX*3,chick.y+1+bob-kickY*1.8-lift*6,12,12);
+  }
   if ((chick.protectedFor || 0) > 0) {
     context.save();
     context.strokeStyle = 'rgba(118,188,255,.75)';

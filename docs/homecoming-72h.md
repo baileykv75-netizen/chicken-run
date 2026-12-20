@@ -32,3 +32,9 @@
 - Banking an egg gives 7–12 seconds without new patrols/roamers (5–10 in hunt); elapsed game time or the next pickup ends it. Existing enemies and their HP are never reset. The HUD distinguishes the temporary lull from safety. Coming back empty-handed or recovering the same dropped egg cannot renew it.
 - Searching settles to a calmer budget than carrying; return pressure steps up at pickup and through the chase. The blockade (three banked), late coordination (six banked) and final trip (eight banked) get distinct peaks with troughs after the first two. Road/route differences, hot trails and the existing tactical counter enemy are preserved. Serious new injuries and grabs still reduce subsequent reinforcement pressure.
 - XP levels and equipment slots no longer directly multiply fox health or spawn rate. In the rules test, normal mode settles from 39.25 searching to 68.5 carrying after three eggs, then 42/64 on the next. First return stays below hard in both modes. These are controlled director samples, not full-run medians.
+
+## Flock identity and relief
+
+- Arrival names are deterministic by pasture seed and roster position. The chicken keeps its identity on the roster, at hatch/rescue, and on the after-action card even if earlier arrivals are lost. Rescue navigation still uses the existing numbers so a warning and the roster match.
+- Real rescues (not simply slowing a carrying fox or damaging it) credit the teammate whose gear actually frees the captive, by either a heavy stagger or a defeat. Both names show in the confirmation; the ally's tally appears in the coop and after-action report. No new commands or combat stat buffs.
+- The chick's existing sprite springs briefly on hatch, rescue, or revival; skip that movement in low FX/reduced-motion mode. Labeled loadouts also have four small, cached, differently shaped shoulder marks (rescue, guard, frost, firepower), chosen by the actual equipped gear and not a new job or slot.

@@ -484,8 +484,9 @@ damageFox=function damagePhase4jFox(fox,damage,direction,knockback,stun=0,source
     chick.x=startX;chick.y=startY;chick.downedFor=0;chick.reviveProgress=0;
     chick.health=Math.max(18,chick.health||0);chick.invulnerableFor=1.2;
     addParticles(startX,startY,'+',4);playTone(640,.09,.04,'triangle');
-      if(typeof phase5RunStats!=='undefined')phase5RunStats.rescued++;
-    phase4iMessage('重击救回'+phase5EscortName(chick)+'！带它撤出包围');
+    phase5RunStats.rescued++;
+    phase72ChickRelief(chick);
+    phase4iMessage('重击救回'+phase5EscortName(chick)+phase72ChickNameSuffix(chick)+'！带它撤出包围');
   }else{
     fox.carrying.x=fox.x;fox.carrying.y=fox.y+14;
     const node=fox.phase4jEscape?.path[0];

@@ -105,7 +105,7 @@ function phase15PaintFlockReceipt(){
     const contribution=stats?phase10SquadReport(stats):'';
     if(!contribution)continue;
     const row=document.createElement('div'),name=document.createElement('dt'),effect=document.createElement('dd');
-    name.textContent=(i+1)+'号小鸡';
+    name.textContent=(i+1)+'号 '+phase72ChickName(chick);
     if(chick.lost){
       const status=document.createElement('small');
       status.textContent='失散';name.append(status);

@@ -114,6 +114,28 @@ function phase5EscortName(chick,short=false){
   const number=phase5RosterNumber(chick);
   return number ? number+'号'+(short?'':'小鸡') : '小鸡';
 }
+// Names are stable on the same pasture seed and unique across a normal flock.
+const PHASE72_CHICK_NAMES=Object.freeze([
+  '麦穗','栗子','豆包','稻芽','圆柚','铃铛','松果','草团','小满','金盏','瓜籽','杏仁',
+  '南瓜','柿饼','苔苔','暖豆','芝麻','阿粟','绒球','芦芽','谷粒','雨点','枣泥','露露',
+]);
+function phase72ChickName(chick){
+  const index=phase5RosterNumber(chick)-1;
+  if(index<0)return '';
+  let offset=0;
+  const seed=phase6.seed||'';
+  for(let i=0;i<seed.length;i++)offset=(Math.imul(offset,31)+seed.charCodeAt(i))>>>0;
+  const name=PHASE72_CHICK_NAMES[(offset+index*5)%PHASE72_CHICK_NAMES.length];
+  const generation=Math.floor(index/PHASE72_CHICK_NAMES.length);
+  return name+(generation?' '+(generation+1):'');
+}
+function phase72ChickNameSuffix(chick){
+  const name=phase72ChickName(chick);
+  return name?'（'+name+'）':'';
+}
+function phase72ChickRelief(chick){
+  chick.phase72ReliefUntil=elapsed+.6;
+}
 // Every deployed chick has its own HP. No awakened/cultivated immunity.
 // Repeated fox contact is throttled, but there is no automatic regeneration.
 function phase5TryAttackChick(fox, chick) {
@@ -143,7 +165,7 @@ function phase5TryAttackChick(fox, chick) {
   chick.downedFor=0;chick.reviveProgress=0;
   fox.target=null;
   fox.phase4jEscape=null;fox.phase4jEscapeFacing=null;fox.phase4jPickupFor=.65;fox.phase13SnareUntil=0;
-  phase4iMessage(phase5EscortName(chick)+'被叼走！打倒狐狸，或用强力眩晕救回');
+  phase4iMessage(phase5EscortName(chick)+'被叼走'+phase72ChickNameSuffix(chick)+'！打倒狐狸，或用强力眩晕救回');
   addParticles(fox.x,fox.y,'!',2);
   playTone(170,.1,.04,'sawtooth');
 }
@@ -333,7 +355,7 @@ function phase5Deliver() {
     return;
   }
   let delivered = 0;
-  let routeBonus = 0, routeReward='';
+  let routeBonus = 0, routeReward='', hatchName='';
   let pursuit = false;
   if (phase5.carried) {
     routeBonus=phase5.carried.bonus||0;
@@ -361,6 +383,8 @@ function phase5Deliver() {
     chick.y = phase5Coop().y+20;
     chick.protectedFor = 0;
     chicks.push(chick);
+    hatchName=phase72ChickName(chick);
+    phase72ChickRelief(chick);
     delivered++;
     phase4i.deliveries++;
   }
@@ -382,7 +406,7 @@ function phase5Deliver() {
     const escort=routeBonus&&typeof phase10BankSquadTrip==='function'?phase10BankSquadTrip():'';
     addParticles(phase5Coop().x,phase5Coop().y,'✿',8);
     phase4iMessage('安全归巢 +' + delivered + ' · 鸡棚 ' + phase5SafeCount()+'/'+PHASE5_GOAL+(routeBonus?' · +'+routeBonus+' 金币':'')+(routeReward?' · '+routeReward:'')+
-      (pursuit?' · 追兵还在！':'')+(escort?' ｜小队 '+escort:''));
+      (pursuit?' · 追兵还在！':'')+(hatchName?' · '+hatchName+'破壳':'')+(escort?' ｜小队 '+escort:''));
     phase5RefillEggs();
   }
   if (phase5SafeCount() >= PHASE5_GOAL) phase5Victory();
@@ -450,7 +474,8 @@ updateChicks = function updatePhase5Chicks(dt) {
       if(c.reviveProgress>=1.5){
         c.health=15;c.reviveProgress=0;c.downedFor=0;c.invulnerableFor=1.5;phase5RunStats.revives++;
         addParticles(c.x,c.y,'+',5);
-        phase4iMessage(phase5EscortName(c)+'已扶起，仅恢复 15 点生命；借掩护撤回鸡棚');
+        phase72ChickRelief(c);
+        phase4iMessage(phase5EscortName(c)+'已扶起'+phase72ChickNameSuffix(c)+'，仅恢复 15 点生命；借掩护撤回鸡棚');
       }
     }
   }
@@ -918,7 +943,9 @@ defeatFox = function defeatPhase5Fox(fox) {
   if (rescued && fox.dead && !rescued.lost) {
     rescued.health=Math.max(18,rescued.health||0);
     rescued.downedFor=0;rescued.reviveProgress=0;rescued.invulnerableFor=1.2;
-    phase5RunStats.rescued++;phase4iMessage(phase5EscortName(rescued)+'已抢回！拉开距离，再让队伍跟上');
+    phase5RunStats.rescued++;
+    phase72ChickRelief(rescued);
+    phase4iMessage(phase5EscortName(rescued)+'已抢回'+phase72ChickNameSuffix(rescued)+'！拉开距离，再让队伍跟上');
   }
   if (wasAlive && fox.dead) phase5.gold+=fox.phase4gKind==='boss'?25:fox.phase4gKind?8:fox.type==='brute'?4:fox.type==='swift'?2:1;
 };

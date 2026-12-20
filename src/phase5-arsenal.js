@@ -429,7 +429,7 @@ function phase5RosterEntry(chick,selected,home){
   const status=captured?'被狐狸叼走':downed?'倒地':'生命 '+Math.ceil(chick.health||0);
   const receipt=phase13EscortReceipt(chick);
   const report=receipt?'<small class="p5-escort-credit">本局 '+receipt+'</small>':'';
-  const info=phase5ChickPortrait+'<span><b>#'+phase5RosterNumber(chick)+' · Lv.'+(chick.trainingLevel||1)+'</b>'+
+  const info=phase5ChickPortrait+'<span><b>#'+phase5RosterNumber(chick)+' '+phase72ChickName(chick)+' · Lv.'+(chick.trainingLevel||1)+'</b>'+
     '<small>'+status+' · 装备 '+(chick.equipment||[]).length+'/4</small>'+
     (chick.phase13Herbs?'<small class="p5-escort-credit">林隙草药 · 治疗最多省 '+PHASE13_HERB_DISCOUNT+' 金</small>':'')+
     phase5RoleLine(chick)+report+'</span>';
@@ -529,7 +529,7 @@ function phase5ShopWorkbench(selected,held,available){
   const hp=Math.max(0,Math.ceil(selected.health)),max=selected.maxHealth;
   const healCost=phase13CarePrice(selected);
   let html='<div class="p5-chick-status">'+phase5ChickPortrait+'<div class="p5-vitals">'+
-    '<div class="p5-status-title"><b>小鸡 #'+phase5RosterNumber(selected)+' · Lv.'+selected.trainingLevel+'</b>'+
+    '<div class="p5-status-title"><b>#'+phase5RosterNumber(selected)+' '+phase72ChickName(selected)+' · Lv.'+selected.trainingLevel+'</b>'+
     '<small>移速 '+Math.round(phase5ChickMoveSpeed(selected))+' / 守卫 '+Math.round(player.speed)+'</small></div>'+
     '<div class="p5-hp-row"><span>生命 '+hp+'/'+max+'</span><div class="p5-hp-track"><i style="width:'+Math.max(0,Math.min(100,Math.round(hp/max*100)))+'%"></i></div></div>'+
     '</div><div class="p5-actions">'+

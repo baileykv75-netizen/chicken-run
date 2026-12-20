@@ -77,11 +77,28 @@ async function main(){
         const helping=labels();
         for(let i=0;i<92;i++)updateChicks(1/60);
         const revived=phase4i.notice;
-        return {grabbed,knocked,rescueText,carryingCapture,carryArrow,stillWarns,outOfReach,
+        const names=chicks.map(phase72ChickName);
+        const hoppingUntil=rescued.phase72ReliefUntil;
+        const hunter=fox(rescued.x,rescued.y);
+        foxes=[hunter]; Object.assign(rescued,{health:0,invulnerableFor:0});
+        phase5TryAttackChick(hunter,rescued);
+        phase5Deal(fallen,hunter,3,0,.1);
+        const stillHeld=hunter.carrying===rescued;
+        const noFalseCredit=!phase13EscortCredits.get(fallen)?.rescues;
+        const savesBefore=phase5RunStats.rescued;
+        phase5Deal(fallen,hunter,4,0,.6);
+        const credited=phase13EscortReceipt(fallen);
+        const savedByAlly=phase4i.notice;
+        const exactOne=phase5RunStats.rescued===savesBefore+1&&phase13EscortCredits.get(fallen)?.rescues===1;
+        const savedWithFoxAlive=!hunter.dead&&!rescued.carriedBy&&rescued.health===18;
+        const namedCard=phase5RosterEntry(fallen,false,false).includes("#3 "+names[2]);
+        return {stillHeld,noFalseCredit,exactOne,savedWithFoxAlive,credited,savedByAlly,namedCard,names,
+          hopped:hoppingUntil>elapsed,
+          grabbed,knocked,rescueText,carryingCapture,carryArrow,stillWarns,outOfReach,
           returned,waiting,capture,guarded,helping,
           revived,stalled,rescuedHP,fallenHP:fallen.health,
           ids:[phase5RosterNumber(rescued),phase5RosterNumber(fallen)],
-          rescues:phase5RunStats.rescued,revives:phase5RunStats.revives};
+          rescuesBefore:savesBefore,revives:phase5RunStats.revives};
       });
       assert.match(observed.grabbed,/^2号小鸡被叼走/);
       assert.match(observed.knocked,/^3号小鸡倒地/);
@@ -98,7 +115,14 @@ async function main(){
       assert.match(observed.revived,/^3号小鸡已扶起/);
       assert.equal(observed.stalled,0);
       assert.deepEqual(observed.ids,[2,3]);
-      assert.deepEqual([observed.rescuedHP,observed.fallenHP,observed.rescues,observed.revives],[18,15,1,1]);
+      assert.deepEqual([observed.rescuedHP,observed.fallenHP,observed.rescuesBefore,observed.revives],[18,15,1,1]);
+      assert.ok(observed.grabbed.includes(observed.names[1]));
+      assert.ok(observed.revived.includes(observed.names[2]));
+      assert.ok(observed.savedByAlly.startsWith(observed.names[2]+'救回了'+observed.names[1]));
+      assert.equal(observed.namedCard,true);
+      assert.match(observed.credited,/救回 1/);
+      for(const proof of ['hopped','stillHeld','noFalseCredit','exactOne','savedWithFoxAlive'])
+        assert.equal(observed[proof],true,proof);
       assert.deepEqual(errors,[]);
       console.log('Rescue identity',width,observed);
       await page.close();

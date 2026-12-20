@@ -3,7 +3,7 @@
 let phase5Decoys=[],phase5BurnZones=[],phase5Traps=[],phase10Scythes=[];
 // Only deployed, living chicks contribute. These counters describe actual plays,
 // not equipment purchases; use them to explain a run after returning home.
-const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0,salvaged:0};
+const phase5RoleStats={interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,rescues:0,healed:0,boosted:0,salvaged:0};
 let phase13EscortCredits=new WeakMap();
 function phase13Credit(chick,kind,amount=1){
   if(!(amount>0))return;
@@ -18,7 +18,7 @@ const phase14SalvagerText=gold=>'磁环 +'+gold+'\u00a0金';
 function phase13EscortReceipt(chick){
   const stats=phase13EscortCredits.get(chick);
   if(!stats)return '';
-  const labels=[['kills','击退'],['guards','掩护'],['interrupts','打断'],['snares','截逃'],
+  const labels=[['rescues','救回'],['kills','击退'],['guards','掩护'],['interrupts','打断'],['snares','截逃'],
     ['healed','战斗治疗'],['boosted','旗阵加伤'],['controls','牵制'],['punishes','追击']];
   const skills=labels.filter(([key])=>stats[key]>=1).map(([key,title])=>title+' '+Math.round(stats[key]));
   const money=stats.salvaged?phase14SalvagerText(stats.salvaged):'';
@@ -59,6 +59,9 @@ function phase8CombatLoadout(chick){
   for(const piece of pieces)(byType[piece.id]||=[]).push(piece);
   const controlCount=ordered.findIndex(i=>PHASE5_GEAR_BY_ID[i.id].category!=='控制');
   const layout={slots:slots.slice(),count:pieces.length,ordered,byType,controlCount:controlCount<0?ordered.length:controlCount};
+  // Rescue/guard/control silhouettes beat generic firepower in a mixed kit.
+  layout.visualRole=byType['bramble-line']?'rescue':byType.armor?'guard':byType.frost?'frost':
+    pieces.some(item=>PHASE5_GEAR_BY_ID[item.id].category==='火力')?'fire':null;
   phase8GearMemo.set(chick,layout);return layout;
 }
 function phase8CombatItems(chick,id){
@@ -126,7 +129,7 @@ function phase13MarkEscortSound(kind,target){
 
 function phase10SquadReport(stats,earlier=null) {
   const amount=k=>(stats[k]||0)-(earlier?.[k]||0);
-  return [amount('kills')?'击退 '+amount('kills'):'',amount('guards')?'掩护 '+amount('guards'):'',
+  return [amount('rescues')?'救回 '+amount('rescues'):'',amount('kills')?'击退 '+amount('kills'):'',amount('guards')?'掩护 '+amount('guards'):'',
     amount('interrupts')?'打断 '+amount('interrupts'):'',amount('controls')?'牵制 '+amount('controls'):'',amount('punishes')?'追击 '+amount('punishes'):'',
     amount('snares')?'截逃 '+amount('snares'):'',amount('healed')>=1?'战斗治疗 '+Math.round(amount('healed')):'',amount('boosted')>=1?'旗阵加伤 '+Math.round(amount('boosted')):'',amount('damage')>=1?'伤害 '+Math.round(amount('damage')):'',
     amount('salvaged')?phase14SalvagerText(amount('salvaged')):''].filter(Boolean).join(' · ');
@@ -301,7 +304,7 @@ function phase5Heal(target,value,source){
 }
 function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
   if(!fox||fox.dead||fox.health<=0)return 0;
-  const previous=fox.health;
+  const previous=fox.health,captive=fox.carrying;
   const dir=normalized(fox.x-source.x,fox.y-source.y);
   const boost=phase14BannerBoost(chick);
   damageFox(fox,damage*(boost?.multiplier||1),dir,knockback,stun,source);
@@ -319,6 +322,10 @@ function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
     const ended=!!(fox.dead||fox.health<=0);
     phase13Credit(chick,'damage',dealt);
     if(ended)phase13Credit(chick,'kills');
+    if(captive&&!fox.carrying&&!captive.carriedBy&&!captive.lost){
+      phase13Credit(chick,'rescues');
+      phase4iMessage(phase72ChickName(chick)+'救回了'+phase72ChickName(captive)+'！拉开距离，让它跟上');
+    }
     phase10SquadAction(chick,fox,phase10GearContext,ended,source);
     phase14CreditBanner(boost,chick,dealt-Math.min(previous,damage));
   }
@@ -895,7 +902,7 @@ currentSkillDefinitions=function phase5EquipmentSkills(){
 const phase5GearResetBase=resetGame;
 resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
-  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,healed:0,boosted:0,salvaged:0});
+  Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,rescues:0,healed:0,boosted:0,salvaged:0});
   phase13TeamRelays=0;phase13LastRelay=null;phase14GravityPulls=new WeakMap();phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase14BannerCueAt=new WeakMap();phase10GearContext=null;
   phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=phase15ScytheSoundReady=phase20FrostSoundReady=0;
   phase5GearResetBase();
