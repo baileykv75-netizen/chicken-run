@@ -476,7 +476,7 @@ function phase5AdjustPressure(){
   const active=!phase5NearCoop()||foxes.some(f=>!f.dead&&!f.carrying&&distanceSquared(f,player)<240**2);
   const next=ChickRoutes.pressureStep({score:phase4f.pressure,round:phase6Progress(),active,
     carrying:!!(phase5.carried||phase5.dropped),health:player.health/hp,damage:phase4f.damage/hp,
-    kills:phase4f.killed,grabs:phase4f.grabs,losses:phase4f.lost});
+    kills:phase4f.killed,grabs:phase4f.grabs,losses:phase4f.lost,banked:phase5.deliveries,hunt:phase6.hunt});
   // Only live performance can change the next pack's form. Kills without
   // harm or losses over two windows (or one large sweep) replace a later ordinary fox, not add one.
   const clean=active&&!!phase5.carried&&phase5.deliveries>=4&&player.health/hp>=.59&&

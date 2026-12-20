@@ -1,11 +1,39 @@
-// Stage 4E.2: faster survivor-style progression without losing earned upgrade choices.
+// Earn experience in the field; draft earned choices between expeditions.
 let stage4e2PendingUpgrades = 0;
 let stage4e2OpeningUpgrade = false;
 let stage4e2InTick = false;
+let homecoming72FieldDraftUsed = false;
+const homecoming72Draft = document.querySelector('#homecoming72Draft');
+
+function homecoming72DraftWindow({carried=false, dropped=false, nearCoop=false, fieldDraftUsed=false, deliveries=0}={}) {
+  if (carried || dropped) return '';
+  if (nearCoop) return 'coop';
+  return !fieldDraftUsed && deliveries===0 ? 'opening' : '';
+}
+
+function homecoming72LiveDraftWindow() {
+  if (typeof phase5NearCoop!=='function') return '';
+  return homecoming72DraftWindow({carried:!!phase5.carried,dropped:!!phase5.dropped,
+    nearCoop:phase5NearCoop(),fieldDraftUsed:homecoming72FieldDraftUsed,deliveries:phase5.deliveries});
+}
+
+function homecoming72SyncDraft() {
+  if (!homecoming72Draft) return;
+  const banked=stage4e2PendingUpgrades;
+  const ready=state==='playing' && banked>0 && homecoming72LiveDraftWindow()==='coop';
+  const previous=homecoming72Draft.dataset.pending;
+  if (homecoming72Draft.hidden!==!ready) homecoming72Draft.hidden=!ready;
+  if(ready && previous!==String(banked)){
+    homecoming72Draft.dataset.pending=String(banked);
+    homecoming72Draft.textContent='整备 · '+banked+' 项强化';
+  }
+}
+
+homecoming72Draft?.addEventListener('click',()=>stage4e2OpenNextUpgrade(true));
 
 // Bind after all classic scripts have composed update(). A level earned during
 // an attack must not suppress a later hit, death, egg drop or delivery in that
-// same tick, nor render stale health. Outside combat, rewards still open now.
+// same tick, nor render stale health. One opening pick; bank remaining picks.
 window.addEventListener('DOMContentLoaded', () => {
   const runTick = update;
   update = function updateAndResolveRewards(dt) {
@@ -16,6 +44,7 @@ window.addEventListener('DOMContentLoaded', () => {
       stage4e2InTick = false;
     }
     if (stage4e2PendingUpgrades) stage4e2OpenNextUpgrade();
+    homecoming72SyncDraft();
   };
 }, { once:true });
 
@@ -25,13 +54,14 @@ function stage4e2NextExperienceRequirement(currentRequirement) {
 
 function stage4e2ExperienceMultiplier() {
   const dangerBonus = Math.min(0.35, Math.max(0, dangerLevel - 1) * 0.035);
-  return 1.5 + dangerBonus;
+  const early=typeof phase5NearCoop==='function' && phase5.deliveries<2;
+  return early ? 1.14 + Math.min(.08,dangerBonus) : 1.5 + dangerBonus;
 }
 
 const stage4e2CreatePlayerBase = createPlayer;
 createPlayer = function createStage4e2Player() {
   const next = stage4e2CreatePlayerBase();
-  next.experienceNeeded = 3;
+  next.experienceNeeded = 4;
   return next;
 };
 
@@ -39,10 +69,12 @@ const stage4e2ResetGameBase = resetGame;
 resetGame = function resetStage4e2Progression() {
   stage4e2PendingUpgrades = 0;
   stage4e2OpeningUpgrade = false;
+  homecoming72FieldDraftUsed=false;
   stage4e2ResetGameBase();
+  homecoming72SyncDraft();
 };
 
-function stage4e2OpenNextUpgrade() {
+function stage4e2OpenNextUpgrade(fromCoop=false) {
   if (
     stage4e2InTick ||
     stage4e2OpeningUpgrade ||
@@ -50,10 +82,16 @@ function stage4e2OpenNextUpgrade() {
     state !== 'playing'
   ) return;
 
+  const window=homecoming72LiveDraftWindow();
+  if (fromCoop ? window!=='coop' : window!=='opening') return;
   stage4e2OpeningUpgrade = true;
+  if (!fromCoop) homecoming72FieldDraftUsed=true;
   stage4e2PendingUpgrades -= 1;
-  showUpgradeChoices();
-  stage4e2OpeningUpgrade = false;
+  try { showUpgradeChoices(); }
+  finally {
+    stage4e2OpeningUpgrade = false;
+    homecoming72SyncDraft();
+  }
 }
 
 gainExperience = function gainStage4e2Experience(amount) {
@@ -90,6 +128,7 @@ gainExperience = function gainStage4e2Experience(amount) {
   if (levelsEarned > 0) {
     addParticles(player.x, player.y - 18, '⭐', Math.min(4, levelsEarned + 1));
     stage4e2OpenNextUpgrade();
+    homecoming72SyncDraft();
   }
 };
 
@@ -108,8 +147,8 @@ defeatFox = function defeatStage4e2Fox(fox) {
   }
 };
 
-// The target button finishes first. Consume the next earned choice during
-// the same click, before a simulation frame can hit the player between picks.
+// The card dismisses independently. Another draft always needs a new,
+// deliberate click in the coop, never the click that picked this card.
 ui.upgradeChoices.addEventListener('click', (event) => {
-  if (event.target.closest('.upgrade-choice')) stage4e2OpenNextUpgrade();
+  if (event.target.closest('.upgrade-choice')) homecoming72SyncDraft();
 });

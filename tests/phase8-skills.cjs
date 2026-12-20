@@ -125,13 +125,23 @@ const {chromium} = require('playwright');
 
       fresh('hammer');
       check(stage4e3CauldronToast.classList.contains('hidden'),'stale cauldron notice');
-      gainExperience(15);
+      check(!phase5NearCoop(),'opening fixture must be outside coop');
+      gainExperience(60);
       const expected = stage4e2PendingUpgrades + 1;
       check(expected >= 3,'multi-level fixture');
       for (let i=0;i<expected;i++) {
         check(state === 'upgrading' && !ui.rerollButton.disabled && ui.rerollCount.textContent === '1/1','unpaused or spent queue');
         ui.rerollButton.click();
         button(stage4bLastChoices[0]).click();
+        check(state === 'playing','single draft click must not open another');
+        stage4e2OpenNextUpgrade();
+        check(state === 'playing','no automatic follow-up in the field');
+        if(i===0) Object.assign(player, phase5Coop());
+        homecoming72SyncDraft();
+        if(i+1<expected) {
+          check(!homecoming72Draft.hidden,'banked choice should be visible in coop');
+          homecoming72Draft.click();
+        }
       }
       check(state === 'playing' && !stage4e2PendingUpgrades &&
         Object.values(player.stage4dAcquired).reduce((a,b)=>a+b,0) === expected,'lost level');

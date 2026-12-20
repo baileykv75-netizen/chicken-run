@@ -125,7 +125,7 @@ function phase15ClearBuildCompare(){
   phase15BuildTimes.replaceChildren();
   phase15BuildSummary.textContent='';
 }
-function phase15ShowBuildCompare(current){
+function phase15ShowBuildCompare(current, unsavedSeconds=0){
   const trials=PHASE20_TRIAL_STYLES[phase6.weapon]||[];
   const styles=['cold','gun',...trials];
   const records=phase6ReadRecords(phase6StyleStorage());
@@ -138,7 +138,10 @@ function phase15ShowBuildCompare(current){
     const row=document.createElement('div'),name=document.createElement('dt'),time=document.createElement('dd');
     name.textContent=PHASE6_BUILD_LABEL[style];
     if(style===current)row.setAttribute('aria-current','true');
-    time.textContent=recorded(style)?formatEndlessTime(records[prefix+style]):'尚未通关';
+    const best=recorded(style)?formatEndlessTime(records[prefix+style]):'';
+    time.textContent=style===current&&unsavedSeconds
+      ? '本局 '+formatEndlessTime(unsavedSeconds)+'（未保存）'+(best?' · 最佳 '+best:'')
+      : best||'尚未通关';
     row.append(name,time);return row;
   }));
   phase15BuildCompare.classList.remove('hidden');
@@ -160,7 +163,7 @@ function phase6RecordVictory(){
   updateBestText();
   ui.resultBest.textContent=(phase6.hunt?'巡猎 · ':'')+styleLabel+' · 用时 '+formatEndlessTime(seconds)+' · '+score+' · 种子 '+phase6.seed;
   document.querySelector('#phase6Replay').classList.remove('hidden');
-  phase15ShowBuildCompare(style);
+  phase15ShowBuildCompare(style,same.saved?0:seconds);
 }
 const phase6StartButton=document.querySelector('#startButton');
 phase6StartButton.addEventListener('click',()=>document.querySelector('#phase6Replay').classList.add('hidden'),true);

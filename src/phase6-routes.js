@@ -85,7 +85,7 @@
   // Adapt reinforcements, not foxes that are already on the board. Uncontested
   // time in the coop never raises or resets the pressure score.
   function pressureStep({score=36, round=0, active=false, carrying=false,
-    health=1, damage=0, kills=0, grabs=0, losses=0}={}) {
+    health=1, damage=0, kills=0, grabs=0, losses=0, banked=null, hunt=false}={}) {
     const progress=Math.min(8,trip(round));
     // A fresh hit or loss still counts if the guardian just crossed the gate.
     // The unchanged HP reading from a past hit isn't a new setback at rest.
@@ -95,7 +95,10 @@
     if (!active) return {score,reason:'鸡棚不加压，现有追兵不会消失'};
     const clean=health>=.68&&damage<.09&&(kills>=2||carrying);
     const target=clamp(47+progress*3.4+(clean?16:0)+(kills>=4?8:0)-(health<.55?12:0),30,88);
-    const next=clamp(score+clamp(target-score,-7,clean?10:7),22,88);
+    // Hold progression pressure below hard on the first return, even if a
+    // player clears every spawn. After the opening the ordinary director resumes.
+    const ceiling=banked===null?88:banked<1?(hunt?46:41):banked<3?(hunt?57:52):88;
+    const next=clamp(score+clamp(Math.min(target,ceiling)-score,-7,clean?10:7),22,ceiling);
     return {score:next,reason:next>score?'护送顺利，后续攻势增强':next<score?'受压，后续攻势放缓':'压力稳定'};
   }
   function pressureBudget(score=36) {
