@@ -60,6 +60,7 @@ function phase72SquadBenchTip(deployed){
   const hurt=deployed.find(c=>c.equipment?.length&&!c.carriedBy&&c.health>0&&
     c.health<c.maxHealth*.4&&phase5WithinRecallRange(c));
   if(hurt)return phase72ChickName(hurt)+'带伤出战。可以先治伤；缺位时也能换一只出战，不必硬撑。';
-  if(active<2)return '返程少一只可配合的小鸡。等掉队的跟上、救回被叼走的，或在留守栏选一只带装备的替补。';
+  if(active===0)return '目前没有带装备的小鸡跟在身边。想练协防，先给两只小鸡配装，再让它们出战。';
+  if(active===1)return '返程少一只可配合的小鸡。等掉队的跟上、救回被叼走的，或在留守栏选一只带装备的替补。';
   return '试试双鸡搭配：把控制和火力分给不同小鸡，例如冰霜装一只、连发机铳装另一只。';
 }

@@ -78,6 +78,7 @@ const {pathToFileURL}=require('node:url');
         phase5DispatchChick(gunner);phase5DispatchChick(helper);
         if(caseName==='down')helper.health=0;
         if(caseName==='far')helper.x=player.x+300;
+        if(caseName==='empty'){helper.x=player.x+300;gunner.x=player.x+300;}
         if(caseName==='carried')helper.carriedBy={};
         if(caseName==='hurt'){helper.health=0;gunner.health=15;}
         const before=phase5.gold;phase5ShopButton.click();
@@ -86,7 +87,7 @@ const {pathToFileURL}=require('node:url');
         phase5ShopClose();
         return copy;
       }
-      cases.bench=Object.fromEntries(['ready','early','same','down','far','carried','hurt'].map(k=>[k,bench(k)]));
+      cases.bench=Object.fromEntries(['ready','early','same','down','far','carried','hurt','empty'].map(k=>[k,bench(k)]));
       resetGame();cases.reset=phase5RunStats.relayBreaks===0;
       return cases;
     });
@@ -115,6 +116,7 @@ const {pathToFileURL}=require('node:url');
     assert.match(r.bench.same,/试试双鸡搭配/);
     for(const k of ['down','far','carried'])assert.match(r.bench[k],/少一只/,k);
     assert.match(r.bench.hurt,/带伤出战.*先治伤/);
+    assert.match(r.bench.empty,/没有带装备.*先给两只/);
     assert(r.reset);
     console.log('late relay: same real hit, at most two same-pack stops, warning/rescue/count unchanged; no early, solo, dropped, old or through-wall bonus',live.first);
   }finally{await browser.close();}
