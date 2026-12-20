@@ -519,7 +519,9 @@ function phase5ShopRoster(selected,survivors){
     '<div class="p5-section-head"><b>出战 · '+deployed.length+'</b><small>到棚可治伤或留守</small></div><div class="p5-chicks">';
   for(const chick of deployed)html+=phase5RosterEntry(chick,selected,false);
   if(!deployed.length)html+='<div class="p5-roster-empty">点「出战」<span class="p5-drag-hint">或拖到这里</span></div>';
-  html+='</div></div></div><p class="p5-squad-hint">带装备的小鸡回棚后会继续出战。点「留守」就能换装，不会卸掉武器。</p></section>';
+  const squadTip=phase72SquadBenchTip(deployed)||
+    '带装备的小鸡回棚后会继续出战。点「留守」就能换装，不会卸掉武器。';
+  html+='</div></div></div><p class="p5-squad-hint">'+squadTip+'</p></section>';
   return html;
 }
 function phase5ShopWorkbench(selected,held,available){

@@ -47,7 +47,7 @@ const {pathToFileURL}=require('node:url');
         old.phase6Run--;elite.phase4gKind='charger';elite.phase4gMode='pursue';carrier.carrying={};
         // Keep the capture preference out of actual fire resolution; check
         // that protected/excluded candidates separately against a real relay.
-        foxes=[head,wing,third,fourth,neutral,old,elite];
+        foxes=fire==='sniper'?[head,wing,third,fourth,neutral,old]:[head,wing,third,fourth,neutral,old,elite];
         if(late)phase6Tactic('紧急预警',2,true);
         const count=foxes.length;
         phase5UpdateGearCombat(.016);
@@ -66,6 +66,27 @@ const {pathToFileURL}=require('node:url');
         drop:fixture({dropped:true}),urgent:fixture({late:true}),warning:fixture({warning:true}),
         blocked:fixture({wall:true}),prior:fixture({foreign:true}),
         keptOut:fixture({safe:5,deliveries:6}), otherFire:fixture({fire:'sniper'})};
+      function bench(caseName){
+        resetGame();phase5.deliveries=caseName==='early'?1:6;
+        const home=phase5Coop();Object.assign(player,home);
+        const gunner=chicks[0],helper=phase4hCreateChick();
+        Object.assign(helper,home,{atCoop:true,health:100,maxHealth:100});chicks.push(helper);
+        const fit=(c,id)=>phase5EquipItem(c,phase5AddItem(id).uid);
+        fit(gunner,'rotary');
+        if(caseName==='same'){fit(gunner,'frost');fit(helper,'radar');}
+        else fit(helper,'frost');
+        phase5DispatchChick(gunner);phase5DispatchChick(helper);
+        if(caseName==='down')helper.health=0;
+        if(caseName==='far')helper.x=player.x+300;
+        if(caseName==='carried')helper.carriedBy={};
+        if(caseName==='hurt'){helper.health=0;gunner.health=15;}
+        const before=phase5.gold;phase5ShopButton.click();
+        const copy=phase5ShopPanel.querySelector('.p5-squad-hint')?.textContent||'';
+        if(!phase5Arsenal.shopOpen||phase5.gold!==before)throw Error('roster mutated');
+        phase5ShopClose();
+        return copy;
+      }
+      cases.bench=Object.fromEntries(['ready','early','same','down','far','carried','hurt'].map(k=>[k,bench(k)]));
       resetGame();cases.reset=phase5RunStats.relayBreaks===0;
       return cases;
     });
@@ -84,11 +105,16 @@ const {pathToFileURL}=require('node:url');
     assert.equal(r.normal.first.damage,live.first.damage);
     assert.equal(r.solo.first.relay,0);
     assert.equal(r.keptOut.first.brk,1);
-    assert.equal(r.otherFire.first.brk,1);
+    assert.equal(r.otherFire.first.brk,1);assert.equal(r.otherFire.first.head,157);
     assert.equal(r.otherFire.first.relay,0);
     assert.match(r.otherFire.receipt,/协防逼停 1 次/);
     assert.equal(r.urgent.first.message,'紧急预警');
     assert(r.warning.first.warning&&r.warning.first.brk===1&&!r.warning.first.message?.includes('双鸡'));
+    assert.match(r.bench.ready,/双鸡已就位/);
+    assert.match(r.bench.early,/不会卸掉武器/);
+    assert.match(r.bench.same,/试试双鸡搭配/);
+    for(const k of ['down','far','carried'])assert.match(r.bench[k],/少一只/,k);
+    assert.match(r.bench.hurt,/带伤出战.*先治伤/);
     assert(r.reset);
     console.log('late relay: same real hit, at most two same-pack stops, warning/rescue/count unchanged; no early, solo, dropped, old or through-wall bonus',live.first);
   }finally{await browser.close();}

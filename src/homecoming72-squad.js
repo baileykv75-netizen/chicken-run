@@ -36,3 +36,30 @@ function phase72SquadRelay(opener,finisher,hit){
     phase6Tactic('双鸡协防 · 追兵停了一拍，快带蛋通过',1.28,true);
   return true;
 }
+
+// Show readiness in the coop roster, not as another warning on the field.
+// Count actual gear on living, nearby escorts; a distant or downed bird
+// cannot fill a role just because it is still listed under "deployed".
+function phase72SquadBenchTip(deployed){
+  const safe=phase5SafeCount();
+  if(Math.max(safe,phase5.deliveries)<6||safe>=8)return '';
+  let offered=0,active=0;
+  const controlKits=['frost','pulse','hookbow','armor','gravity'];
+  for(const c of deployed){
+    if(c.carriedBy||c.scouting||c.health<=0||!phase5WithinRecallRange(c))continue;
+    const items=phase5ChickItems(c);
+    if(items.length)active++;
+    const roles=Number(items.some(i=>controlKits.includes(i.id)))|
+      (items.some(i=>PHASE5_GEAR_BY_ID[i.id].category==='火力')?2:0);
+    // Check earlier birds before pooling this one. One chick carrying
+    // both roles cannot count as its own partner.
+    if((roles&1&&offered&2)||(roles&2&&offered&1))
+      return '双鸡已就位：返程别甩开小队。控制与火力接上，才有机会逼停同队追兵。';
+    offered|=roles;
+  }
+  const hurt=deployed.find(c=>c.equipment?.length&&!c.carriedBy&&c.health>0&&
+    c.health<c.maxHealth*.4&&phase5WithinRecallRange(c));
+  if(hurt)return phase72ChickName(hurt)+'带伤出战。可以先治伤；缺位时也能换一只出战，不必硬撑。';
+  if(active<2)return '返程少一只可配合的小鸡。等掉队的跟上、救回被叼走的，或在留守栏选一只带装备的替补。';
+  return '试试双鸡搭配：把控制和火力分给不同小鸡，例如冰霜装一只、连发机铳装另一只。';
+}
