@@ -93,6 +93,53 @@ playTone = function playStage4dTone(frequency = 440, duration = 0.06, volume = 0
   }
 };
 
+// A single short, original foley buffer reused by each hammer cue. Do not
+// draw from gameplay RNG; "sound on" must not alter a seeded expedition.
+const stage72HammerGrit=new WeakMap();
+function stage72HammerVoice(ctx,bus,at,kind,contacts=0){
+  const isWind=kind==='wind';
+  const hit=!isWind&&contacts>0;
+  const body=ctx.createOscillator(),presence=ctx.createGain();
+  const tail=isWind?.13:hit?.19:.11;
+  body.type=isWind?'triangle':'sine';
+  body.frequency.setValueAtTime(isWind?116:hit?127:94,at);
+  body.frequency.exponentialRampToValueAtTime(isWind?176:hit?51:62,at+tail*.66);
+  presence.gain.setValueAtTime(.0001,at);
+  presence.gain.exponentialRampToValueAtTime(isWind?.034:hit?.17:.079,at+(isWind?.07:.004));
+  presence.gain.exponentialRampToValueAtTime(.0001,at+tail);
+  body.connect(presence);presence.connect(bus);
+  body.start(at);body.stop(at+tail+.008);
+  let buffer=stage72HammerGrit.get(ctx);
+  if(!buffer){
+    buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.16),ctx.sampleRate);
+    const pcm=buffer.getChannelData(0);
+    let seed=1299;
+    for(let i=0;i<pcm.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      pcm[i]=seed/2147483648-1;
+    }
+    stage72HammerGrit.set(ctx,buffer);
+  }
+  const grit=ctx.createBufferSource(),band=ctx.createBiquadFilter(),grain=ctx.createGain();
+  grit.buffer=buffer;band.type='bandpass';band.Q.value=isWind?.9:.68;
+  band.frequency.setValueAtTime(isWind?460:hit?1030:490,at);
+  band.frequency.exponentialRampToValueAtTime(isWind?820:hit?340:205,at+(isWind?.085:.05));
+  grain.gain.setValueAtTime(.0001,at);
+  grain.gain.exponentialRampToValueAtTime(isWind?.048:hit?.24:.12,at+(isWind?.063:.002));
+  grain.gain.exponentialRampToValueAtTime(.0001,at+(isWind?.115:hit?.09:.065));
+  grit.connect(band);band.connect(grain);grain.connect(bus);
+  grit.start(at);grit.stop(at+.13);
+}
+function playStage72HammerCue(kind,contacts=0){
+  if(!soundEnabled||document.hidden)return;
+  try{
+    const ctx=stage4dEnsureAudioGraph();
+    stage72HammerVoice(ctx,stage4dCompressor,ctx.currentTime,kind,contacts);
+  }catch{
+    // Unsupported audio must not affect damage, inputs or the cooldown.
+  }
+}
+
 // Short, quiet acoustic cues for decisive teammate actions. Keep the fox
 // tells in the low register and avoid delayed notes or looping combat noise.
 function playStage4dEscortCue(kind){

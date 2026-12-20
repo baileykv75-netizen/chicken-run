@@ -193,7 +193,7 @@ beginHammerWindup = function beginBalancedHammerWindup() {
   }
   player.facing = player.hammerDirection;
   player.hammerWindup = player.hammerWindupBase;
-  playTone(150, 0.08, 0.025, 'square');
+  playStage72HammerCue('wind');
   return true;
 };
 

@@ -40,8 +40,10 @@ function home72TacticBreak(f){
 function home72TacticHit(fox,dir,{damage,push,stun,interrupt=false}){
   const boss=fox.phase4gKind==='boss';
   if(interrupt)home72TacticBreak(fox);
-  damageFox(fox,damage*(boss ? .55 : 1),null,0,boss?0:fox.carrying&&!interrupt?Math.min(stun,.09):stun);
+  const before=fox.health;
+  damageFox(fox,damage*(boss ? .55 : 1),dir,0,boss?0:fox.carrying&&!interrupt?Math.min(stun,.09):stun);
   home72TacticPush(fox,dir,push);
+  return fox.health<before;
 }
 function home72TacticSpend(kind){
   player.home72TacticAt=elapsed+HOME72_TACTICS[kind].cooldown;
@@ -69,8 +71,8 @@ function home72TacticCast(){
   if(!HOME72_TACTICS[kind])return false;
   const d=home72TacticAim(),angle=Math.atan2(d.y,d.x),x=player.x,y=player.y;
   if(kind==='hammer'){
-    player.home72TacticCharge={finish:elapsed+.35};
-    playTone(143,.18,.027,'triangle');
+    player.home72TacticCharge={finish:elapsed+.35,aim:d};
+    playStage72HammerCue('wind');
   }else if(kind==='spear'){
     let travel=0;
     // Short samples stop at the first obstacle: no axis slide or wall skipping.
@@ -142,15 +144,19 @@ function home72TacticCast(){
 }
 function home72TacticLand(){
   if(!player?.home72TacticCharge||elapsed+1e-6<player.home72TacticCharge.finish)return;
+  const aim=player.home72TacticCharge.aim||player.facing;
   player.home72TacticCharge=null;
   if(!home72TacticOpen()||home72TacticKind()!=='hammer')return;
   const x=player.x,y=player.y;
   const targets=foxes.filter(f=>home72TacticLive(f)&&(f.x-x)**2+(f.y-y)**2<=128**2&&phase4jLineClear(x,y,f.x,f.y,5))
     .sort((a,b)=>(a.x-x)**2+(a.y-y)**2-((b.x-x)**2+(b.y-y)**2)).slice(0,7);
-  for(const f of targets)home72TacticHit(f,normalized(f.x-x,f.y-y),{damage:19,push:39,stun:.56,interrupt:true});
-  phase4lEmit('slam',x,y,{radius:128,intensity:1.22});
-  playTone(87,.19,.056,'triangle');
-  if(!stage4cLowFxMode&&!matchMedia('(prefers-reduced-motion: reduce)').matches)cameraShake=Math.max(cameraShake,3);
+  let contacts=0;
+  for(const f of targets)
+    if(home72TacticHit(f,normalized(f.x-x,f.y-y),{damage:19,push:39,stun:.56,interrupt:true}))contacts++;
+  phase72HammerLandPose(player,aim,contacts);
+  phase4lEmit('slam',x,y,{radius:128,intensity:contacts?1.22:1});
+  playStage72HammerCue('land',contacts);
+  if(contacts&&!stage4cLowFxMode&&!stage4e1LightRendering&&!reduceCameraMotion?.matches)cameraShake=Math.max(cameraShake,3);
 }
 const home72TacticUpdateBase=update;
 update=function updateHome72Tactic(dt){

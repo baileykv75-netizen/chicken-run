@@ -227,14 +227,39 @@ function phase13DrawSpearStep() {
   context.restore();
 }
 
+// Render-only posture. The recovery hold is less than three 60 fps frames;
+// movement, foxes, stamina/cooldowns and hits never pause.
+function phase72HammerLandPose(p,d,contacts){
+  p.phase72HammerPose={at:elapsed,x:d.x,angle:Math.atan2(d.y,d.x),contacts};
+}
+function phase72HammerVisual(p,low=stage4cLowFxMode||stage4e1LightRendering,reduced=!!reduceCameraMotion?.matches){
+  if(low||reduced||state!=='playing'||p.gunMode||p.weapon!=='hammer')return null;
+  const land=p.phase72HammerPose;
+  const tactic=p.home72TacticCharge;
+  if(!tactic&&land&&elapsed-land.at<.21){
+    const fade=1-clamp((elapsed-land.at-(land.contacts?.037:0))/.17,0,1);
+    return {angle:land.angle,sink:3.2*fade,lean:land.x*.11*fade,
+      swing:(land.contacts?.64:.46)*fade,squash:.07*fade};
+  }
+  const load=tactic?clamp(1-(tactic.finish-elapsed)/.35,0,1):
+    p.hammerWindup>0&&p.hammerWindupBase>0?clamp(1-p.hammerWindup/p.hammerWindupBase,0,1):null;
+  if(load===null)return null;
+  const aim=tactic?.aim||p.hammerDirection||p.facing;
+  const lift=.28+.72*Math.sin(load*Math.PI*.5);
+  return {angle:Math.atan2(aim.y,aim.x),sink:-lift*2.5,lean:-aim.x*lift*.14,
+    swing:-lift*1.17,squash:-lift*.028};
+}
 const stage4d2DrawPlayerFallback = drawPlayer;
 drawPlayer = function drawStage4d2Player() {
   if (!player) return;
-  const angle = Math.atan2(player.facing.y, player.facing.x);
+  const posture=phase72HammerVisual(player);
+  const angle=posture?.angle??Math.atan2(player.facing.y,player.facing.x);
   const blinkAlpha = player.invulnerableFor > 0 && Math.floor(elapsed * 14) % 2 === 0 ? 0.45 : 1;
   const bob = Math.sin(elapsed * (player.moving?.x || player.moving?.y ? 10 : 4)) * (player.moving?.x || player.moving?.y ? 1.8 : 0.7);
 
-  if (!stage4d2DrawImage('guardian', player.x, player.y - 2 + bob, 48, 48, 0, false, blinkAlpha)) {
+  const sink=posture?.sink||0,squash=posture?.squash||0;
+  if (!stage4d2DrawImage('guardian',player.x,player.y-2+bob+sink,
+    48*(1+squash*.55),48*(1-squash),posture?.lean||0,false,blinkAlpha)) {
     stage4d2DrawPlayerFallback();
     phase13DrawReload();
     phase13DrawSpearStep();
@@ -242,7 +267,7 @@ drawPlayer = function drawStage4d2Player() {
   }
 
   context.save();
-  context.translate(player.x, player.y - 1 + bob);
+  context.translate(player.x, player.y - 1 + bob + sink);
   context.rotate(angle);
   context.globalAlpha *= blinkAlpha;
   if (player.gunMode&&phase14CoverPistol()){
@@ -261,7 +286,14 @@ drawPlayer = function drawStage4d2Player() {
     const weaponKey = player.weapon === 'spear' ? 'spear' : player.weapon === 'hammer' ? 'hammer' : 'sword';
     const weaponWidth = player.weapon === 'spear' ? 58 : player.weapon === 'hammer' ? 46 : 44;
     const weaponHeight = player.weapon === 'hammer' ? 34 : 18;
-    if (stage4d2Ready(weaponKey)) context.drawImage(stage4d2Raster(stage4d2Sprites[weaponKey]), 4, -weaponHeight / 2, weaponWidth, weaponHeight);
+    if(posture){
+      // The actual grip in hammer.svg is (10,37) on a 64×44 viewbox.
+      // Compensate for its diagonal rest angle before applying the swing.
+      context.translate(7,0);
+      context.rotate(.54+posture.swing*(Math.cos(angle)>=0?1:-1));
+    }
+    if (stage4d2Ready(weaponKey)) context.drawImage(stage4d2Raster(stage4d2Sprites[weaponKey]),
+      posture?-weaponWidth*10/64:4,posture?-weaponHeight*37/44:-weaponHeight/2,weaponWidth,weaponHeight);
   }
   context.restore();
 
