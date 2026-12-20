@@ -242,3 +242,18 @@
   cursor: pointer;
 }
 #homecoming72Draft:focus-visible { outline: 2px solid #3f694c; outline-offset: 3px; }
+.home72-tactic {
+  position:fixed;z-index:13;right:max(14px,env(safe-area-inset-right));
+  bottom:calc(max(14px,env(safe-area-inset-bottom)) + 57px);
+  min-width:78px;min-height:48px;padding:5px 8px;gap:6px;
+  border:1px solid #aa8350;border-radius:11px;background:#f4e6c5;color:#443122;
+  box-shadow:0 2px 0 #69583cbc;touch-action:manipulation;
+}
+.home72-tactic:not([hidden]) {display:inline-flex;align-items:center;justify-content:center}
+.home72-tactic strong,.home72-tactic small {display:block;white-space:nowrap;line-height:1.24}
+.home72-tactic small {color:#4e6953;font:650 11px/1.2 system-ui,sans-serif}
+.home72-tactic:disabled {background:#e3d6b8;color:#5b4a3c}
+.home72-tactic:disabled small {color:#5b4a3c}
+.home72-tactic:focus-visible {outline:2px solid #364936;outline-offset:3px}
+.home72-tactic kbd {display:inline-grid;place-items:center;width:15px;height:18px;border:1px solid #aa8350;border-radius:4px;font-size:10px}
+@media (pointer:coarse) {.home72-tactic kbd {display:none}}

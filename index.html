@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="./styles/phase4g.css" />
   <link rel="stylesheet" href="./styles/phase4h.css?v=116" />
   <link rel="stylesheet" href="./styles/phase5-shop.css?v=143" />
-  <link rel="stylesheet" href="./styles/phase6-release.css?v=72-draft" />
+  <link rel="stylesheet" href="./styles/phase6-release.css?v=72-tactic" />
 </head>
 <body>
   <main id="app">
@@ -75,7 +75,7 @@
       </div>
 
       <div class="instructions">
-        <span>走位即可自动攻击。电脑用 WASD / 方向键；手机按住牧场拖动。</span>
+        <span>走位即可自动攻击。电脑用 WASD / 方向键；手机按住牧场拖动。遇到包围时，按 Q 或点右下角释放战技。</span>
         <span>① 近径快，连跑会遇伏；② 林隙可借掩体，首趟白装；③ 险滩高赏，头狐可绕。</span>
         <span>在鸡棚可派装备鸡、选择已攒下的强化。被叼走就追击携带者。</span>
         <span>地图点蛋或按 1 / 2 / 3 标路。没有倒计时，带蛋回棚能回血。</span>
@@ -197,6 +197,7 @@
       </div>
     </div>
 
+    <button id="home72Tactic" class="home72-tactic" type="button" hidden><kbd aria-hidden="true">Q</kbd><span><strong>战技</strong><small>就绪</small></span></button>
     <button id="soundButton" class="sound-button" type="button" aria-label="切换声音" aria-pressed="true">🔊</button>
   </main>
 
@@ -238,5 +239,6 @@
   <script src="./src/phase20-ford-signal.js?v=1"></script>
   <script src="./src/phase20-anchor-rifle.js?v=1"></script>
   <script src="./src/homecoming72-finale.js?v=2"></script>
+  <script src="./src/homecoming72-tactic.js?v=1"></script>
 </body>
 </html>
