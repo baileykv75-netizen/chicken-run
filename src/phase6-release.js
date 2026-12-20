@@ -169,9 +169,8 @@ const phase6StartButton=document.querySelector('#startButton');
 phase6StartButton.addEventListener('click',()=>document.querySelector('#phase6Replay').classList.add('hidden'),true);
 document.querySelector('#restartFromPauseButton').addEventListener('click',()=>document.querySelector('#phase6Replay').classList.add('hidden'),true);
 document.querySelector('#phase6Replay').addEventListener('click',()=>{
-  phase6Input.value=phase6.seed;
-  if(phase20Mode)phase20Mode.value=phase6.hunt?'hunt':'standard';
   document.querySelector('#restartButton').click();
+  phase6Input.value=phase6.seed;
   phase6Input.focus();
 });
 const requestSeed=new URLSearchParams(location.search).get('seed');
@@ -202,7 +201,11 @@ function phase13PresentDebrief(){
 document.querySelector('#restartButton').addEventListener('click',()=>{
   phase15ClearBuildCompare();
   phase15ClearFlockReceipt();
-  if(state==='menu')phase6StartButton.focus({preventScroll:true});
+  if(state==='menu'){
+    phase6Input.value='';
+    if(phase20Mode)phase20Mode.value=phase6.hunt?'hunt':'standard';
+    phase6StartButton.focus({preventScroll:true});
+  }
 });
 const phase6OriginalFinish=finishGame;
 finishGame=function finishHomecoming(){

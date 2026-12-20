@@ -54,7 +54,7 @@ const {pathToFileURL}=require('node:url');
    await page.evaluate(()=>{phase8RecordHit(27,'铁面封路',{phase6Route:'risk'});player.health=0;finishGame();});
    assert.equal(await compare.isVisible(),false);
    assert.match(await page.locator('#resultText').innerText(),/铁面狐封路.+横着跑出虚线/);
-   await page.locator('#restartButton').click();
+   await page.locator('#phase6Replay').click();
    await page.locator('#startButton').click();
    for(const [label,id] of choices[weapon]){
      const preview=await page.evaluate(key=>{

@@ -72,7 +72,7 @@ const {resolve}=require('node:path');
    assert.deepEqual(rows,[['1号 '+expected.names[0],'失散','击退 1 · 伤害 22'],['2号 '+expected.names[1],null,'伤害 17']]);
    assert.equal(await report.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    if(process.env.QA_FLOCK_SCREEN_PREFIX)await page.screenshot({path:process.env.QA_FLOCK_SCREEN_PREFIX+width+'.png'});
-   await page.locator('#restartButton').click();
+   await page.locator('#phase6Replay').click();
    assert.equal(await report.isVisible(),false);
    assert.equal(await report.locator('dl > div').count(),0);
    await page.locator('#startButton').click();
