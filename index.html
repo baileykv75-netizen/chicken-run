@@ -58,32 +58,31 @@
       </div>
       <div class="phase6-kicker">牧场护送生存</div>
       <h1>小鸡快跑<span>归巢之战</span></h1>
-      <p class="subtitle">背蛋回棚就能孵化。十只小鸡平安归巢，才算赢。</p>
+      <p class="subtitle">护送十只小鸡平安归巢。</p>
 
       <div class="weapon-select" id="weaponSelect" aria-label="选择初始武器">
         <button class="weapon-card selected" data-weapon="sword" type="button">
           <span class="weapon-card-icon"><img class="weapon-card-image" src="./assets/sprites/sword.svg" alt="" /></span>
           <strong>长剑</strong>
-          <small>高频扇形斩击，每第三击追加剑气</small>
+          <small>自动：连斩放剑气 · 战技：扫开追兵</small>
         </button>
         <button class="weapon-card" data-weapon="spear" type="button">
           <span class="weapon-card-icon"><img class="weapon-card-image" src="./assets/sprites/spear.svg" alt="" /></span>
           <strong>长枪</strong>
-          <small>高速往返穿透，后期可成长为多枪齐发</small>
+          <small>自动：投枪往返穿透 · 战技：突进</small>
         </button>
         <button class="weapon-card" data-weapon="hammer" type="button">
           <span class="weapon-card-icon"><img class="weapon-card-image" src="./assets/sprites/hammer.svg" alt="" /></span>
           <strong>大锤</strong>
-          <small>抬锤后范围爆发，眩晕并强力击退</small>
+          <small>自动：范围重击 · 战技：蓄力打断</small>
         </button>
       </div>
 
       <div class="instructions">
-        <span>走位即可自动攻击。电脑用 WASD / 方向键；手机按住牧场拖动。遇到包围时，按 Q 或点右下角释放战技。</span>
-        <span>① 近径快，连跑会遇伏；② 林隙可借掩体，首趟白装；③ 险滩高赏，头狐可绕。</span>
-        <span>在鸡棚可派装备鸡、选择已攒下的强化。被叼走就追击携带者。</span>
-        <span>地图点蛋或按 1 / 2 / 3 标路。没有倒计时，带蛋回棚能回血。</span>
+        <strong>地图点蛋 → 靠近拾起 → 背回鸡棚</strong>
+        <span>移动时自动攻击。WASD / 方向键，或按住牧场拖动。</span>
       </div>
+      <button id="startButton" class="primary-button" type="button">开始归巢之旅</button>
       <div class="phase6-seed"><label for="phase6Seed">挑战种子</label><input id="phase6Seed" maxlength="24" placeholder="留空随机" autocomplete="off" /><button id="phase6Daily" type="button">今日地图</button></div>
       <div class="phase6-seed phase20-mode"><label for="phase20Mode">动态难度</label>
         <select id="phase20Mode" aria-describedby="phase20ModeHelp">
@@ -91,7 +90,6 @@
         </select>
         <small id="phase20ModeHelp">巡猎：铁面狐最早第 4 趟封路；顺风局后队更常换阵。</small>
       </div>
-      <button id="startButton" class="primary-button" type="button">开始归巢之旅</button>
       <button id="codexButton" class="secondary-button codex-entry-button" type="button">📖 技能图鉴与牧场手册</button>
       <p id="bestText" class="best-text">勇敢守护鸡群，争取10只小鸡归巢</p>
     </section>

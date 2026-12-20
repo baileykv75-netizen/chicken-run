@@ -88,3 +88,5 @@
 - 两条路都回到出发界面，允许换武器；保留当前难度，不挪动旧纪录，不增加永久数值。失败后也可以用同图调整路线、装备或出发选择。
 
 - Gun tactical action now shows 装填中 when an empty magazine prevents covering fire; the gun and tactic still share the same original reload clock. Its own cooldown retains priority.
+
+- First expedition has a short start prompt, a start button above optional settings and contextual choose / approach / bank / equip steps in the existing map status. No tutorial overlay, forced route, or change to combat, payouts or pointer controls.

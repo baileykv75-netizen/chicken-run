@@ -887,9 +887,15 @@ updateHud = function updatePhase5Hud(force=false) {
   const pill='归巢 '+safe+'/'+PHASE5_GOAL+(chapter?' · '+chapter:next);
   if(phase4iPill.textContent!==pill)phase4iPill.textContent=pill;
   const recall=typeof homecoming72RecallHint==='function'?homecoming72RecallHint(safe):'';
+  // Teach the next action in the existing HUD, not a blocking tutorial.
+  const first=phase5.deliveries===0;
+  const firstBank=phase5.deliveries===1&&phase5OnBreather()&&phase5NearCoop();
   const status=phase5.dropped?'遗落的蛋 · 跟随红色标记':
+    first&&phase5.carried?'回鸡棚孵化 · 狐狸在追':
     phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):
-    recall?recall.replace(/^ · /,''):phase5OnBreather()?'归巢喘息 · 追兵仍在':(chapter?chapter+' · ':'')+'地图选蛋';
+    recall?recall.replace(/^ · /,''):firstBank?'点鸡棚按钮整备':
+    first?(phase7SelectedEgg()?'跟地图标记 · 靠近拾蛋':'点地图上的蛋 · 选路'):
+    phase5OnBreather()?'归巢喘息 · 追兵仍在':(chapter?chapter+' · ':'')+'地图选蛋';
   if(phase5Status.textContent!==status)phase5Status.textContent=status;
   const safeText=String(safe);
   if(ui.chicksAlive.textContent!==safeText){
