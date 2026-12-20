@@ -62,3 +62,9 @@
 - A chick released from a living staggered fox or a defeated carrier gets a brief pair of warm open brackets on the bird itself. The existing named rescue message and true helper credit remain. The brackets stay still in light/reduced-motion modes. A light hit, snare, hatch, or assist-up does not show a false rescue confirmation.
 - Actual nearby releases get a short, two-part rising call on the existing volume/mute bus. It replaces the old generic heavy-release beep, takes precedence over ordinary same-frame chick chatter, and leaves enemy tells and weapon impacts alone. Single short cooldown, no queued/belated call after mute, no network, no simulation RNG.
 - Offline browser scenarios use real grab, stagger and kill behavior; test voice spacing, cooldown, hidden distance, muted playback and gain. The waveform is verified synthetically, not by listeners on target devices.
+
+## The shortcut stops being the same run every time
+
+- On the first eligible midgame shortcut (3–5 already safely home), two existing lead foxes may cover a fixed section of the direct return. No extra spawn, HP or XP. An open side route is checked before the regular warning commits, with two pale turns drawn on the ground. Players can skirt the post or force their way through; guards actively rejoin pursuit when approached or after the short hold.
+- This happens once per game, only after a real lead fox spawns, and not when injured below 42% HP. If the farm cannot support both paths or the original point has to redirect, the normal wave rules apply. The other two routes, egg dropping/recovery, already-live foxes and the finale stay unchanged.
+- Browser check uses production director ticks and an offline seed sample. A sample passing geometric checks proves navigability, not that players notice the ground cues or find the combat rewarding.

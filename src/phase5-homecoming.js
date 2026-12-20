@@ -327,7 +327,7 @@ function phase10RouteOffer(egg) {
     return estate;
   }
   if(egg.route==='risk')return supply+' · 击倒★另 +'+PHASE10_PACK_BOUNTY+' 金'+(phase5.fordSignalUnlocked?'':' · 首获风旗');
-  return supply;
+  return supply+(phase72RoadEligible()?' · 近径可能列阵，可绕行':'');
 }
 function phase10RoutePayout(egg) {
   const wounded=Math.max(0,player.maxHealth-player.health);
@@ -449,7 +449,7 @@ phase4iUpdateEgg = function phase5NoLegacyEggs(){};
 const phase5ResetBase = resetGame;
 resetGame = function resetPhase5() {
   phase5RunStats=phase5FreshStats();phase5DebriefEntry=null;phase13HerbArrival=null;
-  phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;phase5.trails={};phase5.fordSignalUnlocked=false;
+  phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;phase5.trails={};phase5.fordSignalUnlocked=false;phase5.roadblockUsed=false;
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
   phase5.patrol=null;phase5.patrolReady=0;phase5.routeBanner=undefined;
@@ -698,11 +698,15 @@ function phase10UpdatePatrol() {
   ui.waveNotice.classList.remove('hidden');
   playTone(204,.15,.045,'triangle');
 }
-function phase13AnnouncePack(incoming,point,redirected=false,readTrail=false,cutback=false){
-  incoming.warning={point,ready:incoming.realClock+.95,redirected};
+function phase13AnnouncePack(incoming,point,redirected=false,readTrail=false,cutback=false,road=null){
+  incoming.warning={point,ready:incoming.realClock+.95,redirected,road};
   phase6.directionUntil=elapsed+1.1;
   phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
   const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击倒星标头狐，打散同队'}[incoming.route];
+  if(road){
+    phase14RouteBanner('⚠ 近径列阵｜可从浅金箭痕绕开',2.9);
+    return;
+  }
   phase14RouteBanner((redirected?'⚠ 追兵转向｜':cutback?'⚠ 林隙末队换侧｜':readTrail?'⚠ 循足迹封路｜':'⚠ 狐狸接近｜')+
     (cutback?'看标记方向，从另一边绕开':routeName),Math.max(waveNoticeTimer,2.1));
 }
@@ -735,8 +739,9 @@ updateDirector = function updatePhase5Director(dt) {
     }
     const announces=event&&(event.first??incoming.next===0);
     if (announces&&!incoming.warning&&free&&quiet<dt&&incoming.clock>=event.at-.95*heat.pace) {
-      const point=phase6Incoming(event);
-      if(point)phase13AnnouncePack(incoming,point,false,event.readTrail,event.cutback);
+      const road=phase72RoadAnnounce(incoming,event);
+      const point=road?.lead??phase6Incoming(event);
+      if(point)phase13AnnouncePack(incoming,point,false,event.readTrail,event.cutback,road);
     }
     if (incoming.warning) {
       const warning=incoming.warning;
@@ -758,11 +763,18 @@ updateDirector = function updatePhase5Director(dt) {
     }
     if (event&&free&&(incoming.warning||quiet<dt)&&incoming.clock>=event.at&&(!announces||
         (incoming.warning&&incoming.realClock>=incoming.warning.ready))) {
-      const point=incoming.warning?.point ?? phase6Incoming(event);
+      const wing=phase72RoadWing(incoming,event);
+      const point=incoming.warning?.point ?? wing ?? phase6Incoming(event);
       // An announced pack waits until its latest fixed point is clear,
       // even when the player cuts through it during the warning.
       // Unannounced wing spawns still use the original terrain-safe generator.
       if(point&&distanceSquared(point,player)>=225**2&&phase5SpawnThreat(event.type,true,point,event)) {
+        if(incoming.warning?.road){
+          incoming.road=incoming.warning.road;
+          incoming.road.until=elapsed+PHASE72_ROAD.hold;
+          phase5.roadblockUsed=true;
+          phase72RoadHold(foxes.at(-1),point,incoming.road);
+        }else if(wing)phase72RoadHold(foxes.at(-1),wing,incoming.road);
         incoming.next++;incoming.warning=null;
         phase5.waveLeft=waveRemaining=incoming.plan.spawns.length-incoming.next;
       }
