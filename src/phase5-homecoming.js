@@ -821,8 +821,9 @@ updateHud = function updatePhase5Hud(force=false) {
   const chapter=typeof homecoming72Chapter==='function'?homecoming72Chapter(safe):'';
   const pill='归巢 '+safe+'/'+PHASE5_GOAL+(chapter?' · '+chapter:next);
   if(phase4iPill.textContent!==pill)phase4iPill.textContent=pill;
+  const recall=typeof homecoming72RecallHint==='function'?homecoming72RecallHint(safe):'';
   const status=phase5.dropped?'遗落的蛋 · 跟随红色标记':
-    phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):'归巢 '+safe+'/'+PHASE5_GOAL+' · 地图选蛋';
+    phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):'归巢 '+safe+'/'+PHASE5_GOAL+(recall||' · 地图选蛋');
   if(phase5Status.textContent!==status)phase5Status.textContent=status;
   const safeText=String(safe);
   if(ui.chicksAlive.textContent!==safeText)ui.chicksAlive.textContent=safeText;

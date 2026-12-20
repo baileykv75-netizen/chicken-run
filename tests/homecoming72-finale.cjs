@@ -16,47 +16,65 @@ try {
   const sample=approaches.map(t=>({x:home.x+580*Math.cos(t),y:home.y+580*Math.sin(t)}));
   const valid=sample.filter(point=>homecoming72FinalePlan(home,point,phase4jReachable,homecoming72LaneClear));
   const before=homecoming72Chapter(1),mid=homecoming72Chapter(4),late=homecoming72Chapter(7);
-  if(!valid.length){
-    const angles=approaches.slice(0,4).map(aim=>[aim,...[1,-1].flatMap(turn=>[.9,1.2,1.5].map(angle=>{
-      const point=(a,d)=>({x:home.x+Math.cos(a)*d,y:home.y+Math.sin(a)*d});
-      const flank=point(aim+angle*turn,180),entry=point(aim+angle*turn,325),post=point(aim-.34*turn,300);
-      return [phase4jReachable(flank.x,flank.y,30),phase4jReachable(entry.x,entry.y,30),homecoming72LaneClear(entry,flank,23),homecoming72LaneClear(flank,home,22),phase4jReachable(post.x,post.y,39)];
-    }))]);
-    throw Error('no feasible posts '+JSON.stringify({home,angles}));
-  }
+  if(!valid.length)throw Error('no feasible posts across tested angles');
   const place=valid[0];
-  Object.assign(player,place);
-  phase5.carried=phase5.eggs.shift();phase5TriggerAmbush();
-  homecoming72StepFinale();
-  const premature=!!homecoming72Finale;
-  for(let i=0;i<8;i++){
-    const chicken=phase4hCreateChick();chicken.atCoop=true;Object.assign(chicken,{x:home.x,y:home.y});chicks.push(chicken);
+  const equipEscort=()=>{
+    const chick=phase4hCreateChick();chick.atCoop=true;chick.health=chick.maxHealth=100;
+    Object.assign(chick,home);chicks.push(chick);
+    const armor=phase5AddItem('armor');if(!phase5EquipItem(chick,armor.uid))throw Error('could not equip escort');
+    chick.atCoop=false;return chick;
+  };
+  const loadEgg=()=>{
+    Object.assign(player,place);phase5.carried=phase5.eggs.shift();phase5TriggerAmbush();
+  };
+  for(let i=0;i<6;i++){
+    const chicken=phase4hCreateChick();chicken.atCoop=true;Object.assign(chicken,home);chicks.push(chicken);
   }
-  if(phase5SafeCount()!==9)throw Error('unexpected starting roster');
-  homecoming72StepFinale();
-  const active=homecoming72FinaleActive(),post=homecoming72Finale?.post;
-  if(!post)throw Error('no timed post '+JSON.stringify({active,phase5SafeCount:phase5SafeCount(),before:homecoming72Chapter(1),valid:valid.length,elapsed,act:homecoming72Finale}));
+  const escorts=[equipEscort(),equipEscort()];
+  if(phase5SafeCount()!==7)throw Error('unexpected starting roster');
+  loadEgg();homecoming72StepFinale();
+  const premature=homecoming72FinaleActive()||!!phase4g.boss;
+  Object.assign(player,home);phase5Deliver();updateHud(true);
+  const oldSeparate=phase5SafeCount()===8&&escorts.every(c=>!c.atCoop)&&!homecoming72Finale;
+  const recallHint=phase5Status.textContent.includes('选留守');
+  if(!phase5RecallChick(escorts[0]))throw Error('left-behind escort could not be recalled explicitly');
+  if(phase5SafeCount()!==9)throw Error('unexpected post-recall roster');
+  loadEgg();homecoming72StepFinale();
+  const act=homecoming72Finale,active=homecoming72FinaleActive(),post=act?.post;
+  if(!post)throw Error('no timed post');
+  const egg=phase5.carried;
+  phase5.carried=phase5.eggs[0];
+  const unrelatedInactive=!homecoming72FinaleActive();
+  phase5.dropped={...egg};phase5.carried=null;homecoming72StepFinale();
+  const dropKeeps=homecoming72FinaleActive()&&homecoming72Finale===act;
+  phase5.carried=phase5.dropped;phase5.dropped=null;
   homecoming72StepFinale();
   const noSneakSpawn=!phase4g.boss;
-  elapsed=homecoming72Finale.readyAt+.01;homecoming72StepFinale();
+  const drive=(to,close)=>{
+    let frames=0;while(state==='playing'&&distanceSquared(player,to)>close**2&&frames++<360){
+      let dx=to.x-player.x,dy=to.y-player.y;const d=Math.hypot(dx,dy);
+      keys.clear();
+      if(Math.abs(dx)>.32*d)keys.add(dx>0?'d':'a');
+      if(Math.abs(dy)>.32*d)keys.add(dy>0?'s':'w');
+      update(1/60);
+    }
+    keys.clear();return frames;
+  };
+  const route=act.flank;
+  const approach=drive(act.entry,12);
   const king=phase4g.boss;
-  if(!king)throw Error('boss did not spawn');
-  const legit=king.x===post.x&&king.y===post.y&&!king.dead;
-  const route=homecoming72Finale.flank;
-  Object.assign(player,{x:route.x,y:route.y});
-  let n=0;
-  while(!phase5NearCoop()&&n++<90){
-    const aim=normalized(home.x-player.x,home.y-player.y);
-    phase4jMoveEntity(player,player.x+aim.x*3,player.y+aim.y*3,player.radius||18);
-  }
-  phase5Deliver();
-  const result={valid:valid.length,before,mid,late,premature,active,noSneakSpawn,legit,flankWalk:n,won:state==='result'&&phase5SafeCount()===10,kingAlive:!king.dead&&king.health>0};
+  if(!king)throw Error('boss did not spawn on approach');
+  const legit=act.boss===king&&!king.dead;
+  const flankWalk=drive(route,14)+drive(home,70);
+  const result={valid:valid.length,before,mid,late,premature,oldSeparate,recallHint,active,unrelatedInactive,dropKeeps,
+    noSneakSpawn,legit,approach,flankWalk,won:state==='result'&&phase5SafeCount()===10,
+    kingAlive:!king.dead&&king.health>0,escortStillFollows:!escorts[1].atCoop,closed:!homecoming72Finale};
   resetGame();result.cleanReset=!homecoming72Finale&&phase5SafeCount()===1;return result;
  });
  a.ok(out.valid>=4);a.equal(out.premature,false);
- for(const k of ['active','noSneakSpawn','legit','won','kingAlive','cleanReset'])a.equal(out[k],true,k);
+ for(const k of ['oldSeparate','recallHint','active','unrelatedInactive','dropKeeps','noSneakSpawn','legit','won','kingAlive','escortStillFollows','closed','cleanReset'])a.equal(out[k],true,k);
  a.equal(new Set([out.before,out.mid,out.late]).size,3);
- a.ok(out.flankWalk>0&&out.flankWalk<90);
+ a.ok(out.approach<360&&out.flankWalk>0&&out.flankWalk<540);
  a.deepEqual(errors,[]);
  console.log('Finale fixture: announced post, traversable flank, tenth chick wins with king alive.',out);
 } finally {await b.close();}
