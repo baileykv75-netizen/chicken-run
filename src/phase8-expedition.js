@@ -94,43 +94,55 @@ function phase8BiomeStamp(kind){
   layer.width=layer.height=232;
   const brush=layer.getContext('2d');
   const random=ChickRoutes.rng('ranch-stain:'+kind);
-  const tones={
-    stone:['#d5c7a342','#e4d7b661','#919d8740','#54685865'],
-    hedge:['#5d83584a','#a3aa6a50','#374f4252','#e0c48a6d'],
-    mud:['#a6917259','#baac845c','#6d735087','#d8c69a81'],
-    logs:['#a89a6c51','#cdbc8754','#6d73445f','#e6ca9569']
+  // Washes follow the grain of the existing arrangement: scree uphill,
+  // hedge shadow at the two banks, wet meadow, then tawny lumber clearing.
+  // Each wash fades out before the bitmap edge; none marks a collision.
+  const styles={
+    stone:{wash:'#e3d9b8',shade:'#758078',ink:'#77796770',
+      lobes:[[-73,-56,1.04,.76],[38,-71,.97,.81],[78,15,.83,.77],[-40,47,1.0,.72]]},
+    hedge:{wash:'#9da77a',shade:'#405c48',ink:'#4b654964',
+      lobes:[[-72,-95,1.28,.51],[65,84,1.19,.53],[-100,64,.75,.50],[100,-72,.73,.54]]},
+    mud:{wash:'#a9ad82',shade:'#496f64',ink:'#52725881',
+      lobes:[[-79,-11,1.14,.79],[77,2,1.13,.79],[-28,70,1.11,.58],[31,-69,.99,.66]]},
+    logs:{wash:'#e8ce91',shade:'#a18660',ink:'#8b6d4c77',
+      lobes:[[-80,-44,1.03,.71],[51,-30,1.20,.76],[47,57,1.1,.69],[-73,64,.79,.52]]}
   }[kind];
-  brush.translate(116,116);brush.scale(.5,.5);
-  brush.lineCap='round';
-  // Several soft drybrush lobes, rather than opaque geometric discs.
-  for(let band=0;band<5;band++){
-    const angle=band*2.39996;
-    brush.save();brush.rotate(angle);
-    brush.translate(35+20*random(),0);brush.scale(1.25,.63+random()*.22);
-    const stain=brush.createRadialGradient(-4,0,5,0,0,117);
-    stain.addColorStop(0,tones[band%2].slice(0,7)+'32');
-    stain.addColorStop(.50,tones[band%2].slice(0,7)+'26');
-    stain.addColorStop(1,tones[band%2].slice(0,7)+'00');
-    brush.fillStyle=stain;brush.fillRect(-117,-117,234,234);
-    brush.restore();
+  brush.translate(116,116);brush.scale(.5,.5);brush.lineCap='round';
+  for(const [cx,cy,rx,ry] of styles.lobes){
+    brush.save();brush.translate(cx,cy);brush.scale(rx,ry);
+    const stain=brush.createRadialGradient(-10,-10,12,0,0,119);
+    stain.addColorStop(0,styles.wash+'b8');
+    stain.addColorStop(.54,styles.wash+'77');
+    stain.addColorStop(.79,styles.shade+'38');
+    stain.addColorStop(1,styles.shade+'00');
+    brush.fillStyle=stain;brush.fillRect(-119,-119,238,238);brush.restore();
   }
-  for(let i=0;i<168;i++){
-    const bearing=random()*Math.PI*2,d=44+145*Math.sqrt(random());
-    const x=Math.cos(bearing)*d,y=Math.sin(bearing)*d*.83;
-    brush.strokeStyle=tones[2+(i%3===0?1:0)];
-    brush.lineWidth=.85+random()*1.8;
+  // Clumps rather than an even grid. Use a private deterministic paint RNG.
+  for(let i=0;i<158;i++){
+    const [cx,cy,rx,ry]=styles.lobes[i%styles.lobes.length];
+    const angle=random()*2*Math.PI,d=6+84*Math.sqrt(random());
+    const x=cx+Math.cos(angle)*d*rx,y=cy+Math.sin(angle)*d*ry;
+    const size=2+random()*4.5;
+    brush.strokeStyle=styles.ink;brush.lineWidth=1.3+random()*1.2;
     brush.beginPath();
     if(kind==='stone'){
-      const size=1.8+random()*4.5;
-      brush.moveTo(x-size,y);brush.lineTo(x-size*.28,y-2.6);
-      brush.lineTo(x+size,y-.3);brush.lineTo(x+size*.35,y+1.8);
+      brush.moveTo(x-size,y+.8);brush.lineTo(x-size*.22,y-size*.55);
+      brush.lineTo(x+size,y-.6);brush.lineTo(x+size*.46,y+size*.54);brush.closePath();
+      brush.fillStyle=i%3===0?'#f5e8cd94':'#b5ad9482';brush.fill();
     }else if(kind==='logs'){
-      brush.moveTo(x-2,y);brush.quadraticCurveTo(x,y-1.9,x+1.6+6*random(),y-3);
-    }else if(kind==='mud'&&i%3===0){
-      brush.moveTo(x-2,y);brush.quadraticCurveTo(x-1.5,y-8,x-5,y-11);
-      brush.moveTo(x-2,y);brush.quadraticCurveTo(x+2,y-8,x+5,y-9);
+      // Straw, wood shavings, and fragments of cross-grain.
+      brush.moveTo(x-size,y+size*.25);brush.quadraticCurveTo(x,y+1,x+size,y-size*.43);
+      if(i%4===0){brush.moveTo(x+1,y+4);brush.lineTo(x+size+3,y+1);}
+    }else if(kind==='mud'){
+      const h=4+size;
+      brush.moveTo(x,y);brush.quadraticCurveTo(x-1,y-h*.55,x-4,y-h);
+      brush.moveTo(x,y);brush.quadraticCurveTo(x+2,y-h*.54,x+4,y-h*.84);
+      brush.moveTo(x,y);brush.lineTo(x,y-h*1.15);
     }else{
-      brush.moveTo(x-2,y-3);brush.quadraticCurveTo(x+.5,y+2,x+3+2*random(),y-5);
+      // Fallen leaves cluster alongside actual hedges, not on the corridor.
+      brush.moveTo(x-size,y+2);brush.quadraticCurveTo(x,y-size,x+size,y-1);
+      brush.quadraticCurveTo(x,y+2.9,x-size,y+2);
+      brush.fillStyle=i%5===0?'#e0c8869c':'#6b815885';brush.fill();
     }
     brush.stroke();
   }

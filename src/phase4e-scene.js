@@ -65,8 +65,8 @@ function stage4eBackgroundGradient(pressure) {
   if (stage4eGradientCache && stage4eGradientCacheKey === key) return stage4eGradientCache;
 
   const gradient = context.createLinearGradient(0, 0, 0, world.height);
-  gradient.addColorStop(0, `hsl(${108 - pressureStep * 9} 47% ${70 - pressureStep * 5}%)`);
-  gradient.addColorStop(1, `hsl(${119 - pressureStep * 7} 39% ${56 - pressureStep * 5}%)`);
+  gradient.addColorStop(0, `hsl(${93 - pressureStep * 9} 35% ${70 - pressureStep * 5}%)`);
+  gradient.addColorStop(1, `hsl(${104 - pressureStep * 7} 32% ${59 - pressureStep * 5}%)`);
   stage4eGradientCache = gradient;
   stage4eGradientCacheKey = key;
   return gradient;

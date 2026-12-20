@@ -122,8 +122,8 @@ const phase7DrawMap = (() => {
   let mapBox, terrain, mapW, mapH, stamp=-Infinity, egg0, egg1, egg2, lost, carrying;
   let lastX, lastY, lastHeading, labels, choice=null, resized=false;
   const washes={
-    stone:['#f8f1cfa8','#96895d8a'], hedge:['#89ac68a8','#598454aa'],
-    mud:['#d7af7c90','#ad774c99'], logs:['#e9c38688','#aa824f99'],
+    stone:['#f8f1cfa8','#96895d8a'], hedge:['#829a71a8','#526955aa'],
+    mud:['#baad8590','#92855c99'], logs:['#e9c38688','#aa824f99'],
   };
   function oval(c,x,y,rx,ry,fill,line,weight=.85){
     c.beginPath(); c.ellipse(x,y,rx,ry,0,0,Math.PI*2);
@@ -169,8 +169,8 @@ const phase7DrawMap = (() => {
     }
     for(const o of terrain.mud){
       const x=px(o.x),y=py(o.y),rx=Math.max(2.5,scaleX(o.rx)),ry=Math.max(1.8,scaleY(o.ry));
-      oval(c,x,y,rx,ry,'#c6a775','#967e57');
-      stroke(c,x-rx*.6,y-.3,x+.2,y-.5,'#ebcd91',.9);
+      oval(c,x,y,rx,ry,'#a69972','#74684e');
+      stroke(c,x-rx*.6,y-.3,x+.2,y-.5,'#e6cea1',.9);
     }
     for(const o of terrain.bushes){
       const x=px(o.x),y=py(o.y),r=Math.max(2.5,scaleX(o.r));

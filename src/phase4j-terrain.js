@@ -320,16 +320,39 @@ function phase4jVisible(o,margin=140){
   const hw=width/(2*camera.zoom)+margin,hh=height/(2*camera.zoom)+margin;
   return Math.abs(o.x-camera.x)<=hw&&Math.abs(o.y-camera.y)<=hh;
 }
+// The ink's outer ellipse is the same as phase4jMudAt, not a tilted
+// approximation. All patches share one tiny bitmap; current movement/nav
+// stays unchanged and the dry gap between patches stays readable.
+let phase4jMudInk=null;
+function phase4jMudSurface(){
+  if(phase4jMudInk)return phase4jMudInk;
+  const layer=document.createElement('canvas');
+  layer.width=128;layer.height=72;
+  const g=layer.getContext('2d');
+  const edge=new Path2D();edge.ellipse(64,36,63.5,35.5,0,0,Math.PI*2);
+  const wash=g.createLinearGradient(0,0,0,72);
+  wash.addColorStop(0,'#a89a72c9');wash.addColorStop(.42,'#8a7757cd');
+  wash.addColorStop(.73,'#766e55c7');wash.addColorStop(1,'#9b8f67c9');
+  g.fillStyle=wash;g.fill(edge);
+  g.save();g.clip(edge);
+  g.strokeStyle='#6258437e';g.lineWidth=3;g.stroke(edge);
+  g.beginPath();g.ellipse(64,36,58,30,0,Math.PI*.10,Math.PI*1.11);
+  g.strokeStyle='#d8cc9c82';g.lineWidth=1.4;g.stroke();
+  g.lineCap='round';
+  for(const [x,y,w] of [[18,23,9],[34,28,17],[80,21,18],[68,45,22],[24,44,16],[44,54,12],[83,57,14],[94,35,15]]){
+    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w*.47,y+1.2,x+w,y-.3);
+    g.strokeStyle='#dec79b71';g.stroke();
+    g.beginPath();g.moveTo(x+3,y+3);g.lineTo(x+w*.72,y+2.9);
+    g.strokeStyle='#485f535e';g.stroke();
+  }
+  g.restore();
+  phase4jMudInk=layer;return layer;
+}
 function phase4jDrawTerrain(){
   context.save();
   for(const m of phase4j.mud) {
     if(!phase4jVisible(m,130))continue;
-    context.fillStyle='rgba(154,123,89,.32)';
-    context.strokeStyle='rgba(130,112,87,.27)';context.lineWidth=2;
-    context.beginPath();context.ellipse(m.x,m.y,m.rx,m.ry,-.15,0,Math.PI*2);
-    context.fill();context.stroke();
-    context.fillStyle='rgba(111,91,71,.14)';
-    for(let i=-2;i<=2;i++){context.beginPath();context.ellipse(m.x+i*17,m.y+9,5,2,0,0,Math.PI*2);context.fill();}
+    context.drawImage(phase4jMudSurface(),m.x-m.rx,m.y-m.ry,m.rx*2,m.ry*2);
   }
   for(const o of phase4j.solids){
     const c=o.kind==='rock'?o:{x:(o.ax+o.bx)/2,y:(o.ay+o.by)/2};
