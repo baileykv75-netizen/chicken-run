@@ -90,3 +90,5 @@
 - Gun tactical action now shows 装填中 when an empty magazine prevents covering fire; the gun and tactic still share the same original reload clock. Its own cooldown retains priority.
 
 - First expedition has a short start prompt, a start button above optional settings and contextual choose / approach / bank / equip steps in the existing map status. No tutorial overlay, forced route, or change to combat, payouts or pointer controls.
+
+- The two opening fox silhouettes join the existing menu-only idle raster queue; quick starts still draw lazily and idle work stops as soon as play begins. This moves two first-use allocations off the combat frame when the start screen has had time to warm up. It does not establish end-device FPS.

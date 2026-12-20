@@ -313,9 +313,10 @@ updateHud = function updateStage4eHud() {
 if (typeof window.requestIdleCallback === 'function') {
   const queue = [
     stage4d2Sprites.guardian, stage4d2Sprites.chick, stage4eSceneImages.coop,
+    stage4d2Sprites.foxNormal, stage4d2Sprites.foxSwift, stage4d2Sprites.egg,
     stage4d2Sprites.sword, stage4d2Sprites.spear, stage4d2Sprites.hammer,
     stage4eSceneImages.bush, stage4eSceneImages.hay, stage4eSceneImages.pond,
-    stage4eSceneImages.fence, stage4d2Sprites.egg,
+    stage4eSceneImages.fence,
   ];
   const warmRanchArt = deadline => {
     if (state !== 'menu' || document.hidden || !queue.length) return;

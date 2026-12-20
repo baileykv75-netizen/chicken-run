@@ -31,6 +31,9 @@ const assert=require('node:assert/strict');
       const atSmallBudget=cacheCount()-idleBefore;
       runIdle(20);runIdle(20);
       const warmedTwo=cacheCount()-idleBefore;
+      const coldFoxes=!stage4d2RasterCache.has(stage4d2Sprites.foxNormal)&&!stage4d2RasterCache.has(stage4d2Sprites.foxSwift);
+      runIdle(20);runIdle(20);runIdle(20);
+      const warmedFoxes=stage4d2RasterCache.has(stage4d2Sprites.foxNormal)&&stage4d2RasterCache.has(stage4d2Sprites.foxSwift);
       let calls=0;
       const paint=draw;
       draw=()=>{calls++;paint()};
@@ -179,12 +182,13 @@ const assert=require('node:assert/strict');
       };
       try{phase4jBackgroundBase();}
       finally{context.drawImage=nativeImage;context.arc=nativeArc;}
-      return {groundTiles,paintedFlowers,atSmallBudget,warmedTwo,neverWarmsDuringPlay,menu,active,paused,resized,resumed,frozen,sameRaster,paletteChanged,
+      return {groundTiles,paintedFlowers,atSmallBudget,warmedTwo,coldFoxes,warmedFoxes,neverWarmsDuringPlay,menu,active,paused,resized,resumed,frozen,sameRaster,paletteChanged,
         cacheReused:rebuilt,holes,maxDrift,maxPixels,merge,priorities,spriteFidelity,rotations,scales};
     });
     assert.deepEqual(errors,[]);
     assert.equal(report.atSmallBudget,0);
     assert.equal(report.warmedTwo,2);
+    assert.ok(report.coldFoxes&&report.warmedFoxes);
     assert(report.neverWarmsDuringPlay);
     assert.equal(report.menu,4);
     assert.equal(report.active,5);
