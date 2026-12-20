@@ -9,6 +9,7 @@ const HOME72_TACTICS={
   gun:{name:'掩护射击',detail:'耗一发弹药，压住前方正在蓄势的一只狐狸',cooldown:10},
 };
 const home72TacticKind=()=>player?.gunMode?'gun':player?.weapon;
+const home72TacticReloading=()=>player.phase10Ammo===0&&elapsed<(player.phase10ReloadAt||0);
 const home72TacticOpen=()=>state==='playing'&&player?.health>0&&
   !phase5Arsenal.shopOpen&&ui.buildPanel.classList.contains('hidden');
 const home72TacticLive=f=>!f.dead&&f.health>0;
@@ -55,14 +56,15 @@ function home72TacticSay(){
   if(home72TacticButton.hidden!==hidden)home72TacticButton.hidden=hidden;
   if(!data||!available)return;
   const seconds=Math.max(0,Math.ceil((player.home72TacticAt||0)-elapsed));
-  const status=player.home72TacticCharge?'蓄力':seconds?seconds+' 秒':'就绪';
+  const reloading=kind==='gun'&&home72TacticReloading();
+  const status=player.home72TacticCharge?'蓄力':seconds?seconds+' 秒':reloading?'装填中':'就绪';
   if(home72TacticLabel.textContent!==data.name){
     home72TacticLabel.textContent=data.name;
     home72TacticButton.title=data.detail+'（Q）';
     home72TacticButton.setAttribute('aria-label',data.name+'（Q）：'+data.detail);
   }
   if(home72TacticStatus.textContent!==status)home72TacticStatus.textContent=status;
-  const disabled=seconds>0||!!player.home72TacticCharge;
+  const disabled=seconds>0||reloading||!!player.home72TacticCharge;
   if(home72TacticButton.disabled!==disabled)home72TacticButton.disabled=disabled;
 }
 function home72TacticCast(){
@@ -112,7 +114,7 @@ function home72TacticCast(){
     playTone(427,.105,.034,'triangle');
   }else{
     const kit=phase10GunKit();
-    if(player.phase10Ammo===0&&elapsed<(player.phase10ReloadAt||0))return false;
+    if(home72TacticReloading())return false;
     let target=null,dist=230;
     for(const f of foxes){
       if(!home72TacticLive(f)||!home72TacticWindup(f))continue;

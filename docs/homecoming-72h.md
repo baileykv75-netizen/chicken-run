@@ -86,3 +86,5 @@
 ### 同图练习与随机开新局分开
 - 结算保留两条路：重走这张牧场保留种子；换张牧场清空种子，下次开局随机。之前从指定种子或今日地图进入的玩家点“再来一局”也会重复原图，和同图按钮没有实质区别。
 - 两条路都回到出发界面，允许换武器；保留当前难度，不挪动旧纪录，不增加永久数值。失败后也可以用同图调整路线、装备或出发选择。
+
+- Gun tactical action now shows 装填中 when an empty magazine prevents covering fire; the gun and tactic still share the same original reload clock. Its own cooldown retains priority.
