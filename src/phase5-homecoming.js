@@ -79,7 +79,7 @@ function phase8PackSpecial(order,progress,route){
   }
   return null;
 }
-const phase5 = { eggs: [], carried: null, runs: 0, waveTimer: 0, waveLeft: 0, gold: 0, encounter: null, dropped: null, deliveries: 0, trails: {} };
+const phase5 = { eggs: [], carried: null, runs: 0, waveTimer: 0, waveLeft: 0, gold: 0, encounter: null, dropped: null, deliveries: 0, trails: {}, breathUntil: 0 };
 const phase5Map = document.createElement('canvas');
 phase5Map.id = 'phase5Map';
 phase5Map.width = 222;
@@ -186,10 +186,23 @@ function phase14EndRouteBanner(){
 }
 const phase20TrailLevel=route=>phase5.trails[route]||0;
 const phase20TrailCopy=route=>phase20TrailLevel(route)>=3?'狐狸熟悉归路，两处拦截':phase20TrailLevel(route)>=2?'狐狸认出足迹，前方拦截':'';
+function phase5SetPressure(score,reason){
+  phase4f.pressure=score;
+  phase4f.phase=ChickRoutes.pressureBudget(score).phase;
+  phase4f.lastDecision=reason;
+  phase4f.multiplier=.90+score*.008;
+}
+function phase5OnBreather(){
+  return !phase5.carried&&!phase5.dropped&&elapsed<phase5.breathUntil;
+}
 function phase5TriggerAmbush() {
   const egg = phase5.carried;
   const home = phase5Coop();
   const distance = Math.hypot(player.x-home.x,player.y-home.y);
+  phase5.breathUntil=0;
+  phase5SetPressure(ChickRoutes.pressureOnPickup({score:phase4f.pressure,round:phase6Progress(),
+    banked:phase5.deliveries,hunt:phase6.hunt,health:player.health/player.maxHealth,route:egg?.route}),
+    '背蛋追击 · 仅影响后续增援');
   const plan = ChickRoutes.encounter({
     seed: phase6.seed, round: phase5.deliveries, route: egg?.route || 'short',
     distance, speed: player.speed, pressure:phase4f.pressure, trail:phase20TrailLevel(egg?.route)
@@ -325,6 +338,9 @@ function phase5Deliver() {
   if (phase5.carried) {
     routeBonus=phase5.carried.bonus||0;
     phase5.gold+=routeBonus;routeReward=phase10RoutePayout(phase5.carried);phase5.deliveries++;
+    // Spend the breather on departure or on regrouping. It is not renewed by
+    // waiting, returning without an egg, or repeatedly dropping an egg.
+    phase5.breathUntil=elapsed+Math.max(7,13-phase5.deliveries)-(phase6.hunt?2:0);
     if(phase5.carried.route in phase5RunStats.routes){
       phase5RunStats.routes[phase5.carried.route]++;
       phase5.trails=ChickRoutes.trailAfter(phase5.trails,phase5.carried.route);
@@ -396,9 +412,9 @@ resetGame = function resetPhase5() {
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
   phase5.patrol=null;phase5.patrolReady=0;phase5.routeBanner=undefined;
-  phase5.cleanPush=0;phase5.cleanPushAt=-Infinity;phase5.counterPacks=0;
+  phase5.cleanPush=0;phase5.cleanPushAt=-Infinity;phase5.counterPacks=0;phase5.breathUntil=0;
   phase5ResetBase();
-  phase4f.pressure=36;phase4f.phase='threat';phase4f.lastDecision='动态压力：警戒';
+  phase5SetPressure(36,'动态压力：警戒');
   phase4i.egg=null;
   player.x=phase5Coop().x;player.y=phase5Coop().y+35;
   camera.x=player.x;camera.y=player.y;
@@ -476,7 +492,7 @@ function phase5AdjustPressure(){
   const active=!phase5NearCoop()||foxes.some(f=>!f.dead&&!f.carrying&&distanceSquared(f,player)<240**2);
   const next=ChickRoutes.pressureStep({score:phase4f.pressure,round:phase6Progress(),active,
     carrying:!!(phase5.carried||phase5.dropped),health:player.health/hp,damage:phase4f.damage/hp,
-    kills:phase4f.killed,grabs:phase4f.grabs,losses:phase4f.lost,banked:phase5.deliveries,hunt:phase6.hunt});
+    kills:phase4f.killed,grabs:phase4f.grabs,losses:phase4f.lost,banked:phase5.deliveries,hunt:phase6.hunt,breath:phase5OnBreather()});
   // Only live performance can change the next pack's form. Kills without
   // harm or losses over two windows (or one large sweep) replace a later ordinary fox, not add one.
   const clean=active&&!!phase5.carried&&phase5.deliveries>=4&&player.health/hp>=.59&&
@@ -484,23 +500,14 @@ function phase5AdjustPressure(){
   if(clean){phase5.cleanPush=Math.min(2,(phase5.cleanPush||0)+(phase4f.killed>=7?2:1));phase5.cleanPushAt=elapsed;}
   else if(active&&(phase4f.damage/hp>=.13||phase4f.grabs||phase4f.lost||
       elapsed-(phase5.cleanPushAt??-Infinity)>11))phase5.cleanPush=0;
-  phase4f.pressure=next.score;
-  phase4f.phase=ChickRoutes.pressureBudget(next.score).phase;
-  phase4f.lastDecision=next.reason;
-  phase4f.multiplier=.90+next.score*.008;
+  phase5SetPressure(next.score,next.reason);
   phase4f.spawned=phase4f.killed=phase4f.damage=phase4f.lost=phase4f.grabs=0;
 }
 function phase5Difficulty(progress=phase6Progress()){
-  // Downed teammates retain their gear but contribute no firepower. Count it
-  // again once they get back up, rather than penalizing the rescue attempt.
-  let equipped=0;
-  for(const chick of chicks)
-    if(!chick.lost&&!chick.atCoop&&!chick.carriedBy&&chick.health>0)equipped+=chick.equipment?.length||0;
-  const base=1+progress*.10+Math.min(.20,Math.max(0,(player?.level||1)-1)*.025);
+  const base=1+progress*.105;
   const measured=phase4f?Math.max(.9,Math.min(1.7,phase4f.multiplier)):1;
-  const team=1+Math.min(.12,equipped*.015);
   const fragile=(player?.health||0)<(player?.maxHealth||100)*.32;
-  return Math.max(1,Math.min(2.5,base*measured*team*(fragile?.88:1)));
+  return Math.max(1,Math.min(2.5,base*measured*(fragile?.88:1)));
 }
 // The local limit covers this ambush and anything close enough to join it.
 // A previous pack left across the farm should not turn the next route's
@@ -623,7 +630,7 @@ function phase10UpdatePatrol() {
     phase5.patrol=null;phase5.patrolReady=elapsed+5;
     return;
   }
-  if(phase4f.pressure<47||elapsed<(phase5.patrolReady||0)||foxes.length>=currentFoxLimit()||
+  if(phase5OnBreather()||phase4f.pressure<47||elapsed<(phase5.patrolReady||0)||foxes.length>=currentFoxLimit()||
      foxes.some(f=>f.phase10Patrol&&!f.dead&&f.health>0))return;
   let egg=null,closest=560**2;
   for(const e of phase5.eggs){
@@ -724,7 +731,7 @@ updateDirector = function updatePhase5Director(dt) {
   // Most ticks cannot spawn a rover. Don't build filtered lists or measure
   // its interval until the timer, location and entity cap actually allow it.
   // Near the coop, existing enemies still chase normally.
-  if (spawnTimer<=0 && !phase5NearCoop() && foxes.length<currentFoxLimit()) {
+  if (spawnTimer<=0 && !phase5OnBreather() && !phase5NearCoop() && foxes.length<currentFoxLimit()) {
     const roamLimit=4+Math.floor(progress/2)+heat.roaming;
     let roaming=0;
     for(const f of foxes)if(!f.dead&&!f.phase5Ambush&&++roaming>=roamLimit)return;
@@ -823,7 +830,7 @@ updateHud = function updatePhase5Hud(force=false) {
   if(phase4iPill.textContent!==pill)phase4iPill.textContent=pill;
   const recall=typeof homecoming72RecallHint==='function'?homecoming72RecallHint(safe):'';
   const status=phase5.dropped?'遗落的蛋 · 跟随红色标记':
-    phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):'归巢 '+safe+'/'+PHASE5_GOAL+(recall||' · 地图选蛋');
+    phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):'归巢 '+safe+'/'+PHASE5_GOAL+(recall||(phase5OnBreather()?' · 归巢喘息':' · 地图选蛋'));
   if(phase5Status.textContent!==status)phase5Status.textContent=status;
   const safeText=String(safe);
   if(ui.chicksAlive.textContent!==safeText)ui.chicksAlive.textContent=safeText;

@@ -12,7 +12,7 @@
 
 ## Chapter cues and finale candidate
 
-- HUD labels exploration, blockade, teamwork, final return by the number home. Existing fox king reappears only with enough living chicks to complete the final egg, near the coop. Its post is fixed and announced, testing a clear entry and flank before drawing the amber bypass. Iron Mask will not start a new attack during the finale. The same ten-safe-chicken victory rule stays authoritative.
+- HUD labels exploration, blockade, teamwork, final return by the number home. Existing fox king reappears only when nine chicks are actually safe in the coop, near the coop. Its post is fixed and announced, testing a clear entry and flank before drawing the amber bypass. Iron Mask will not start a new attack during the finale. The same ten-safe-chicken victory rule stays authoritative.
 - Chromium fixture reached the coop by walking the checked flank with the fox king alive, verified delayed spawn, no early boss, reset, and all nine sampled approach bearings had a feasible post in FARM-MEADOW. This is not yet evidence about uninterrupted full runs or human outcome.
 - Next: try real controls over entire runs and at varied seeded bearings; tune the spatial tell and safe gap if audio/UI or existing waves conflict. Give special endings a genuine payoff. Add a single tactical control with touch and automatic chickens, then protect windows of visible squad power against pressure normalization.
 
@@ -26,3 +26,9 @@
 
 - Q or the same single touch button triggers a tactic alongside all automatic attacks. Sword fans a path through pressure, spear moves along a checked line without invulnerability, and hammer gives a visible 0.35s tell and interrupts nearby charged attacks. Guns can spend an existing round to suppress one visible enemy in windup, but cannot deal damage or suppress through terrain. Other actions don't clear the shared cooldown, delete foes, grant immunity, or lock the squad into new commands. The king keeps its moves and cannot be pushed or interrupted by the tactic.
 - Chromium offline fixture covers actual key presses and a 320px emulated touch tap, cooldown/key repeat, shop/draft/pause, directional damage and push, terrain-limited spear travel with an egg, hammer windup and interruption, gun reload and ammo accounting, and no network requests. Timing and damage are tuning candidates pending longer real-time run comparisons.
+
+## Pressure follows a trip, not gear
+
+- Banking an egg gives 7–12 seconds without new patrols/roamers (5–10 in hunt); elapsed game time or the next pickup ends it. Existing enemies and their HP are never reset. The HUD distinguishes the temporary lull from safety. Coming back empty-handed or recovering the same dropped egg cannot renew it.
+- Searching settles to a calmer budget than carrying; return pressure steps up at pickup and through the chase. The blockade (three banked), late coordination (six banked) and final trip (eight banked) get distinct peaks with troughs after the first two. Road/route differences, hot trails and the existing tactical counter enemy are preserved. Serious new injuries and grabs still reduce subsequent reinforcement pressure.
+- XP levels and equipment slots no longer directly multiply fox health or spawn rate. In the rules test, normal mode settles from 39.25 searching to 68.5 carrying after three eggs, then 42/64 on the next. First return stays below hard in both modes. These are controlled director samples, not full-run medians.

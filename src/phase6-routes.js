@@ -82,24 +82,33 @@
     return eggs;
   }
 
-  // Adapt reinforcements, not foxes that are already on the board. Uncontested
-  // time in the coop never raises or resets the pressure score.
+  const pressureCeiling=(banked,hunt)=>banked===null?88:banked<1?(hunt?46:41):banked<3?(hunt?57:52):88;
+  // Leg, chapter and route matter more than how fast a build kills. A late
+  // attack can be fierce without all of the following outbound legs being hard.
   function pressureStep({score=36, round=0, active=false, carrying=false,
-    health=1, damage=0, kills=0, grabs=0, losses=0, banked=null, hunt=false}={}) {
+    health=1, damage=0, kills=0, grabs=0, losses=0, banked=null, hunt=false, breath=false}={}) {
     const progress=Math.min(8,trip(round));
-    // A fresh hit or loss still counts if the guardian just crossed the gate.
-    // The unchanged HP reading from a past hit isn't a new setback at rest.
     if (health<=.30 && (active||damage>0||grabs||losses))
       return {score:Math.max(22,score-12),reason:'守卫重伤，减缓后续增援'};
     if (grabs||losses||damage>=.19) return {score:Math.max(24,score-9),reason:'护送受挫，减缓后续增援'};
-    if (!active) return {score,reason:'鸡棚不加压，现有追兵不会消失'};
-    const clean=health>=.68&&damage<.09&&(kills>=2||carrying);
-    const target=clamp(47+progress*3.4+(clean?16:0)+(kills>=4?8:0)-(health<.55?12:0),30,88);
-    // Hold progression pressure below hard on the first return, even if a
-    // player clears every spawn. After the opening the ordinary director resumes.
-    const ceiling=banked===null?88:banked<1?(hunt?46:41):banked<3?(hunt?57:52):88;
-    const next=clamp(score+clamp(Math.min(target,ceiling)-score,-7,clean?10:7),22,ceiling);
-    return {score:next,reason:next>score?'护送顺利，后续攻势增强':next<score?'受压，后续攻势放缓':'压力稳定'};
+    if (!active) return {score,reason:breath?'归巢喘息 · 追兵仍在':'鸡棚不加压，现有追兵不会消失'};
+    const peak=progress===3||progress===6||progress===8;
+    const target=carrying
+      ? 50+progress*3.5+(peak?8:0)+(kills>=4&&damage<.09?4:0)
+      : breath?26+progress*1.5:31+progress*2.75;
+    const ceiling=pressureCeiling(banked,hunt);
+    const desired=clamp(target+(hunt?5:0)-(health<.55?11:0),22,ceiling);
+    const next=clamp(score+clamp(desired-score,-(breath?12:8),carrying?9:5),22,ceiling);
+    return {score:next,reason:carrying?'背蛋追击 · 仅影响后续增援':breath?'归巢喘息 · 暂缓新巡逻':'搜蛋阶段 · 巡逻为主'};
+  }
+  function pressureOnPickup({score, round, banked, hunt=false, health=1, route='short'}){
+    // A one-time, bounded lift at the start of a real trip. Dropped eggs
+    // retain the same trip and never call this again when recovered.
+    const progress=Math.min(8,trip(round));
+    const risk=route==='risk'?5:route==='cover'?2:0;
+    const peak=progress===3||progress===6||progress===8;
+    const lift=health<.32?0:(5+Math.min(11,progress*1.4)+(peak?4:0)+risk)*(health<.55?.45:1);
+    return Math.min(pressureCeiling(banked,hunt),score+Math.round(lift));
   }
   function pressureBudget(score=36) {
     const p=clamp((score-22)/66,0,1);
@@ -171,7 +180,7 @@
     return {count, interval, duration, packs:groups, gapSide:spawns[0].gapSide, bonus:p.bonus, pattern:p.pattern, spawns};
   }
 
-  const api = Object.freeze({rng, plan, encounter, pressureStep, pressureBudget, trailAfter});
+  const api = Object.freeze({rng, plan, encounter, pressureStep, pressureOnPickup, pressureBudget, trailAfter});
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ChickRoutes = api;
 })(globalThis);

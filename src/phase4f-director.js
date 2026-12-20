@@ -274,17 +274,19 @@ resetGame = function resetPhase4fGame() {
 const phase4fPill = document.createElement('div');
 phase4fPill.className = 'pill phase4f-pill';
 phase4fPill.setAttribute('aria-label', '动态难度状态');
-phase4fPill.title = '危险系数根据玩家受伤、鸡群安全、清场效率与附近狐狸计算';
+phase4fPill.title = '压力影响后续增援，不会改变已出现的狐狸';
 document.querySelector('#hud .hud-left')?.appendChild(phase4fPill);
 const phase4fHudBase = updateHud;
 updateHud = function updatePhase4fHud(force = false) {
   phase4fHudBase(force);
   if (!player || !phase4f) return;
   const displaySecond = Math.floor(elapsed);
-  if (displaySecond === phase4f.hudTick) return;
+  const breath=typeof phase5OnBreather==='function'&&phase5OnBreather();
+  if (displaySecond === phase4f.hudTick && breath===phase4f.hudBreath) return;
   phase4f.hudTick = displaySecond;
-  phase4fPill.textContent = '压力 ' + Math.round(phase4f.pressure)
-    + ' · ' + PHASE4F.phases[phase4f.phase].label;
-  phase4fPill.title = '动态难度：' + phase4f.lastDecision
-    + ' · 调节倍率 ' + phase4f.multiplier.toFixed(2) + '×';
+  phase4f.hudBreath=breath;
+  phase4fPill.textContent = breath?'归巢喘息 · 追兵仍在':
+    '压力 ' + Math.round(phase4f.pressure) + ' · ' + PHASE4F.phases[phase4f.phase].label;
+  phase4fPill.title = breath?'暂停新增巡逻；现有追兵不受影响':
+    '动态难度：' + phase4f.lastDecision + ' · 调节倍率 ' + phase4f.multiplier.toFixed(2) + '×';
 };

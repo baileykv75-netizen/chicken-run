@@ -274,9 +274,15 @@ const {chromium} = require('playwright');
         phase8BruteTell:{x:bx,y:player.y,dx:1,dy:0,left:.008}}];
       update(.012);
       return {state,drop:!!phase5.dropped,hit:player.health<100,
-        preview:ui.upgradePanel.querySelector('p').textContent.includes(Math.ceil(player.health)+'/')};
+        banked:stage4e2PendingUpgrades};
     });
-    assert.deepEqual(sameTick,{state:'upgrading',drop:true,hit:true,preview:true});
+    assert.deepEqual(sameTick,{state:'playing',drop:true,hit:true,banked:1});
+    await page.evaluate(()=>{
+      // Hit and drop resolve before presenting the banked choice at the coop.
+      phase5.dropped=null;Object.assign(player,phase5Coop());homecoming72SyncDraft();
+    });
+    await page.locator('#homecoming72Draft').click();
+    assert.ok(await page.evaluate(()=>ui.upgradePanel.querySelector('p').textContent.includes(Math.ceil(player.health)+'/')));
     const modalState = () => page.evaluate(()=>[
       state,...['upgradePanel','pausePanel','buildPanel','resultPanel'].filter(id=>!ui[id].classList.contains('hidden'))
     ]);
