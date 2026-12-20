@@ -207,7 +207,9 @@ function phase14EndRouteBanner(){
   phase5.routeBanner=undefined;
 }
 const phase20TrailLevel=route=>phase5.trails[route]||0;
-const phase20TrailCopy=route=>phase20TrailLevel(route)>=3?'狐狸熟悉归路，两处拦截':phase20TrailLevel(route)>=2?'狐狸认出足迹，前方拦截':'';
+const phase20TrailCopy=route=>phase20TrailLevel(route)>=3?
+  (route==='cover'?'林隙足迹太重，末队会换侧截路':'狐狸熟悉归路，两处拦截'):
+  phase20TrailLevel(route)>=2?'狐狸认出足迹，前方拦截':'';
 function phase5SetPressure(score,reason){
   phase4f.pressure=score;
   phase4f.phase=ChickRoutes.pressureBudget(score).phase;
@@ -681,12 +683,13 @@ function phase10UpdatePatrol() {
   ui.waveNotice.classList.remove('hidden');
   playTone(204,.15,.045,'triangle');
 }
-function phase13AnnouncePack(incoming,point,redirected=false,readTrail=false){
+function phase13AnnouncePack(incoming,point,redirected=false,readTrail=false,cutback=false){
   incoming.warning={point,ready:incoming.realClock+.95,redirected};
   phase6.directionUntil=elapsed+1.1;
   phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
   const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击倒星标头狐，打散同队'}[incoming.route];
-  phase14RouteBanner((redirected?'⚠ 追兵转向｜':readTrail?'⚠ 循足迹封路｜':'⚠ 狐狸接近｜')+routeName,Math.max(waveNoticeTimer,2.1));
+  phase14RouteBanner((redirected?'⚠ 追兵转向｜':cutback?'⚠ 林隙末队换侧｜':readTrail?'⚠ 循足迹封路｜':'⚠ 狐狸接近｜')+
+    (cutback?'看标记方向，从另一边绕开':routeName),Math.max(waveNoticeTimer,2.1));
 }
 updateDirector = function updatePhase5Director(dt) {
   const progress=phase6Progress();
@@ -701,8 +704,9 @@ updateDirector = function updatePhase5Director(dt) {
   if (incoming && (phase5.carried||phase5.dropped)) {
     // Time itself never pauses. An already announced pack remains committed,
     // while the woodland window delays only reinforcements not yet announced.
-    const quiet=!incoming.warning?Math.min(dt,incoming.woodlandQuiet||0):0;
-    if(quiet>0)incoming.woodlandQuiet-=quiet;
+    const pauseKey=incoming.route==='risk'?'fordQuiet':'woodlandQuiet';
+    const quiet=!incoming.warning?Math.min(dt,incoming[pauseKey]||0):0;
+    if(quiet>0)incoming[pauseKey]-=quiet;
     incoming.clock+=(dt-quiet)*heat.pace;
     incoming.realClock=(incoming.realClock||0)+dt;
     const event=incoming.plan.spawns[incoming.next];
@@ -717,7 +721,7 @@ updateDirector = function updatePhase5Director(dt) {
     const announces=event&&(event.first??incoming.next===0);
     if (announces&&!incoming.warning&&free&&quiet<dt&&incoming.clock>=event.at-.95*heat.pace) {
       const point=phase6Incoming(event);
-      if(point)phase13AnnouncePack(incoming,point,false,event.readTrail);
+      if(point)phase13AnnouncePack(incoming,point,false,event.readTrail,event.cutback);
     }
     if (incoming.warning) {
       const warning=incoming.warning;
@@ -731,7 +735,7 @@ updateDirector = function updatePhase5Director(dt) {
            incoming.realClock>=(warning.probeAt||0)&&incoming.realClock+1.05<incoming.plan.duration+9){
           warning.probeAt=incoming.realClock+.5;
           const alternate=phase6Incoming(event,warning.point);
-          if(alternate)phase13AnnouncePack(incoming,alternate,true);
+          if(alternate)phase13AnnouncePack(incoming,alternate,true,event?.readTrail,event?.cutback);
         }
       }else warning.blockedSince=null;
       const p=incoming.warning.point;
@@ -748,7 +752,7 @@ updateDirector = function updatePhase5Director(dt) {
         phase5.waveLeft=waveRemaining=incoming.plan.spawns.length-incoming.next;
       }
     }
-    if(incoming.realClock>incoming.plan.duration+9+(incoming.woodlandUsed?2:0)){phase5.encounter=null;phase5.waveLeft=waveRemaining=0;}
+    if(incoming.realClock>incoming.plan.duration+9+(incoming.woodlandUsed?2:incoming.fordGapUsed?1.5:0)){phase5.encounter=null;phase5.waveLeft=waveRemaining=0;}
   } else {
     phase5.waveLeft=waveRemaining=0;
   }

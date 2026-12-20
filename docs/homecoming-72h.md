@@ -38,3 +38,9 @@
 - Arrival names are deterministic by pasture seed and roster position. The chicken keeps its identity on the roster, at hatch/rescue, and on the after-action card even if earlier arrivals are lost. Rescue navigation still uses the existing numbers so a warning and the roster match.
 - Real rescues (not simply slowing a carrying fox or damaging it) credit the teammate whose gear actually frees the captive, by either a heavy stagger or a defeat. Both names show in the confirmation; the ally's tally appears in the coop and after-action report. No new commands or combat stat buffs.
 - The chick's existing sprite springs briefly on hatch, rescue, or revival; skip that movement in low FX/reduced-motion mode. Labeled loadouts also have four small, cached, differently shaped shoulder marks (rescue, guard, frost, firepower), chosen by the actual equipped gear and not a new job or slot.
+
+## Make the return route a decision
+
+- A level-three woodland trail now changes the attack geometry, not the size or HP of the wave: the first readable scout still blocks one flank, but the last pack covers the opposite approach. The map offer warns before commitment, and the pack retains a fixed point and a full 0.95-second tell. A different bank cools the trail by the existing two levels. Ordinary or lightly used cover routes are unchanged.
+- The first genuine ford captain defeat on that egg staggers the existing captain's pack normally and additionally buys 1.5 seconds before unannounced reinforcements. A pack with a warning already showing still arrives as announced; the player gets the break afterward. This is not invulnerability and does not remove foxes, pay twice, or refresh through repeated kills or egg recovery.
+- The short route stays the faster recovery option; cover retains first equipment, terrain escape and injured-companion herbs; the ford still lets you bypass the captain and gives its original rewards when the optional fight succeeds.

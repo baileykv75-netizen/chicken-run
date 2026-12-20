@@ -366,6 +366,8 @@ function phase20CoopRouteTip(){
     return '伤重赶路：①近径 · 回棚补 '+phase10RouteSupply('short')+' HP';
   if(woods&&trail>=2&&phase20TrailLevel('cover')<2)
     return '近径足迹暴露：②林隙可甩尾，回来就能淡化足迹';
+  if(near&&woods&&phase20TrailLevel('cover')>=3&&trail<2&&health<.83)
+    return '林隙末队会换侧：①近径足迹轻，送一趟可让林隙降温';
   if(woods&&!phase5RunStats.routes.cover&&health>=.58)
     return '想给小鸡配装备：②林隙 · 首次归巢送白装';
   if(ford&&phase5.deliveries>=3&&health>=.83&&!phase5.fordSignalUnlocked&&
@@ -588,13 +590,21 @@ defeatFox=function breakRoutePack(fox){
   const qualifying=outing?.route==='risk'&&fox.phase6Run===phase5.runs;
   const first=qualifying&&!outing.phase10Bounty;
   if(qualifying)outing.phase10Bounty=true;
+  const chase=phase5.encounter;
+  // Win time, not an invulnerability buff. An existing warning belongs to
+  // that pack: the same clock pause starts after it has entered play.
+  const opened=first&&chase?.route==='risk'&&chase.next<chase.plan.spawns.length;
+  if(opened){chase.fordGapUsed=true;chase.fordQuiet=1.5;}
   for(const other of foxes){
     if(other.dead||other.carrying||other.phase6Order?.role!=='pincer'||
        phase6PackKey(other)!==key)continue;
     other.stunnedFor=Math.max(other.stunnedFor||0,until-elapsed);
   }
   addParticles(fox.x,fox.y,'✦',5);
-  if(qualifying)phase6Tactic(first?(phase5.fordSignalUnlocked?'已破阵 · 同队失势，带蛋回棚领 +12 金':'已破阵 · 带蛋回去领岔路风旗和 +12 金'):'头狐倒下 · 趁同队失势撤离',1.7);
+  if(qualifying){
+    const receipt=first?(phase5.fordSignalUnlocked?'带蛋回棚领 +12 金':'带蛋回棚领风旗和 +12 金'):'趁同队失势撤离';
+    phase6Tactic((opened?'已破阵 · 未预警援军晚 1.5 秒 · ':first?'已破阵 · ':'头狐倒下 · ')+receipt,opened?2.25:1.7);
+  }
 };
 
 // World-space feedback avoids cluttering the minimap or showing hidden chests.

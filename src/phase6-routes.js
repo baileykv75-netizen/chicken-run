@@ -151,7 +151,10 @@
       const first = i === Math.ceil(pack * count / groups);
       // Canvas angles increase clockwise. gapSide = +1 means turn right
       // relative to the homeward bearing; neither angle is a compass heading.
-      const threatSide = route === 'cover' ? (stage === 2 && pack === 2 ? -sign : sign)
+      // A well-worn wooded line offers a real escape gap first. The
+      // last pack reads the other exit instead of stacking the same flank.
+      const cutback=route==='cover'&&trail>=3&&pack===groups-1;
+      const threatSide = route === 'cover' ? (cutback || (stage === 2 && pack === 2) ? -sign : sign)
         : pack % 2 ? -sign : sign;
       const gapSide = -threatSide;
       let angle = side * (.12 + .40 * random()) + threatSide * .16;
@@ -171,11 +174,12 @@
       // Their location still uses the normal fixed warning and safe distances.
       const read = readTrail && first && (pack===0 || (trail>=3 && pack===groups-1));
       if (read) {
-        angle=threatSide*(.15+Math.abs(angle)*.22);
+        angle=threatSide*(cutback ? .74 : .15+Math.abs(angle)*.22);
         type='brute';
       }
       const at = duration * (.62 * i / (count - 1) + .38 * pack / (groups - 1));
-      spawns.push({at, angle, type, pack, slot:i-Math.ceil(pack*count/groups), first, role, gapSide, ...(read?{readTrail:true}:{})});
+      spawns.push({at, angle, type, pack, slot:i-Math.ceil(pack*count/groups), first, role, gapSide,
+        ...(read?{readTrail:true}:{}), ...(cutback&&first?{cutback:true}:{})});
     }
     return {count, interval, duration, packs:groups, gapSide:spawns[0].gapSide, bonus:p.bonus, pattern:p.pattern, spawns};
   }
