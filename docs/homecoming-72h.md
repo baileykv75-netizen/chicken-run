@@ -78,3 +78,7 @@
 ### Late escort readiness in the coop
 - The equipment roster now distinguishes a nearby two-bird control/fire pairing from equipment concentrated on one bird, an unavailable teammate, and a wounded bird that could use care. No notifications or new stats in the field. The hint defers to the original roster guidance outside the late build-up, particularly near the final bank.
 - Four fixed-seed accelerated pilots, each replayed with three policies, all reached ten safe with a live Fox King. The baseline kit without replacement had no returns carrying both active birds close on trips 7–9; checking the real roster and issuing replacements produced 9–15 seconds of close-pair time across those trips per run. A short hold for stragglers did not reliably improve that. Across the eight replacement/hold runs, a genuine same-pack stop occurred on trips 7–9 in only two runs, both on the same seed. This is evidence to help players manage real escort casualties, not a claim that the combo is frequent or that human balance is settled.
+
+### 战场归巢簿
+- 顶栏用十枚印记区分三个护送阶段和最后一趟。这里只数真正已在鸡棚安顿的小鸡；派一只小鸡出战，进度会暂退一格，等它留守再计入。
+- 移除战场上的击败数和旧危险等级胶囊，保留结算击败数、有效动态压力、地图、预警和战技。地图旁只说当前阶段与下一步，不再重复顶栏数字。

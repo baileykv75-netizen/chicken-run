@@ -876,6 +876,7 @@ phase5CoopButton.addEventListener('click',()=>{
   }
   updateHud();
 });
+const home72LedgerMarks=Array.from(document.querySelectorAll('.home72-ledger-marks i'));
 const phase5HudBase = updateHud;
 updateHud = function updatePhase5Hud(force=false) {
   phase5HudBase(force);
@@ -887,10 +888,15 @@ updateHud = function updatePhase5Hud(force=false) {
   if(phase4iPill.textContent!==pill)phase4iPill.textContent=pill;
   const recall=typeof homecoming72RecallHint==='function'?homecoming72RecallHint(safe):'';
   const status=phase5.dropped?'遗落的蛋 · 跟随红色标记':
-    phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):'归巢 '+safe+'/'+PHASE5_GOAL+(recall||(phase5OnBreather()?' · 归巢喘息':' · 地图选蛋'));
+    phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):
+    recall?recall.replace(/^ · /,''):phase5OnBreather()?'归巢喘息 · 追兵仍在':(chapter?chapter+' · ':'')+'地图选蛋';
   if(phase5Status.textContent!==status)phase5Status.textContent=status;
   const safeText=String(safe);
-  if(ui.chicksAlive.textContent!==safeText)ui.chicksAlive.textContent=safeText;
+  if(ui.chicksAlive.textContent!==safeText){
+    ui.chicksAlive.textContent=safeText;
+    for(let i=0;i<home72LedgerMarks.length;i++)
+      home72LedgerMarks[i].classList.toggle('settled',i<safe);
+  }
 };
 const phase5DrawBase = drawWorld;
 drawWorld = function drawPhase5World() {

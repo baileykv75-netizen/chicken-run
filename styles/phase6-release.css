@@ -257,3 +257,22 @@
 .home72-tactic:focus-visible {outline:2px solid #364936;outline-offset:3px}
 .home72-tactic kbd {display:inline-grid;place-items:center;width:15px;height:18px;border:1px solid #aa8350;border-radius:4px;font-size:10px}
 @media (pointer:coarse) {.home72-tactic kbd {display:none}}
+
+/* A small stamped roster, not another score pill. The spaces are chapters:
+   3 / 3 / 3 / final. An empty cell never reads as a fox or egg counter. */
+#hud .home72-ledger {
+  display:grid;grid-template-columns:auto auto;align-content:center;align-items:baseline;
+  gap:3px 8px;padding:5px 8px 6px;line-height:1.15;white-space:nowrap;
+  border:1px solid #9c7c4b;border-radius:8px;
+  background:#f7edcf;color:#45351f;box-shadow:0 2px 0 #59432c50;
+}
+.home72-ledger-name {font-size:.76em;font-weight:750}
+.home72-ledger strong {font-size:1em;font-variant-numeric:tabular-nums;text-align:right}
+.home72-ledger-marks {display:flex;grid-column:1 / -1;gap:2px}
+.home72-ledger-marks i {
+  width:5px;height:5px;border-radius:1px;
+  border:1px solid #8b795b;background:#e8dcb9;box-sizing:border-box;
+}
+.home72-ledger-marks i:nth-child(3n) {margin-right:2px}
+.home72-ledger-marks i:last-child {transform:rotate(45deg);margin-left:1px}
+.home72-ledger-marks i.settled {background:#466549;border-color:#466549}

@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="./styles/phase4g.css" />
   <link rel="stylesheet" href="./styles/phase4h.css?v=116" />
   <link rel="stylesheet" href="./styles/phase5-shop.css?v=143" />
-  <link rel="stylesheet" href="./styles/phase6-release.css?v=72-tactic" />
+  <link rel="stylesheet" href="./styles/phase6-release.css?v=72-ledger" />
 </head>
 <body>
   <main id="app">
@@ -25,10 +25,14 @@
     <section id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-top">
         <div class="hud-left">
-          <div class="pill">🐥 <span id="chicksAlive">10</span>/10</div>
-          <div class="pill fox-count-pill">🦊 <span id="foxesDefeated">0</span></div>
+          <div class="pill home72-ledger" title="只计已在鸡棚安顿的小鸡；出战、倒地或被叼走的不计。">
+            <span class="home72-ledger-name">归巢</span>
+            <strong><span id="chicksAlive">0</span>/10</strong>
+            <span class="home72-ledger-marks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="pill fox-count-pill hidden">🦊 <span id="foxesDefeated">0</span></div>
           <div class="pill level-pill">⭐ Lv.<span id="level">1</span></div>
-          <div class="pill danger-pill">⚠ <span id="dangerLevel">1</span></div>
+          <div class="pill danger-pill hidden">⚠ <span id="dangerLevel">1</span></div>
           <div class="pill weapon-pill"><span id="weaponIcon">⚔️</span><span id="weaponName">长剑</span></div>
           <div id="cauldronPill" class="pill cauldron-pill hidden">🏺 <span id="cauldronEnergy">0/20</span></div>
         </div>
@@ -230,7 +234,7 @@
   <script src="./src/phase6-release.js?v=72-route"></script>
   <script src="./src/phase8-expedition.js?v=135"></script>
   <script src="./src/phase7-map.js?v=118"></script>
-  <script src="./src/phase5-homecoming.js?v=72-route"></script>
+  <script src="./src/phase5-homecoming.js?v=72-ledger"></script>
   <script src="./src/phase5-gear-data.js?v=157"></script>
   <script src="./src/phase5-arsenal.js?v=72-roster"></script>
   <script src="./src/phase5-arsenal-combat.js?v=72-flock"></script>
@@ -238,7 +242,7 @@
   <script src="./src/phase20-ironmask.js?v=72-finale"></script>
   <script src="./src/phase20-ford-signal.js?v=1"></script>
   <script src="./src/phase20-anchor-rifle.js?v=1"></script>
-  <script src="./src/homecoming72-finale.js?v=2"></script>
+  <script src="./src/homecoming72-finale.js?v=72-ledger"></script>
   <script src="./src/homecoming72-roadblock.js?v=1"></script>
   <script src="./src/homecoming72-squad.js?v=3"></script>
   <script src="./src/homecoming72-tactic.js?v=72-hammer"></script>

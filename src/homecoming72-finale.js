@@ -12,8 +12,8 @@ function homecoming72RecallHint(safe){
 }
 function homecoming72Chapter(safe){
   if(safe>=PHASE5_GOAL-1)return '最后归巢';
-  if(safe>=7)return '并肩突围';
-  if(safe>=4)return '狐群围堵';
+  if(safe>=6)return '并肩突围';
+  if(safe>=3)return '狐群围堵';
   return '初入牧场';
 }
 const homecoming72LaneClear=(from,to,r)=>phase4jLineClear(from.x,from.y,to.x,to.y,r);
