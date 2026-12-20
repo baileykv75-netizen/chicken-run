@@ -124,6 +124,26 @@ drawChick = function drawStage4d2Chick(chick) {
     const role=phase8CombatLoadout(chick).visualRole;
     if(role)context.drawImage(phase72RoleMark(role),chick.x-15-kickX*3,chick.y+1+bob-kickY*1.8-lift*6,12,12);
   }
+  const freed=chick.phase72FreedUntil-elapsed;
+  if(freed>0&&chick.health>0){
+    // Open brackets follow the freed bird, not the point of impact. They're
+    // still readable in light mode and don't look like an immunity shield.
+    const still=reduceCameraMotion?.matches||stage4cLowFxMode||stage4e1LightRendering;
+    const dx=still?17:17+5*(1-Math.min(1,freed/.68));
+    const tau=still?1:Math.min(1,freed/.17);
+    context.save();
+    context.globalAlpha*=tau;context.lineCap='round';context.lineJoin='round';
+    context.beginPath();
+    context.moveTo(chick.x-dx+4,chick.y-8);
+    context.lineTo(chick.x-dx,chick.y-2);
+    context.lineTo(chick.x-dx+3,chick.y+1);
+    context.moveTo(chick.x+dx-4,chick.y-8);
+    context.lineTo(chick.x+dx,chick.y-2);
+    context.lineTo(chick.x+dx-3,chick.y+1);
+    context.lineWidth=4.4;context.strokeStyle='#665237';context.stroke();
+    context.lineWidth=2.2;context.strokeStyle='#ffe3a0';context.stroke();
+    context.restore();
+  }
   if ((chick.protectedFor || 0) > 0) {
     context.save();
     context.strokeStyle = 'rgba(118,188,255,.75)';

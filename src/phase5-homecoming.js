@@ -136,6 +136,21 @@ function phase72ChickNameSuffix(chick){
 function phase72ChickRelief(chick){
   chick.phase72ReliefUntil=elapsed+.6;
 }
+// Confirm a bird was actually released, whether it was the guardian or
+// its squad that struck. This is not triggered by hatch, revive or a snare.
+let phase72RescueCallReady=0;
+function phase72ConfirmRelease(chick){
+  phase72ChickRelief(chick);
+  chick.phase72FreedUntil=elapsed+.68;
+  if(!soundEnabled||state!=='playing'||document.hidden||elapsed<phase72RescueCallReady||
+      distanceSquared(player,chick)>300**2||!phase4jVisible(chick,24))return;
+  phase72RescueCallReady=elapsed+.45;
+  // Keep the small team chatter out of the chirp. This doesn't suppress a
+  // fox warning, the player's hit sound, or the visible equipment action.
+  phase13EscortSound=null;
+  phase13EscortSoundReady=Math.max(phase13EscortSoundReady,elapsed+.23);
+  playStage72RescueCall();
+}
 // Every deployed chick has its own HP. No awakened/cultivated immunity.
 // Repeated fox contact is throttled, but there is no automatic regeneration.
 function phase5TryAttackChick(fox, chick) {
@@ -944,11 +959,11 @@ defeatFox = function defeatPhase5Fox(fox) {
   const wasAlive=!fox.dead;
   const rescued=fox.carrying;
   phase5DefeatBase(fox);
-  if (rescued && fox.dead && !rescued.lost) {
+  if (wasAlive && rescued && fox.dead && !rescued.lost && !rescued.carriedBy) {
     rescued.health=Math.max(18,rescued.health||0);
     rescued.downedFor=0;rescued.reviveProgress=0;rescued.invulnerableFor=1.2;
     phase5RunStats.rescued++;
-    phase72ChickRelief(rescued);
+    phase72ConfirmRelease(rescued);
     phase4iMessage(phase5EscortName(rescued)+'已抢回'+phase72ChickNameSuffix(rescued)+'！拉开距离，再让队伍跟上');
   }
   if (wasAlive && fox.dead) phase5.gold+=fox.phase4gKind==='boss'?25:fox.phase4gKind?8:fox.type==='brute'?4:fox.type==='swift'?2:1;

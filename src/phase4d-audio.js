@@ -140,6 +140,32 @@ function playStage72HammerCue(kind,contacts=0){
   }
 }
 
+// Two rising chirps, closer to a chick calling back than an item chime.
+// Both are scheduled on the existing bus, so muting also cuts the tail.
+function playStage72RescueCall(){
+  if(!soundEnabled||document.hidden)return;
+  try{
+    const ctx=stage4dEnsureAudioGraph(),now=ctx.currentTime;
+    for(const [offset,start,peak,end,volume] of [
+      [0,710,984,851,.038],[.096,823,1190,1025,.049],
+    ]){
+      const at=now+offset,voice=ctx.createOscillator(),gain=ctx.createGain();
+      voice.type='triangle';
+      voice.frequency.setValueAtTime(start,at);
+      voice.frequency.exponentialRampToValueAtTime(peak,at+.032);
+      voice.frequency.exponentialRampToValueAtTime(end,at+.074);
+      gain.gain.setValueAtTime(.0001,at);
+      gain.gain.exponentialRampToValueAtTime(volume,at+.012);
+      gain.gain.exponentialRampToValueAtTime(.004,at+.052);
+      gain.gain.exponentialRampToValueAtTime(.0001,at+.077);
+      voice.connect(gain);gain.connect(stage4dCompressor);
+      voice.start(at);voice.stop(at+.081);
+    }
+  }catch{
+    // The release and its visual cue work even without Web Audio.
+  }
+}
+
 // Short, quiet acoustic cues for decisive teammate actions. Keep the fox
 // tells in the low register and avoid delayed notes or looping combat noise.
 function playStage4dEscortCue(kind){

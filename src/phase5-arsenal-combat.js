@@ -904,7 +904,7 @@ resetGame=function resetPhase5GearCombat(){
   phase5Decoys=[];phase5BurnZones=[];phase5Traps=[];phase10Scythes=[];
   Object.assign(phase5RoleStats,{interrupts:0,guards:0,punishes:0,damage:0,kills:0,controls:0,snares:0,rescues:0,healed:0,boosted:0,salvaged:0});
   phase13TeamRelays=0;phase13LastRelay=null;phase14GravityPulls=new WeakMap();phase10SquadTrip={...phase5RoleStats};phase10SquadSignals=new WeakMap();phase13FinisherText=new WeakMap();phase13EscortCredits=new WeakMap();phase14BannerCueAt=new WeakMap();phase10GearContext=null;
-  phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=phase15ScytheSoundReady=phase20FrostSoundReady=0;
+  phase5RolePings.length=0;phase13EscortSound=null;phase13EscortSoundReady=phase15ScytheSoundReady=phase20FrostSoundReady=phase72RescueCallReady=0;
   phase5GearResetBase();
 };
 const phase5GearDefeatBase=defeatFox;

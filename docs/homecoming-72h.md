@@ -56,3 +56,9 @@
 - Replaced the flat bright grass with a quieter olive/sage field. The existing 白石坡 has pale scree, 穿篱径 reads as a darker planted verge, 浅泥湾 has muddy banks and ripple ink, and 断木坪 has dry straw and shavings. The center of the hedge corridor remains clear. There are no new invisible blockers or hinted loot.
 - The visible edge of each mud patch now matches the axis-aligned movement test instead of drawing a tilted approximation. Paper map tint echoes the world terrain; route, goal, collision, AI, and chest visibility did not change.
 - All these textures are static: four reused landform bitmaps and one shared mud bitmap (about 0.86 MiB total uncompressed pixels). Mud uses one blit per visible patch instead of a per-frame ellipse, outline and series of specks. The new region test exercises both desktop and compact light-mode paths and compares topology and egg coordinates against the prior offline build when given.
+
+## The bird that actually gets away
+
+- A chick released from a living staggered fox or a defeated carrier gets a brief pair of warm open brackets on the bird itself. The existing named rescue message and true helper credit remain. The brackets stay still in light/reduced-motion modes. A light hit, snare, hatch, or assist-up does not show a false rescue confirmation.
+- Actual nearby releases get a short, two-part rising call on the existing volume/mute bus. It replaces the old generic heavy-release beep, takes precedence over ordinary same-frame chick chatter, and leaves enemy tells and weapon impacts alone. Single short cooldown, no queued/belated call after mute, no network, no simulation RNG.
+- Offline browser scenarios use real grab, stagger and kill behavior; test voice spacing, cooldown, hidden distance, muted playback and gain. The waveform is verified synthetically, not by listeners on target devices.
