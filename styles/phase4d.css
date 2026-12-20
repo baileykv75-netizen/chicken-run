@@ -159,3 +159,16 @@
   .build-skill-card { min-height: 59px; }
   .combo-toast { top: max(74px, calc(env(safe-area-inset-top) + 62px)); }
 }
+
+@media (max-width: 400px) {
+  .build-panel-header h2 { font-size: 22px; line-height: 1.2; }
+}
+
+.farm-guide{margin:9px 0 14px;border:1px solid #b99d71;border-radius:8px;background:#f9edcc;color:#554130;text-align:left;}
+.farm-guide summary{padding:10px 12px;font-weight:750;cursor:pointer;line-height:1.3;}
+.farm-guide-content{padding:0 12px 10px;border-top:1px solid #ded0a6;}
+.farm-guide-content h3{margin:11px 0 5px;font-size:14px;color:#49634d;}
+.farm-guide-content p,.farm-guide-content dl{margin:4px 0;font-size:13px;line-height:1.45;}
+.farm-guide-content dl>div{padding:4px 0;border-bottom:1px solid #e6dab6;}
+.farm-guide-content dt{font-weight:700;display:inline;}
+.farm-guide-content dd{display:inline;margin:0 0 0 5px;}

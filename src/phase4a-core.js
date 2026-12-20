@@ -213,17 +213,21 @@ finishGame = function finishEndlessGame() {
   playTone(170, 0.3, 0.06, 'sawtooth');
 };
 
+function setHudText(node, value) {
+  const text = String(value);
+  if (node.textContent !== text) node.textContent = text;
+}
 updateHud = function updateEndlessHud() {
   if (!player) return;
-  const alive = chicks.filter((chick) => !chick.lost).length;
-  ui.chicksAlive.textContent = String(alive);
-  ui.foxesDefeated.textContent = String(foxesDefeated);
-  ui.level.textContent = String(player.level);
-  ui.dangerLevel.textContent = String(dangerLevel);
-  ui.weaponIcon.textContent = WEAPONS[player.weapon].icon;
-  ui.weaponName.textContent = WEAPONS[player.weapon].name;
+  // The final homecoming wrapper displays sheltered chicks, not total survivors.
+  if (typeof phase5 === 'undefined') setHudText(ui.chicksAlive, chicks.filter(c => !c.lost).length);
+  setHudText(ui.foxesDefeated, foxesDefeated);
+  setHudText(ui.level, player.level);
+  setHudText(ui.dangerLevel, dangerLevel);
+  setHudText(ui.weaponIcon, WEAPONS[player.weapon].icon);
+  setHudText(ui.weaponName, WEAPONS[player.weapon].name);
   ui.xpBar.style.width = `${clamp(player.experience / player.experienceNeeded, 0, 1) * 100}%`;
-  ui.timer.textContent = formatEndlessTime(elapsed);
+  setHudText(ui.timer, formatEndlessTime(elapsed));
 };
 
 currentFoxLimit = function currentEndlessFoxLimit() {

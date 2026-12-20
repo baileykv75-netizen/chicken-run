@@ -21,31 +21,37 @@ addParticles = function addStage4cParticles(x, y, symbol, count = 4) {
 };
 
 resolveHammerAttack = function resolveStage4cHammerAttack() {
-  const direction = player.hammerDirection || player.facing;
-  const centerX = player.x + direction.x * Math.min(44, player.attackRange * 0.38);
-  const centerY = player.y + direction.y * Math.min(44, player.attackRange * 0.38);
+  const {x:centerX,y:centerY}=phase13HammerLanding(player),side=player.phase20HammerVector;
 
   hammerSlams.push({
     x: centerX,
     y: centerY,
-    radius: player.slamRadius,
+    radius: phase20HammerRadius(player),
     life: 0.34,
     maxLife: 0.34,
   });
 
   stage4cBatchDamage = true;
-  let hitCount = 0;
-  const radiusSquared = (player.slamRadius + 20) ** 2;
+  let hitCount = 0,shifted=false;
+  const radiusSquared = phase13HammerContactRadius(player) ** 2;
   for (const fox of foxes) {
     if (fox.dead || fox.health <= 0) continue;
     const dx = fox.x - centerX;
     const dy = fox.y - centerY;
     if (dx * dx + dy * dy <= radiusSquared) {
-      damageFox(fox, player.attackDamage, normalized(dx, dy), player.knockback, player.stunDuration);
+      if(side){
+        const hp=fox.health,x=fox.x,y=fox.y;
+        damageFox(fox,player.attackDamage*.84,side,player.knockback*1.22,player.stunDuration);
+        if(fox.health<hp&&((fox.x-x)*side.x+(fox.y-y)*side.y>4))shifted=true;
+      }else damageFox(fox, player.attackDamage, normalized(dx, dy), player.knockback, player.stunDuration);
       hitCount += 1;
     }
   }
   stage4cBatchDamage = false;
+  if(shifted){
+    player.phase11Uses=(player.phase11Uses||0)+1;
+    phase5RolePing({x:centerX,y:centerY},'侧步横锤 · 让开一线','#f0d8a4',null,true);
+  }
 
   cameraShake = Math.max(cameraShake, Math.min(8, 4 + hitCount * 0.22));
   addParticles(centerX, centerY, '💥', hitCount > 8 ? 5 : 8);
@@ -76,6 +82,75 @@ function stage4cVisibleSegment(x1, y1, x2, y2, margin = 120) {
     stage4cVisiblePoint((x1 + x2) / 2, (y1 + y2) / 2, margin);
 }
 
+// Cache the painted glyph, not the effect. Drawing a different fractional
+// canvas font for every spark can force glyph rasterization mid-fight. Scale
+// the same 40px stamp to the original size; keep order, alpha and timing.
+const STAGE4C_PARTICLE_TILE=64, STAGE4C_PARTICLE_FONT=40, STAGE4C_PARTICLE_BASELINE=47;
+const stage4cParticleStamps=new Map();
+let stage4cParticleSheet=null,stage4cParticleInk=null;
+function stage4cParticleStamp(symbol,paint){
+  if(typeof paint!=='string')return null;
+  const key=paint+'|'+symbol;
+  const cached=stage4cParticleStamps.get(key);
+  if(cached)return cached;
+  if(stage4cParticleStamps.size>=64)return null;
+  if(!stage4cParticleSheet){
+    stage4cParticleSheet=document.createElement('canvas');
+    stage4cParticleSheet.width=stage4cParticleSheet.height=8*STAGE4C_PARTICLE_TILE;
+    stage4cParticleInk=stage4cParticleSheet.getContext('2d');
+    if(stage4cParticleInk){
+      stage4cParticleInk.textAlign='center';
+      stage4cParticleInk.textBaseline='alphabetic';
+      stage4cParticleInk.font=STAGE4C_PARTICLE_FONT+'px sans-serif';
+    }
+  }
+  if(!stage4cParticleInk)return null;
+  const i=stage4cParticleStamps.size,x=i%8*STAGE4C_PARTICLE_TILE,y=(i>>3)*STAGE4C_PARTICLE_TILE;
+  // Never let a wide fallback grapheme spill into a neighbouring tile.
+  if(stage4cParticleInk.measureText(symbol).width>STAGE4C_PARTICLE_TILE-4)return null;
+  stage4cParticleInk.fillStyle=paint;
+  stage4cParticleInk.fillText(symbol,x+STAGE4C_PARTICLE_TILE/2,y+STAGE4C_PARTICLE_BASELINE);
+  const stamp={x,y};
+  stage4cParticleStamps.set(key,stamp);
+  return stamp;
+}
+// Warm only the four common above-35%-health stamps during menu idle
+// time. The browser may skip this entirely; it cannot delay starting a run.
+function phase13WarmParticleAtlas(){
+  if(typeof window.requestIdleCallback!=='function')return;
+  const symbols=['!','✦','💨','❄'];
+  let next=0,tries=0;
+  function warmParticleStep(deadline){
+    if(state!=='menu'||document.hidden)return;
+    if(deadline.timeRemaining()>=10)
+      stage4cParticleStamp(symbols[next++],'#e86464');
+    if(next<symbols.length&&++tries<12)window.requestIdleCallback(warmParticleStep);
+  }
+  window.requestIdleCallback(warmParticleStep);
+}
+phase13WarmParticleAtlas();
+function stage4cDrawParticles(){
+  if(!particles.length)return;
+  context.save();
+  const paint=context.fillStyle;
+  context.textAlign='center';
+  const baseline=context.textBaseline;
+  for(const particle of particles){
+    if(!stage4cVisiblePoint(particle.x,particle.y,40))continue;
+    context.globalAlpha=clamp(particle.life/.55,0,1);
+    const stamp=baseline==='alphabetic'?stage4cParticleStamp(particle.symbol,paint):null;
+    if(!stamp){
+      context.font=particle.size+'px sans-serif';
+      context.fillText(particle.symbol,particle.x,particle.y);
+      continue;
+    }
+    const k=particle.size/STAGE4C_PARTICLE_FONT,w=STAGE4C_PARTICLE_TILE*k;
+    context.drawImage(stage4cParticleSheet,stamp.x,stamp.y,STAGE4C_PARTICLE_TILE,STAGE4C_PARTICLE_TILE,
+      particle.x-w/2,particle.y-STAGE4C_PARTICLE_BASELINE*k,w,w);
+  }
+  context.restore();
+}
+
 drawWorld = function drawStage4cOptimizedWorld() {
   drawBackground();
 
@@ -87,6 +162,7 @@ drawWorld = function drawStage4cOptimizedWorld() {
   }
   for (const fox of foxes) {
     if (stage4cVisiblePoint(fox.x, fox.y, 80)) drawFox(fox);
+    else if (fox.phase4gKind) phase4gDrawEdgeTell(fox);
   }
   if (player) drawPlayer();
   for (const shot of spearShots) {
@@ -98,16 +174,7 @@ drawWorld = function drawStage4cOptimizedWorld() {
   for (const effect of hammerSlams) {
     if (stage4cVisiblePoint(effect.x, effect.y, effect.radius + 40)) drawHammerSlam(effect);
   }
-  for (const particle of particles) {
-    if (stage4cVisiblePoint(particle.x, particle.y, 40)) {
-      context.save();
-      context.globalAlpha = clamp(particle.life / 0.55, 0, 1);
-      context.font = `${particle.size}px sans-serif`;
-      context.textAlign = 'center';
-      context.fillText(particle.symbol, particle.x, particle.y);
-      context.restore();
-    }
-  }
+  stage4cDrawParticles();
   for (const dog of stage4bDogs) {
     if (stage4cVisiblePoint(dog.x, dog.y, 60)) drawStage4bDog(dog);
   }

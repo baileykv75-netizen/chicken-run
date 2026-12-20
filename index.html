@@ -6,17 +6,17 @@
   <meta name="theme-color" content="#79c86e" />
   <meta name="description" content="《小鸡快跑》——保护鸡群，探索牧场寻蛋，突破狐狸潮，将十只小鸡安全送回鸡棚。" />
   <title>小鸡快跑：归巢之战</title>
-  <meta name="game-release" content="1.0.0" />
+  <meta name="game-release" content="1.1.0-preview.2" />
   <link rel="icon" type="image/svg+xml" href="./assets/sprites/chick.svg?v=100" />
   <link rel="stylesheet" href="./styles/main.css" />
-  <link rel="stylesheet" href="./styles/phase4b.css" />
+  <link rel="stylesheet" href="./styles/phase4b.css?v=113" />
   <link rel="stylesheet" href="./styles/phase4c.css" />
-  <link rel="stylesheet" href="./styles/phase4d.css" />
+  <link rel="stylesheet" href="./styles/phase4d.css?v=119" />
   <link rel="stylesheet" href="./styles/phase4e.css" />
   <link rel="stylesheet" href="./styles/phase4g.css" />
-  <link rel="stylesheet" href="./styles/phase4h.css" />
-  <link rel="stylesheet" href="./styles/phase5-shop.css" />
-  <link rel="stylesheet" href="./styles/phase6-release.css?v=100" />
+  <link rel="stylesheet" href="./styles/phase4h.css?v=116" />
+  <link rel="stylesheet" href="./styles/phase5-shop.css?v=143" />
+  <link rel="stylesheet" href="./styles/phase6-release.css?v=20-hunt-mode" />
 </head>
 <body>
   <main id="app">
@@ -26,7 +26,7 @@
       <div class="hud-top">
         <div class="hud-left">
           <div class="pill">🐥 <span id="chicksAlive">10</span>/10</div>
-          <div class="pill">🦊 <span id="foxesDefeated">0</span></div>
+          <div class="pill fox-count-pill">🦊 <span id="foxesDefeated">0</span></div>
           <div class="pill level-pill">⭐ Lv.<span id="level">1</span></div>
           <div class="pill danger-pill">⚠ <span id="dangerLevel">1</span></div>
           <div class="pill weapon-pill"><span id="weaponIcon">⚔️</span><span id="weaponName">长剑</span></div>
@@ -44,16 +44,16 @@
     </section>
 
     <div id="phase6Legend" hidden></div>
-    <div id="phase6Direction" aria-hidden="true" hidden><span>➜</span> 来袭方向</div>
+    <div id="phase6Direction" aria-hidden="true" hidden><span>➜</span><b>来袭方向</b></div>
     <div id="waveNotice" class="wave-notice hidden" aria-live="assertive">⚠ 狐狸潮来袭</div>
 
     <section id="startPanel" class="panel start-panel">
       <div class="hero-chick" aria-hidden="true">
         <img class="hero-chick-image" src="./assets/sprites/chick.svg?v=100" alt="" />
       </div>
-      <div class="phase6-kicker">牧场护送生存 · 正式版</div>
+      <div class="phase6-kicker">牧场护送生存</div>
       <h1>小鸡快跑<span>归巢之战</span></h1>
-      <p class="subtitle">背蛋回家之前，狐狸会先堵你的路。</p>
+      <p class="subtitle">背蛋回棚就能孵化。十只小鸡平安归巢，才算赢。</p>
 
       <div class="weapon-select" id="weaponSelect" aria-label="选择初始武器">
         <button class="weapon-card selected" data-weapon="sword" type="button">
@@ -74,16 +74,20 @@
       </div>
 
       <div class="instructions">
-        <span>电脑：WASD / 方向键移动</span>
-        <span>手机：按住画面任意位置生成摇杆</span>
-        <span>地图上选近路、掩护或险路；路线越险，归巢奖金越多</span>
-        <span>带蛋回鸡棚孵化；出战小鸡能用装备护送你</span>
-        <span>没有通关时限；让鸡棚安全归巢的小鸡达到10只即可获胜</span>
-        <span>每次升级可刷新一次技能选项</span>
+        <span>走位即可自动攻击。电脑用 WASD / 方向键；手机按住牧场拖动。</span>
+        <span>① 近径快，连跑会遇伏；② 林隙可借掩体，首趟白装；③ 险滩高赏，头狐可绕。</span>
+        <span>出发前可在鸡棚派装备鸡。被叼走就追击携带者，别让它出界。</span>
+        <span>地图点蛋或按 1 / 2 / 3 标路。没有倒计时，带蛋回棚能回血。</span>
       </div>
       <div class="phase6-seed"><label for="phase6Seed">挑战种子</label><input id="phase6Seed" maxlength="24" placeholder="留空随机" autocomplete="off" /><button id="phase6Daily" type="button">今日地图</button></div>
+      <div class="phase6-seed phase20-mode"><label for="phase20Mode">动态难度</label>
+        <select id="phase20Mode" aria-describedby="phase20ModeHelp">
+          <option value="standard">常规</option><option value="hunt">巡猎</option>
+        </select>
+        <small id="phase20ModeHelp">巡猎：铁面狐最早第 4 趟封路；顺风局后队更常换阵。</small>
+      </div>
       <button id="startButton" class="primary-button" type="button">开始归巢之旅</button>
-      <button id="codexButton" class="secondary-button codex-entry-button" type="button">📖 技能图鉴</button>
+      <button id="codexButton" class="secondary-button codex-entry-button" type="button">📖 技能图鉴与牧场手册</button>
       <p id="bestText" class="best-text">勇敢守护鸡群，争取10只小鸡归巢</p>
     </section>
 
@@ -94,6 +98,13 @@
         <div id="pauseBuildList" class="pause-build-list"></div>
       </div>
       <button id="pauseCodexButton" class="secondary-button" type="button">查看完整构筑与图鉴</button>
+      <label class="p6-light-effects"><input id="lightEffects" type="checkbox" />
+        <span><b>流畅模式</b><small>减少飞散特效和画布分辨率，狐狸预警与操作不变</small></span>
+      </label>
+      <label class="p6-sound-level" for="soundLevel">
+        <b>音效音量</b><input id="soundLevel" type="range" min="10" max="100" step="5" value="100" />
+        <span id="soundLevelValue" aria-hidden="true">100%</span>
+      </label>
       <button id="resumeButton" class="primary-button" type="button">继续游戏</button>
       <button id="restartFromPauseButton" class="secondary-button" type="button">重新开始</button>
     </section>
@@ -116,6 +127,35 @@
         <button id="closeBuildButton" class="build-close-button" type="button" aria-label="关闭">×</button>
       </div>
       <div id="buildStats" class="build-stats">尚未开始本局</div>
+      <details id="farmGuide" class="farm-guide">
+        <summary>牧场手册：路线、狐狸和装备</summary>
+        <div class="farm-guide-content">
+          <h3>选哪条路？</h3>
+          <p><b>近径</b>奖 14 金。路短，盯住拦路点，从它侧边回去。</p>
+          <p><b>林隙</b>奖 24 金。借掩体甩开两只追兵，可让未现身的援军晚 2 秒，每颗蛋一次。首趟送白装；之后护送伤鸡进院可拿草药（最多省 6 金）。</p>
+          <p><b>险滩</b>奖 42 金。击倒（不是推开）星标头狐，同队会散，交蛋多领 12 金；首次破阵交蛋还送岔路风旗。也可以不打，绕开照拿 42 金。</p>
+          <p>同路连送两趟后，狐狸沿足迹封路；继续走会再增一道拦截。送回 4 颗蛋后，一直走近径也会让补给变少。交回别路的蛋能让旧足迹淡掉，并恢复近径补给。</p>
+          <p>巡猎模式从第 4 趟起就可能出现铁面狐；健康且护送占优时，险滩后队也可能换成给同伴提速的号令狐。常规模式与普通纪录不变。</p>
+          <p>支线可以不做。要追盗宝狐，跟上方事件箭头；它会移动，小地图不会标出宝箱。</p>
+          <h3>看到什么，就怎么躲</h3>
+          <dl>
+            <div><dt>赭色扇面</dt><dd>蛮力狐要重撞。从侧边绕出扇面，别贴着它跑。</dd></div>
+            <div><dt>长直线</dt><dd>冲锋狐已锁定方向。横移或借硬掩体，别沿线后退。</dd></div>
+            <div><dt>铁面狐虚线</dt><dd>常规交回 5 颗蛋、巡猎交回 3 颗蛋后开始封路。它不吃伤害、每趟只冲一次；横移出虚线或绕到岩石后面。近径足迹太深时，它会从侧面截归路；可停一下，等冲过再跑。</dd></div>
+            <div><dt>短点线</dt><dd>伏低的潜行狐多半冲着一只小鸡。让队伍换侧，或趁蓄势打断。</dd></div>
+            <div><dt>扩散圆环</dt><dd>号令狐会给附近狐狸提速。打断可以争取撤退时间。</dd></div>
+            <div><dt>后队换阵</dt><dd>后半程顺利清掉多只追兵时，某个原本的普通狐狸会改走冲锋或扑击路线，数量不增加。受重伤或丢鸡后不会继续加压。</dd></div>
+          </dl>
+          <p><b>脚下金箭头：</b>长枪下一投或步枪下一轮会沿移动方向突进；双箭头是「游龙」的两段位移。装填时先看装填条。</p>
+          <h3>想打前排，还是带队撤离？</h3>
+          <p><b>冷兵器专精：</b>让狐狸扑空，见到 ✧ 再贴回去反打；反打战技扫后面的追兵，断后战技优先护小鸡；守锋截斩要先松方向，脚下出现浅金弧，再等近身狐狸蓄力；侧步横锤要在蓄力前横移，把狐狸往同一侧推；牵线回枪则在投出后横移，让主枪走斜线回来。</p>
+          <p><b>普通转枪：</b>用射程先清出退路；装填时借岩石拉开。留影步枪可在换弹时留一次交叉火力，但每匣少一轮。护航手铳射程和弹量较小，换来每匣一次近距离截招。退蹬霰弹满膛时后撤开火，少一点火力换一步退路。</p>
+          <h3>让小鸡各做一件事</h3>
+          <p><b>控住再追：</b>铁壁撞开贴身狐狸，机铳追打破绽。同鸡或分装都行，分装时别散开。冰霜打断蓄势；脉冲还能打断突进。</p>
+          <p><b>补刀与营救：</b>牵索弩拉近扑空的狐狸；回镰出手后横移，让回程穿过敌阵。可让一只鸡带铁壁装甲和拦逃藤索，它绊慢叼鸡狐后还要自己追上去救。</p>
+          <p>交蛋只停止这波增援，场上的狐狸不会消失。顺利护送会推高动态压力，大量受伤或被叼会缓和后续来敌。前两趟不会掉蛋，后面要防有预警的重击。带装备的小鸡回棚不自动留守。等它跟上，在鸡棚手动留守才会计入十只；被叼走要在狐狸出界前救回。</p>
+        </div>
+      </details>
       <section class="build-section">
         <h3>本局已获得</h3>
         <div id="currentBuildList" class="build-skill-grid"></div>
@@ -130,13 +170,22 @@
       </section>
     </section>
 
-    <section id="resultPanel" class="panel hidden">
+    <section id="resultPanel" class="panel hidden" aria-labelledby="resultTitle">
       <div id="resultEmoji" class="result-emoji" aria-hidden="true">🛡️</div>
-      <h2 id="resultTitle">本次坚持结束</h2>
-      <p id="resultText"></p>
+      <h2 id="resultTitle" tabindex="-1">本次坚持结束</h2>
+      <div id="resultFlock" class="result-flock" aria-hidden="true"></div>
+      <p id="resultText" aria-live="polite"></p>
       <p id="resultBest" class="result-best"></p>
       <button id="phase6Replay" class="secondary-button hidden" type="button">用同一种子重玩</button>
       <button id="restartButton" class="primary-button" type="button">再来一局</button>
+      <details id="phase15BuildCompare" class="p5-build-compare hidden">
+        <summary id="phase15BuildSummary"></summary>
+        <dl id="phase15BuildTimes" aria-label="同地图同起手武器的通关纪录"></dl>
+      </details>
+      <details id="phase15FlockReceipt" class="p5-build-compare hidden">
+        <summary id="phase15FlockSummary"></summary>
+        <dl id="phase15FlockRows" aria-label="本局每只小鸡的实战贡献"></dl>
+      </details>
     </section>
 
     <div id="comboToast" class="combo-toast hidden" aria-live="assertive"></div>
@@ -147,39 +196,45 @@
       </div>
     </div>
 
-    <button id="soundButton" class="sound-button" type="button" aria-label="切换声音">🔊</button>
+    <button id="soundButton" class="sound-button" type="button" aria-label="切换声音" aria-pressed="true">🔊</button>
   </main>
 
-  <script src="./src/game.js?v=100"></script>
-  <script src="./src/phase4a-core.js"></script>
-  <script src="./src/phase4a-combat.js"></script>
-  <script src="./src/phase4a-loop.js?v=100"></script>
-  <script src="./src/phase4b-core.js"></script>
-  <script src="./src/phase4b-systems.js"></script>
-  <script src="./src/phase4b-guns.js"></script>
-  <script src="./src/phase4c-balance.js"></script>
-  <script src="./src/phase4c-performance.js"></script>
-  <script src="./src/phase4c-progression.js"></script>
-  <script src="./src/phase4d-audio.js"></script>
-  <script src="./src/phase4d-ui.js"></script>
-  <script src="./src/phase4d2-art.js?v=100"></script>
-  <script src="./src/phase4e-scene.js?v=100"></script>
-  <script src="./src/phase4e-spear-growth.js"></script>
-  <script src="./src/phase4e-spear-rifle.js"></script>
-  <script src="./src/phase4e1-performance.js"></script>
-  <script src="./src/phase4e2-progression.js"></script>
-  <script src="./src/phase4e3-cauldron-feedback.js"></script>
-  <script src="./src/phase4f-director.js"></script>
-  <script src="./src/phase4g-enemies-boss.js"></script>
-  <script src="./src/phase4h-events.js"></script>
-  <script src="./src/phase4i-growth.js"></script>
-  <script src="./src/phase4j-terrain.js?v=100"></script>
-  <script src="./src/phase4l-effects.js"></script>
-  <script src="./src/phase6-routes.js?v=100"></script>
-  <script src="./src/phase6-release.js?v=100"></script>
-  <script src="./src/phase5-homecoming.js?v=100"></script>
-  <script src="./src/phase5-gear-data.js"></script>
-  <script src="./src/phase5-arsenal.js?v=100"></script>
-  <script src="./src/phase5-arsenal-combat.js"></script>
+  <script src="./src/game.js?v=20-live-pointer"></script>
+  <script src="./src/phase4a-core.js?v=113"></script>
+  <script src="./src/phase4a-combat.js?v=140"></script>
+  <script src="./src/phase4a-loop.js?v=20-guard-window"></script>
+  <script src="./src/phase4b-core.js?v=151"></script>
+  <script src="./src/phase4b-systems.js?v=126"></script>
+  <script src="./src/phase4b-guns.js?v=135"></script>
+  <script src="./src/phase4c-balance.js?v=116"></script>
+  <script src="./src/phase4c-performance.js?v=156"></script>
+  <script src="./src/phase4c-progression.js?v=148"></script>
+  <script src="./src/phase4d-audio.js?v=20-frost-audio"></script>
+  <script src="./src/phase4d-ui.js?v=119"></script>
+  <script src="./src/phase4d2-art.js?v=20-sprite-noops"></script>
+  <script src="./src/phase4e-scene.js?v=20-sprite-noops"></script>
+  <script src="./src/phase4e-spear-growth.js?v=151"></script>
+  <script src="./src/phase4e-spear-rifle.js?v=122"></script>
+  <script src="./src/phase4e1-performance.js?v=154"></script>
+  <script src="./src/phase4e2-progression.js?v=113"></script>
+  <script src="./src/phase4e3-cauldron-feedback.js?v=113"></script>
+  <script src="./src/phase4f-director.js?v=121"></script>
+  <script src="./src/phase4g-enemies-boss.js?v=118"></script>
+  <script src="./src/phase4h-events.js?v=20-event-cull"></script>
+  <script src="./src/phase4i-growth.js?v=113"></script>
+  <script src="./src/phase4j-terrain.js?v=20-field-1"></script>
+  <script src="./src/phase4l-effects.js?v=20-contact-pairs-lean"></script>
+  <script src="./src/phase6-routes.js?v=150"></script>
+  <script src="./src/phase6-release.js?v=20-replay-contrast"></script>
+  <script src="./src/phase8-expedition.js?v=135"></script>
+  <script src="./src/phase7-map.js?v=118"></script>
+  <script src="./src/phase5-homecoming.js?v=20-hunt-mode"></script>
+  <script src="./src/phase5-gear-data.js?v=157"></script>
+  <script src="./src/phase5-arsenal.js?v=146"></script>
+  <script src="./src/phase5-arsenal-combat.js?v=20-frost-audio"></script>
+  <script src="./src/phase11-techniques.js?v=20-guard-window"></script>
+  <script src="./src/phase20-ironmask.js?v=20-hunt-mode"></script>
+  <script src="./src/phase20-ford-signal.js?v=1"></script>
+  <script src="./src/phase20-anchor-rifle.js?v=1"></script>
 </body>
 </html>

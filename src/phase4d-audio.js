@@ -1,6 +1,37 @@
 // Phase 4D: stronger, clearer synthesized sound with a shared compressor.
 let stage4dMasterGain = null;
 let stage4dCompressor = null;
+const stage4dSoundLevel=document.querySelector('#soundLevel');
+const stage4dSoundValue=document.querySelector('#soundLevelValue');
+const stage4dSoundKey='chickenRunSoundLevel';
+function stage4dReadSoundLevel(){
+  try{
+    const raw=localStorage.getItem(stage4dSoundKey);
+    if(raw!==null&&/^\d{1,3}$/.test(raw))return clamp(Math.round(Number(raw)/5)*5,10,100);
+  }catch{}
+  return 100;
+}
+let stage4dSoundPercent=stage4dReadSoundLevel();
+const stage4dVolumeFactor=()=>soundEnabled ? .92*(stage4dSoundPercent/100) : 0;
+function stage4dSyncSoundLevel(){
+  stage4dSoundLevel.value=String(stage4dSoundPercent);
+  stage4dSoundLevel.setAttribute('aria-valuetext',stage4dSoundPercent+'%'+(soundEnabled?'':'，已静音'));
+  stage4dSoundValue.textContent=stage4dSoundPercent+'%';
+  stage4dSoundValue.classList.toggle('is-muted',!soundEnabled);
+  if(stage4dMasterGain)stage4dMasterGain.gain.value=stage4dVolumeFactor();
+}
+stage4dSoundLevel.addEventListener('input',()=>{
+  stage4dSoundPercent=Number(stage4dSoundLevel.value);
+  stage4dSyncSoundLevel();
+});
+stage4dSoundLevel.addEventListener('change',()=>{
+  try{localStorage.setItem(stage4dSoundKey,String(stage4dSoundPercent));}catch{}
+});
+const stage4dUpdateMute=updateSoundButton;
+updateSoundButton=function syncMuteAndLevel(){
+  stage4dUpdateMute();stage4dSyncSoundLevel();
+};
+stage4dSyncSoundLevel();
 
 function stage4dEnsureAudioGraph() {
   audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
@@ -14,7 +45,7 @@ function stage4dEnsureAudioGraph() {
     stage4dCompressor.release.value = 0.16;
 
     stage4dMasterGain = audioContext.createGain();
-    stage4dMasterGain.gain.value = 0.92;
+    stage4dMasterGain.gain.value = stage4dVolumeFactor();
     stage4dCompressor.connect(stage4dMasterGain);
     stage4dMasterGain.connect(audioContext.destination);
   }
@@ -61,6 +92,29 @@ playTone = function playStage4dTone(frequency = 440, duration = 0.06, volume = 0
     // Audio must never interrupt gameplay.
   }
 };
+
+// Short, quiet acoustic cues for decisive teammate actions. Keep the fox
+// tells in the low register and avoid delayed notes or looping combat noise.
+function playStage4dEscortCue(kind){
+  if(kind==='guard'){
+    playTone(438,.045,.016,'triangle');
+    playTone(655,.075,.012,'sine');
+  }else if(kind==='interrupt'){
+    playTone(1120,.06,.018,'triangle');
+    playTone(1660,.04,.009,'sine');
+  }else if(kind==='snare'){
+    playTone(555,.085,.015,'triangle');
+    playTone(848,.04,.01,'sine');
+  }else if(kind==='frost-bind'){
+    // A quiet glass click, below interrupts and separate from fox warnings.
+    playTone(930,.036,.011,'triangle');
+    playTone(1370,.060,.010,'sine');
+  }else if(kind==='scythe-return'){
+    // Quiet two-tone scrape distinct from the louder danger cues.
+    playTone(730,.055,.012,'triangle');
+    playTone(395,.088,.01,'sine');
+  }
+}
 
 function playStage4dSound(name) {
   if (!soundEnabled) return;

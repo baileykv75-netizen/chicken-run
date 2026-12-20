@@ -1,6 +1,23 @@
 // Stage 4E.2: faster survivor-style progression without losing earned upgrade choices.
 let stage4e2PendingUpgrades = 0;
 let stage4e2OpeningUpgrade = false;
+let stage4e2InTick = false;
+
+// Bind after all classic scripts have composed update(). A level earned during
+// an attack must not suppress a later hit, death, egg drop or delivery in that
+// same tick, nor render stale health. Outside combat, rewards still open now.
+window.addEventListener('DOMContentLoaded', () => {
+  const runTick = update;
+  update = function updateAndResolveRewards(dt) {
+    stage4e2InTick = true;
+    try {
+      runTick(dt);
+    } finally {
+      stage4e2InTick = false;
+    }
+    if (stage4e2PendingUpgrades) stage4e2OpenNextUpgrade();
+  };
+}, { once:true });
 
 function stage4e2NextExperienceRequirement(currentRequirement) {
   return Math.max(4, Math.ceil(currentRequirement * 1.18 + 0.7));
@@ -27,6 +44,7 @@ resetGame = function resetStage4e2Progression() {
 
 function stage4e2OpenNextUpgrade() {
   if (
+    stage4e2InTick ||
     stage4e2OpeningUpgrade ||
     stage4e2PendingUpgrades <= 0 ||
     state !== 'playing'
@@ -90,12 +108,8 @@ defeatFox = function defeatStage4e2Fox(fox) {
   }
 };
 
-// The original upgrade buttons return the state to playing. Open any queued level
-// on the following task so every level earned receives a separate skill choice.
+// The target button finishes first. Consume the next earned choice during
+// the same click, before a simulation frame can hit the player between picks.
 ui.upgradeChoices.addEventListener('click', (event) => {
-  const button = event.target.closest('.upgrade-choice');
-  if (!button) return;
-  window.setTimeout(() => {
-    stage4e2OpenNextUpgrade();
-  }, 70);
+  if (event.target.closest('.upgrade-choice')) stage4e2OpenNextUpgrade();
 });

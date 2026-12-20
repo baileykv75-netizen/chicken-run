@@ -24,9 +24,9 @@ function stage4eDrawSceneImage(key, x, y, widthValue, heightValue, rotation = 0,
   if (!stage4eSceneReady(key)) return false;
   context.save();
   context.translate(x, y);
-  context.rotate(rotation);
-  context.globalAlpha *= alpha;
-  context.drawImage(stage4eSceneImages[key], -widthValue / 2, -heightValue / 2, widthValue, heightValue);
+  if (rotation !== 0) context.rotate(rotation);
+  if (alpha !== 1) context.globalAlpha *= alpha;
+  context.drawImage(stage4d2Raster(stage4eSceneImages[key]), -widthValue / 2, -heightValue / 2, widthValue, heightValue);
   context.restore();
   return true;
 }
@@ -70,6 +70,46 @@ function stage4eBackgroundGradient(pressure) {
   stage4eGradientCache = gradient;
   stage4eGradientCacheKey = key;
   return gradient;
+}
+
+// Grass repeats horizontally; bake the gradient and texture into one 96-unit
+// strip, not a 4200 x 3300 world bitmap. Split tall strips for mobile canvas
+// limits. Only the palette and pixel density invalidate this tiny static layer.
+let stage4eGround = null;
+function stage4ePaintGround(pressure, left, top, right, bottom) {
+  const scale = deviceScale * camera.zoom > 1.25 ? 2 : 1;
+  const gradient = stage4eBackgroundGradient(pressure);
+  const step = stage4eGrassTile.width;
+  if (!stage4eGround || stage4eGround.scale !== scale || stage4eGround.gradient !== gradient) {
+    const strips = [];
+    for (let y = 0; y < world.height; y += 1920) {
+      const h = Math.min(1920, world.height - y);
+      const image = document.createElement('canvas');
+      image.width = step * scale;
+      image.height = h * scale;
+      const pen = image.getContext('2d', {alpha:false});
+      if (!pen) return false;
+      pen.setTransform(scale, 0, 0, scale, 0, -y * scale);
+      pen.fillStyle = gradient;
+      pen.fillRect(0, y, step, h);
+      if (stage4eGrassPattern) {
+        pen.fillStyle = stage4eGrassPattern;
+        pen.fillRect(0, y, step, h);
+      }
+      strips.push({image, y, h});
+    }
+    stage4eGround = {scale, gradient, strips};
+  }
+  context.save();
+  context.imageSmoothingEnabled = false;
+  for (const {image, y, h} of stage4eGround.strips) {
+    if (y + h <= top || y >= bottom) continue;
+    for (let x = Math.floor(left / step) * step; x < right; x += step) {
+      context.drawImage(image, x, y, step, h);
+    }
+  }
+  context.restore();
+  return true;
 }
 
 function stage4eVisibleBounds(margin = 160) {
@@ -138,12 +178,22 @@ drawBackground = function drawStage4eBackground() {
   context.rect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
   context.clip();
 
-  context.fillStyle = stage4eBackgroundGradient(pressure);
-  context.fillRect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
-
-  if (stage4eGrassPattern) {
-    context.fillStyle = stage4eGrassPattern;
+  // The original clip and scenery lookahead stay intact. The tiled ground
+  // and flower strokes need only cover the actual canvas, plus the maximum
+  // camera shake in world units and a small fractional-pixel guard.
+  const screen = stage4eVisibleBounds((Math.max(0, cameraShake) + 4) / camera.zoom);
+  const tileLeft = Math.max(visibleLeft, screen.left);
+  const tileTop = Math.max(visibleTop, screen.top);
+  const tileRight = Math.min(visibleRight, screen.right);
+  const tileBottom = Math.min(visibleBottom, screen.bottom);
+  if (tileLeft < tileRight && tileTop < tileBottom &&
+      !stage4ePaintGround(pressure, tileLeft, tileTop, tileRight, tileBottom)) {
+    context.fillStyle = stage4eBackgroundGradient(pressure);
     context.fillRect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
+    if (stage4eGrassPattern) {
+      context.fillStyle = stage4eGrassPattern;
+      context.fillRect(visibleLeft, visibleTop, visibleWidth, visibleHeight);
+    }
   }
 
   context.save();
@@ -220,7 +270,10 @@ drawBackground = function drawStage4eBackground() {
   const decorationStep = stage4cLowFxMode || foxes.length >= 20 ? 2 : 1;
   for (let index = 0; index < decorations.length; index += decorationStep) {
     const decoration = decorations[index];
-    if (decoration.x < bounds.left || decoration.x > bounds.right || decoration.y < bounds.top || decoration.y > bounds.bottom) continue;
+    const extent = decoration.size + 8; // includes the optional flower stem
+    if (decoration.x < bounds.left || decoration.x > bounds.right || decoration.y < bounds.top || decoration.y > bounds.bottom ||
+        decoration.x + extent < screen.left || decoration.x - extent > screen.right ||
+        decoration.y + extent < screen.top || decoration.y - extent > screen.bottom) continue;
     context.fillStyle = decoration.variant > 0.66 ? '#fff2ad' : decoration.variant > 0.33 ? '#f3a9c0' : '#d6e98e';
     context.beginPath();
     context.arc(decoration.x, decoration.y, decoration.size, 0, Math.PI * 2);
@@ -245,9 +298,34 @@ drawBackground = function drawStage4eBackground() {
 };
 
 const stage4eUpdateHudBase = updateHud;
+let stage4ePaintedDanger;
 updateHud = function updateStage4eHud() {
   stage4eUpdateHudBase();
   const danger = typeof dangerLevel === 'number' ? dangerLevel : 1;
+  if (stage4ePaintedDanger === danger) return;
+  stage4ePaintedDanger = danger;
   document.documentElement.style.setProperty('--danger-pressure', String(clamp((danger - 1) / 10, 0, 1)));
   if (ui.waveNotice) ui.waveNotice.dataset.danger = String(danger);
 };
+// Prime only the bounded sprite cache while the start screen is idle. Loading
+// or starting immediately still uses the normal lazy path; no timer competes
+// with live input, and no part of the world or its RNG is touched here.
+if (typeof window.requestIdleCallback === 'function') {
+  const queue = [
+    stage4d2Sprites.guardian, stage4d2Sprites.chick, stage4eSceneImages.coop,
+    stage4d2Sprites.sword, stage4d2Sprites.spear, stage4d2Sprites.hammer,
+    stage4eSceneImages.bush, stage4eSceneImages.hay, stage4eSceneImages.pond,
+    stage4eSceneImages.fence, stage4d2Sprites.egg,
+  ];
+  const warmRanchArt = deadline => {
+    if (state !== 'menu' || document.hidden || !queue.length) return;
+    if (deadline.timeRemaining() >= 7) {
+      const image = queue.shift();
+      if (image.complete && image.naturalWidth) stage4d2Raster(image);
+    }
+    if (queue.length) window.requestIdleCallback(warmRanchArt);
+  };
+  window.addEventListener('load', () => {
+    if (state === 'menu' && !document.hidden) window.requestIdleCallback(warmRanchArt);
+  }, {once:true});
+}

@@ -118,6 +118,16 @@ let audioContext = null;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const random = (min, max) => min + Math.random() * (max - min);
+// Graphics must not consume the rolls used for fights, upgrades and loot.
+// An independent cheap stream handles decorative particles and camera shake.
+let fxRandomState = 0x712afd13;
+function visualRandom(min, max) {
+  fxRandomState ^= fxRandomState << 13;
+  fxRandomState ^= fxRandomState >>> 17;
+  fxRandomState ^= fxRandomState << 5;
+  return min + (fxRandomState >>> 0) / 4294967296 * (max - min);
+}
+
 const distanceSquared = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 const lerp = (a, b, amount) => a + (b - a) * amount;
 
@@ -195,6 +205,7 @@ function playTone(frequency = 440, duration = 0.06, volume = 0.035, type = 'sine
 
 function updateSoundButton() {
   ui.soundButton.textContent = soundEnabled ? '🔊' : '🔇';
+  ui.soundButton.setAttribute('aria-pressed',String(soundEnabled));
 }
 
 function updateBestText() {
@@ -204,8 +215,11 @@ function updateBestText() {
     : '最佳纪录：尚未守夜';
 }
 
+// The live MediaQueryList updates on emulation and hardware changes.
+// Reuse it rather than constructing the same query during every canvas frame.
+const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
 function isTouchDevice() {
-  return window.matchMedia('(pointer: coarse)').matches;
+  return coarsePointerQuery.matches;
 }
 
 function isPortraitTouchLayout() {
@@ -351,18 +365,31 @@ function startGame() {
   playTone(660, 0.1, 0.04);
 }
 
+const reduceCameraMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return;
+  keys.clear();
+  resetJoystick();
+  if(state==='playing')pauseGame();
+});
+window.addEventListener('blur',()=>{keys.clear();resetJoystick()});
 function pauseGame() {
   if (state !== 'playing') return;
   state = 'paused';
   cameraShake = 0;
+  keys.clear();
   resetJoystick();
   ui.pausePanel.classList.remove('hidden');
+  if(!document.hidden)ui.resumeButton.focus({preventScroll:true});
 }
 
 function resumeGame() {
   if (state !== 'paused') return;
   state = 'playing';
+  keys.clear();
+  const leavingPanel=ui.pausePanel.contains(document.activeElement);
   ui.pausePanel.classList.add('hidden');
+  if(leavingPanel)ui.pauseButton.focus({preventScroll:true});
   previousTime = performance.now();
 }
 
@@ -484,7 +511,11 @@ function nearestLivingFox(maxRange = Number.POSITIVE_INFINITY) {
   for (const fox of foxes) {
     if (fox.dead || fox.health <= 0) continue;
     const distance = distanceSquared(player, fox);
-    if (distance < bestDistance) {
+    // Cold attacks keep auto-aim, but must not spend a swing, throw or
+    // windup on a fox the existing rock/log hit rule won't let them damage.
+    if (distance < bestDistance &&
+        (typeof phase4jLineClear !== 'function' ||
+         phase4jLineClear(player.x, player.y, fox.x, fox.y, 5))) {
       bestDistance = distance;
       best = fox;
     }
@@ -508,11 +539,11 @@ function addParticles(x, y, symbol, count = 4) {
     particles.push({
       x,
       y,
-      vx: random(-85, 85),
-      vy: random(-120, -35),
-      life: random(0.35, 0.72),
+      vx: visualRandom(-85, 85),
+      vy: visualRandom(-120, -35),
+      life: visualRandom(0.35, 0.72),
       symbol,
-      size: random(13, 22),
+      size: visualRandom(13, 22),
     });
   }
 }
@@ -775,9 +806,8 @@ function performSwordAttack(extra = false) {
 
   playTone(extra ? 690 : 520, 0.035, 0.025, 'triangle');
   if (!extra && Math.random() < (player.doubleSlashChance || 0)) {
-    window.setTimeout(() => {
-      if (state === 'playing') performSwordAttack(true);
-    }, 100);
+    // Simulation time, owned by this run: pausing must not spend the strike.
+    player.followupSlashFor = 0.1;
   }
   return true;
 }
@@ -1450,8 +1480,17 @@ function drawSwordSlash(effect) {
 
 function drawSpearShot(shot) {
   context.save();
+  const chord=shot.angleReturn;
+  if(chord){
+    // Remaining chord and actual projectile use the same fixed path.
+    context.globalAlpha=.59;
+    context.strokeStyle='#496c66';context.lineWidth=3;context.setLineDash([6,6]);
+    context.beginPath();context.moveTo(shot.x,shot.y);context.lineTo(chord.x,chord.y);context.stroke();
+    context.setLineDash([]);context.globalAlpha=1;
+  }
   context.translate(shot.x, shot.y);
-  context.rotate(Math.atan2(shot.direction.y, shot.direction.x) + (shot.returning ? Math.PI : 0));
+  if(chord)context.rotate(Math.atan2(chord.direction.y,chord.direction.x));
+  else context.rotate(Math.atan2(shot.direction.y, shot.direction.x) + (shot.returning ? Math.PI : 0));
   context.strokeStyle = '#8c653e';
   context.lineWidth = 4;
   context.beginPath();
@@ -1521,8 +1560,8 @@ function draw() {
   context.clearRect(0, 0, width, height);
   context.save();
 
-  if (cameraShake > 0) {
-    context.translate(random(-cameraShake, cameraShake), random(-cameraShake, cameraShake));
+  if (cameraShake > 0&&!reduceCameraMotion?.matches) {
+    context.translate(visualRandom(-cameraShake, cameraShake), visualRandom(-cameraShake, cameraShake));
   }
   context.translate(width / 2, height / 2);
   context.scale(camera.zoom, camera.zoom);
@@ -1531,17 +1570,36 @@ function draw() {
   context.restore();
 }
 
+// Menu, pause, shop and results expose a frozen world behind live HTML.
+// Repaint transitions/resize immediately and keep a sparse asset-load refresh.
+let lastPaintState = null;
+let lastPaintTime = -Infinity;
 function gameLoop(currentTime) {
-  const deltaTime = Math.max(0, Math.min(0.033, (currentTime - previousTime) / 1000 || 0));
+  const frameMs = currentTime - previousTime;
+  const deltaTime = Math.max(0, Math.min(0.033, frameMs / 1000 || 0));
   previousTime = currentTime;
+  if (typeof stage4e1ObserveFrame === 'function') {
+    stage4e1ObserveFrame(frameMs, state === 'playing' && lastPaintState === 'playing');
+  }
   if (state === 'playing') update(deltaTime);
-  draw();
+  if (state === 'playing' || state !== lastPaintState || currentTime - lastPaintTime >= 250) {
+    draw();
+    lastPaintState = state;
+    lastPaintTime = currentTime;
+  }
   requestAnimationFrame(gameLoop);
 }
 
 function handleKeyDown(event) {
-  if (event.target?.matches?.("input,textarea,[contenteditable]")) return;
   const key = event.key.toLowerCase();
+  if (event.target?.matches?.("input,textarea,select,[contenteditable]")&&
+      !(key==='escape'&&state==='paused'&&ui.pausePanel.contains(event.target)))return;
+  if(event.repeat&&(key==='escape'||key===' ')){
+    event.preventDefault();
+    return;
+  }
+  // Space activates focused native controls; keep the pause shortcut on the field.
+  if(key===' '&&event.target?.closest?.('button:not(:disabled),summary'))return;
   if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','escape',' '].includes(key)) {
     event.preventDefault();
   }
@@ -1555,7 +1613,7 @@ function handleKeyUp(event) {
 }
 
 function beginJoystick(event) {
-  if (state !== 'playing' || !isTouchDevice() || event.pointerType === 'mouse') return;
+  if (state !== 'playing' || joystick.active || !isTouchDevice() || event.pointerType === 'mouse') return;
   event.preventDefault();
   joystick.active = true;
   joystick.pointerId = event.pointerId;
@@ -1602,8 +1660,18 @@ function chooseWeapon(event) {
 }
 
 window.addEventListener('resize', () => {
+  lastPaintState = null;
+  const oldWidth=world.width,oldHeight=world.height;
+  const wasPortrait=height>=width;
   resizeCanvas();
-  createDecorations();
+  // A held finger still belongs to the old screen coordinates after rotation.
+  // Ordinary resize (e.g. the address bar moving) should keep the current drag.
+  if(joystick.active&&wasPortrait!==(height>=width)){
+    const id=joystick.pointerId;
+    resetJoystick();
+    if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
+  }
+  if(world.width!==oldWidth||world.height!==oldHeight)createDecorations();
 });
 window.addEventListener('keydown', handleKeyDown, { passive: false });
 window.addEventListener('keyup', handleKeyUp);
@@ -1611,6 +1679,7 @@ canvas.addEventListener('pointerdown', beginJoystick, { passive: false });
 canvas.addEventListener('pointermove', moveJoystick, { passive: false });
 canvas.addEventListener('pointerup', endJoystick);
 canvas.addEventListener('pointercancel', endJoystick);
+canvas.addEventListener('lostpointercapture', endJoystick);
 ui.weaponSelect.addEventListener('click', chooseWeapon);
 ui.startButton.addEventListener('click', startGame);
 ui.pauseButton.addEventListener('click', pauseGame);

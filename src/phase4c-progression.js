@@ -3,6 +3,8 @@ ui.cauldronPill = document.querySelector('#cauldronPill');
 ui.cauldronEnergy = document.querySelector('#cauldronEnergy');
 
 const STAGE4C_CAULDRON_GOAL = 20;
+const STAGE4C_CAULDRON_RULES = '击败蛮力狐 +3，其余狐狸 +1；击败叼鸡狐额外 +2';
+const STAGE4C_CAULDRON_DESC = STAGE4C_CAULDRON_RULES + '。攒满 20 点鼎火，下次升级可选一条超限路线。';
 let stage4cDelayedSlams = [];
 
 const stage4cProgressionResetBase = resetGame;
@@ -94,7 +96,7 @@ function stage4cOverlimitDefinitions() {
       {
         id: 'sword-ring', icon: '⭕', rarity: '超限', maxLevel: 1,
         name: '无死角',
-        description: () => '长剑第三击的剑气变为 360° 环斩；左轮额外锁定目标',
+        description: () => {const ring=stage4bRingPreview();return ring.text+'。'+ring.effect;},
         apply: () => stage4cApplyOverlimit('sword-ring'),
       },
       {
@@ -110,13 +112,13 @@ function stage4cOverlimitDefinitions() {
       {
         id: 'spear-sun', icon: '☀️', rarity: '超限', maxLevel: 1,
         name: '贯日',
-        description: () => '长枪往返伤害与穿透衰减大幅改善；步枪继承穿甲强化',
+        description: () => {const route=stage4bSpearLimitPreview('spear-sun');return route.text+'。'+route.effect;},
         apply: () => stage4cApplyOverlimit('spear-sun'),
       },
       {
         id: 'spear-dragon', icon: '🐉', rarity: '超限', maxLevel: 1,
         name: '游龙',
-        description: () => '突进触发更频繁，并追加第二段穿阵位移',
+        description: () => {const route=stage4bSpearLimitPreview('spear-dragon');return route.text+'。'+route.effect;},
         apply: () => stage4cApplyOverlimit('spear-dragon'),
       },
     ];
@@ -125,13 +127,13 @@ function stage4cOverlimitDefinitions() {
     {
       id: 'hammer-sky', icon: '🌋', rarity: '超限', maxLevel: 1,
       name: '天崩',
-      description: () => '每次砸地后产生一次延迟震波；霰弹枪获得额外爆发',
+      description: () => {const route=stage4bHammerLimitPreview('hammer-sky');return route.text+'。'+route.effect;},
       apply: () => stage4cApplyOverlimit('hammer-sky'),
     },
     {
       id: 'hammer-control', icon: '🔔', rarity: '超限', maxLevel: 1,
       name: '镇场',
-      description: () => '眩晕目标被击败时，把控制传播给附近狐狸',
+      description: () => {const route=stage4bHammerLimitPreview('hammer-control');return route.text+'。'+route.effect;},
       apply: () => stage4cApplyOverlimit('hammer-control'),
     },
   ];
@@ -147,7 +149,7 @@ currentSkillDefinitions = function currentStage4cSkills() {
     maxLevel: 1,
     minPlayerLevel: 4,
     name: '助我破鼎',
-    description: () => '击败狐狸与救回小鸡积攒鼎火；满鼎后解锁当前武器的超限二选一',
+    description: () => STAGE4C_CAULDRON_DESC,
     apply: () => {
       setSkillLevel('break-cauldron', 1);
       player.cauldronEnergy = 0;
@@ -162,10 +164,23 @@ const stage4cProgressionBuildChoicesBase = buildUpgradeChoices;
 buildUpgradeChoices = function buildStage4cUpgradeChoices(excludedIds = new Set()) {
   if (player?.cauldronReady && !player.overlimitChosen) {
     const routes = stage4cOverlimitDefinitions();
-    const used = new Set([...excludedIds, ...routes.map((route) => route.id)]);
-    const extra = randomFrom([...weaponUpgrades(), ...commonUpgrades()], used);
-    const choices = extra ? [...routes, extra] : routes;
-    return choices.sort(() => Math.random() - 0.5);
+    // Routes are mutually exclusive. Keep both visible and stable; the third
+    // card is an explicit way to postpone the decision without losing it.
+    const pool = [...weaponUpgrades(), ...commonUpgrades()]
+      .filter(card => stage4bCanImprove(card) && !excludedIds.has(card.id));
+    const extra = stage4bSupportPick(pool, stage4bDraftContext());
+    return extra ? [...routes, extra] : routes;
+  }
+  const choiceContext=stage4bDraftContext();
+  if(player?.level>=5&&(player.level-5)%3===0&&!player.gunMode&&!player.phase10ColdPledge
+      &&!choiceContext.rescue&&!choiceContext.hurt){
+    const fork=availableMechanismSkills().filter(c=>['cold-mastery','end-cold-weapons'].includes(c.id));
+    if(fork.length===2){
+      const pool=[...commonUpgrades().filter(c=>['health','armor','speed'].includes(c.id)),...availableMechanismSkills().filter(c=>c.id==='brucie'||c.id==='knife-shield')]
+        .filter(card=>stage4bCanImprove(card)&&!excludedIds.has(card.id));
+      const extra=stage4bSupportPick(pool,stage4bDraftContext());
+      return extra?[...fork.reverse(),extra]:fork.reverse();
+    }
   }
   return stage4cProgressionBuildChoicesBase(excludedIds);
 };
@@ -178,8 +193,11 @@ performSpearDash = function performStage4cSpearDash(direction) {
   const startX = player.x;
   const startY = player.y;
   const secondDistance = player.dashDistance * 0.58;
-  const endX = clamp(startX + direction.x * secondDistance, 18, world.width - 18);
-  const endY = clamp(startY + direction.y * secondDistance, 18, world.height - 18);
+  const dash = { x: startX, y: startY };
+  phase4jMoveEntity(dash, startX + direction.x * secondDistance,
+    startY + direction.y * secondDistance, player.radius || 18);
+  const endX = dash.x, endY = dash.y;
+  if (endX === startX && endY === startY) return;
   for (const fox of foxes) {
     if (fox.dead || fox.health <= 0) continue;
     if (pointSegmentDistance(fox.x, fox.y, startX, startY, endX, endY) <= fox.radius + 12) {
@@ -193,14 +211,16 @@ performSpearDash = function performStage4cSpearDash(direction) {
 
 const stage4cProgressionHammerResolveBase = resolveHammerAttack;
 resolveHammerAttack = function resolveStage4cOverlimitHammer() {
-  const direction = player.hammerDirection || player.facing;
-  const centerX = player.x + direction.x * Math.min(44, player.attackRange * 0.38);
-  const centerY = player.y + direction.y * Math.min(44, player.attackRange * 0.38);
+  const {x:centerX,y:centerY}=phase13HammerLanding(player);
   stage4cProgressionHammerResolveBase();
   if (player.secondarySlam) {
+    const offset=Math.hypot(centerX-player.x,centerY-player.y);
+    const dx=offset?(centerX-player.x)/offset:0,dy=offset?(centerY-player.y)/offset:0;
+    const clear=phase14TraceLength(player.x,player.y,dx,dy,offset);
     stage4cDelayedSlams.push({
-      x: centerX,
-      y: centerY,
+      x:player.x+dx*clear,
+      y:player.y+dy*clear,
+      echoOwner:player,
       radius: player.slamRadius * 1.18,
       delay: 0.42,
       damage: player.attackDamage * 0.48,
@@ -214,16 +234,17 @@ function stage4cUpdateDelayedSlams(deltaTime) {
     if (slam.delay > 0 || slam.done) continue;
     slam.done = true;
     hammerSlams.push({ x: slam.x, y: slam.y, radius: slam.radius, life: 0.3, maxLife: 0.3 });
+    const wasBatch=stage4cBatchDamage;
     stage4cBatchDamage = true;
     for (const fox of foxes) {
       if (fox.dead || fox.health <= 0) continue;
       const dx = fox.x - slam.x;
       const dy = fox.y - slam.y;
       if (dx * dx + dy * dy <= (slam.radius + fox.radius) ** 2) {
-        damageFox(fox, slam.damage, normalized(dx, dy), player.knockback * 0.65, 0.16);
+        damageFox(fox, slam.damage, normalized(dx, dy), player.knockback * 0.65, 0.16, slam);
       }
     }
-    stage4cBatchDamage = false;
+    stage4cBatchDamage = wasBatch;
     addParticles(slam.x, slam.y, '💥', 5);
   }
   stage4cDelayedSlams = stage4cDelayedSlams.filter((slam) => !slam.done);
@@ -231,6 +252,13 @@ function stage4cUpdateDelayedSlams(deltaTime) {
 
 const stage4cProgressionUpdateBase = update;
 update = function updateStage4cProgression(deltaTime) {
+  if (state === 'playing' && player?.followupSlashFor > 0) {
+    player.followupSlashFor -= deltaTime;
+    if (player.followupSlashFor <= 1e-8) {
+      player.followupSlashFor = 0;
+      if (player.weapon === 'sword' && !player.gunMode) performSwordAttack(true);
+    }
+  }
   stage4cProgressionUpdateBase(deltaTime);
   if (!player) return;
   player.chaseLightCooldown = Math.max(0, (player.chaseLightCooldown || 0) - deltaTime);

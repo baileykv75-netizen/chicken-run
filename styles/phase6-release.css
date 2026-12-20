@@ -3,8 +3,14 @@
 .phase6-seed { display:flex; justify-content:center; gap:7px; align-items:center; margin:8px auto; color:#53422e; font-size:13px; flex-wrap:wrap; }
 .phase6-seed input, .phase6-seed button { font:inherit; color:#3e392d; background:#fbf4df; border:1px solid #a18e5d; border-radius:8px; padding:6px 8px; }
 .phase6-seed input { width:120px; }
+.phase20-mode {column-gap:7px;row-gap:3px;margin-block:2px 9px}
+.phase20-mode select {min-height:32px;padding:3px 7px;font:inherit;color:#3e392d;background:#fbf4df;border:1px solid #a18e5d;border-radius:7px}
+.phase20-mode small {color:#695036;font:inherit;font-size:11px;line-height:1.35}
 #phase6Legend { position:fixed; right:14px; top:278px; z-index:8; pointer-events:none; max-width:min(220px,85vw); color:#362c24; background:#f8eedb; border-radius:7px; padding:4px 8px; font:700 11px/1.4 system-ui,sans-serif; }
 #phase6Direction { position:fixed; z-index:8; top:118px; left:50%; transform:translateX(-50%); background:#702e24; color:#fff8e6; font:700 13px/1 system-ui,sans-serif; border-radius:12px; padding:7px 11px; pointer-events:none; }
+#phase6Direction.is-route {background:#415b43;border:1px solid #e8d49d;}
+#phase6Direction.is-dropped {background:#6a3938;border-color:#e8a98a;}
+#phase6Direction.is-radar {background:#69532b;border:1px solid #ddc281;color:#fff7df;}
 #phase6Direction span { display:inline-block; transform:rotate(var(--direction)); margin-right:3px; }
 #phase6Legend[hidden], #phase6Direction[hidden] { display:none; }
 .p5-start-kit { margin:9px 0; padding:8px 10px; border-radius:10px; background:#fdf6df; border:1px solid #b5a06f; color:#433729; }
@@ -29,12 +35,192 @@
   #hud .timer {position:static;transform:none;margin:0 12px}
   #hud .phase4i-pill {display:none}
   #hud .xp-track {margin-top:7px}
-  #phase5Map {width:146px!important;height:108px!important}
-  #phase5Status {top:184px!important}
-  #phase6Legend {top:212px}
+  #phase5Map {top:72px!important;width:146px!important;height:108px!important}
+  #phase5Status {top:187px!important;padding:4px 8px!important;font:700 11px/1.35 sans-serif!important}
+  #waveNotice {top:213px;right:14px;left:auto;max-width:min(185px,35vw);text-wrap:balance}
+  #phase6Legend {top:213px;max-width:min(185px,35vw);text-align:right;word-break:keep-all;overflow-wrap:anywhere}
   #startPanel .hero-chick {display:none}
 }
 #hud .phase4i-pill {display:none}
 #hud .timer {position:static;transform:none;margin-inline:4px}
 @media(min-width:700px) and (min-height:461px) { #phase6Direction {left:14px;transform:none} }
 @media(max-height:460px) and (orientation:landscape) { #phase6Direction {left:12px;top:90px;transform:none} }
+
+/* Field report line breaks are data, not multiple UI panels. */
+#resultText { white-space: pre-line; line-height: 1.58; }
+
+/* Keep compass and tappable egg pins out of narrow-screen HUD rows. */
+@media (max-width:699px) and (orientation:portrait) {
+  #hud .hud-top {gap:4px;align-items:flex-start}
+  #hud .hud-left {min-width:0}
+  #hud .pill {border-width:2px;padding:4px 6px;font-size:12px;white-space:nowrap}
+  #hud .phase4f-pill {display:none}
+  #hud .hud-actions {gap:5px;margin-left:3px}
+  #hud .icon-button {width:41px;height:41px;flex:none}
+  #hud .timer {min-width:46px;flex:none;margin:1px 0 0;padding:5px 6px;font-size:12px}
+  #hud .xp-track {height:10px;margin-top:6px;width:min(43vw,170px)}
+  #phase6Direction {top:calc(max(10px,env(safe-area-inset-top)) + 79px);left:10px;font-size:11px;padding:6px 8px;max-width:135px}
+  #phase6Legend {max-width:149px}
+}
+@media (max-width:370px) and (orientation:portrait) {
+  #hud .fox-count-pill {display:none}
+  #hud .pill {padding-inline:5px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .xp-bar::after,.combo-toast {animation:none!important}
+}
+
+.p6-light-effects{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;padding:8px 11px;margin:0 auto 4px;max-width:360px;
+  border:1px solid rgba(110,81,43,.24);border-radius:8px;background:rgba(255,249,226,.68);color:#594329;}
+.p6-light-effects input{width:20px;height:20px;flex:none;accent-color:#4e6e55;}
+.p6-light-effects b,.p6-light-effects small{display:block;line-height:1.3;}
+.p6-light-effects small{margin-top:2px;font-size:12px;}
+.p6-sound-level{display:grid;grid-template-columns:max-content minmax(0,1fr) 42px;align-items:center;
+  gap:8px;margin:2px auto 5px;padding:4px 11px;max-width:360px;min-height:36px;border-radius:8px;
+  border:1px solid rgba(110,81,43,.24);background:rgba(255,249,226,.68);color:#594329;font-size:13px;}
+.p6-sound-level input{width:100%;height:28px;min-width:0;margin:0;accent-color:#4e6e55;touch-action:pan-y;}
+.p6-sound-level input:focus-visible{outline:2px solid #66795a;outline-offset:2px;}
+.p6-sound-level span{text-align:right;font-variant-numeric:tabular-nums;}
+.p6-sound-level .is-muted{color:#756e5b;}
+
+/* Leave the centre free for the egg, warning lanes and close pounces.
+   Map pins keep their 150 × 110 board; warnings share the hint's slot. */
+@media (max-width:430px) and (orientation:portrait) {
+  #app {--farm-top:max(10px,env(safe-area-inset-top));--farm-rail:min(198px,calc(100vw - 183px))}
+  #phase5Map {top:calc(var(--farm-top) + 50px)!important}
+  #phase6Direction {top:calc(var(--farm-top) + 65px)}
+  #phase5Status,#phase6Legend,#waveNotice {
+    right:auto!important;left:10px;max-width:var(--farm-rail);text-align:left;
+    line-height:1.35!important;padding:4px 7px!important;border-radius:7px!important;
+  }
+  #phase5Status {top:calc(var(--farm-top) + 94px)!important}
+  #phase6Legend {top:calc(var(--farm-top) + 121px);text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+  #waveNotice {top:calc(var(--farm-top) + 121px)}
+  #phase5Map.under-attack,#phase6Legend.under-attack,
+  #phase6Legend.under-attack~#phase5Status,#phase6Legend.under-attack~#waveNotice,
+  #phase6Direction.under-attack {opacity:.20}
+}
+@media (max-width:430px) and (orientation:portrait),
+       (orientation:landscape) and (max-height:460px) and (pointer:coarse) {
+  #waveNotice {
+    font-size:11px;letter-spacing:0;line-height:1.35;padding:4px 7px;border-radius:7px;
+    min-width:0;white-space:normal;border-width:2px;box-shadow:0 2px 0 #8a5b39;
+    animation:none;transform:none;
+  }
+  #waveNotice::before,#waveNotice::after {display:none}
+  #phase6Legend:not(.has-mask-warning):has(~#waveNotice:not(.hidden)) {visibility:hidden}
+  #phase6Legend.has-mask-warning {opacity:1;color:#561e19;background:#f6e2cc}
+  #phase6Legend.has-mask-warning~#waveNotice {visibility:hidden}
+}
+
+@media (orientation:landscape) and (max-height:460px) and (max-width:844px) and (pointer:coarse) {
+  #hud .hud-left {flex-wrap:nowrap;gap:3px}
+  #hud .pill {border-width:2px;padding:4px 5px;font-size:12px;white-space:nowrap}
+  #phase6Direction {top:82px;font-size:11px}
+}
+@media (orientation:landscape) and (max-height:460px) and (max-width:549px) and (pointer:coarse) {
+  #hud .phase4f-pill,#hud .weapon-pill {display:none}
+}
+@media (orientation:portrait) and (min-width:431px) and (max-width:699px) {
+  #phase6Legend {top:250px}
+}
+
+/* The expedition ends back in the same painted world, not with a generic
+   system emoji. The ten marks complement the written, accessible count. */
+#resultPanel[data-outcome] .result-emoji {
+  position:relative;
+  width:136px;
+  height:76px;
+  margin:0 auto 4px;
+  background:radial-gradient(ellipse at 50% 82%,rgba(140,130,87,.16),transparent 65%);
+}
+#resultPanel[data-outcome] .result-emoji::before,
+#resultPanel[data-outcome] .result-emoji::after {
+  content:"";
+  position:absolute;
+  background:center / contain no-repeat;
+  bottom:0;
+}
+#resultPanel[data-outcome="home"] .result-emoji::before {
+  width:99px;height:76px;left:10px;
+  background-image:url("../assets/scenery/coop.svg");
+}
+#resultPanel[data-outcome="home"] .result-emoji::after {
+  width:35px;height:38px;right:7px;bottom:1px;
+  background-image:url("../assets/sprites/chick.svg");
+}
+#resultPanel[data-outcome="field"] .result-emoji::before {
+  width:88px;height:48px;left:4px;
+  background-image:url("../assets/scenery/bush.svg");
+}
+#resultPanel[data-outcome="field"] .result-emoji::after {
+  width:85px;height:64px;right:7px;
+  background-image:url("../assets/sprites/fox-normal.svg");
+}
+.result-flock {
+  display:flex;justify-content:center;gap:4px;
+  margin:0 0 12px;
+}
+.result-flock:empty { display:none; }
+.result-flock > span {
+  background:#efe3c1;border:1px solid #c6ab84;
+  border-radius:50% 50% 43% 43% / 56% 56% 44% 44%;
+  width:9px;height:12px;
+}
+.result-flock > .is-home {background:#aac27c;border-color:#768953;}
+@media (max-height:550px) {
+  #resultPanel[data-outcome] .result-emoji { height:54px; }
+  #resultPanel[data-outcome] .result-emoji::before,
+  #resultPanel[data-outcome] .result-emoji::after { transform:scale(.77);transform-origin:center bottom; }
+  .result-flock {margin-bottom:7px;}
+}
+
+/* Leave the replay controls within reach on a small portrait screen even
+   with a full squad report and a long seed. Scroll remains available. */
+@media (max-width:430px) and (orientation:portrait) {
+  #resultPanel { padding:14px 12px; }
+  #resultPanel .result-emoji { font-size:40px; line-height:1.2; }
+  #resultPanel h2 { font-size:23px; }
+  #resultText { font-size:14px; line-height:1.45; margin-bottom:9px; }
+  #resultBest { font-size:13px; overflow-wrap:anywhere; }
+  #resultPanel #phase6Replay,#resultPanel #restartButton {
+    width:auto; min-height:44px; margin:7px 2px 0; padding:8px 12px; font-size:13px;
+  }
+}
+
+/* Keep the main pause actions in sight on short landscape displays. Only
+   the existing build list scrolls when many upgrades have been collected. */
+@media (orientation:landscape) and (min-width:540px) and (max-height:490px){
+  #pausePanel:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;
+    width:min(680px,calc(100vw - 24px));padding:14px 18px;}
+  #pausePanel h2{grid-column:1/-1;margin:0;font-size:24px;}
+  #pausePanel .pause-build-box{grid-column:1;grid-row:2/5;margin:0;min-width:0;padding:9px;}
+  #pausePanel .pause-build-list{max-height:min(108px,calc(100dvh - 205px));}
+  #pauseCodexButton,#pausePanel .p6-light-effects,#pausePanel .p6-sound-level{grid-column:2;margin:0;max-width:none;}
+  #pauseCodexButton{grid-row:2;}
+  #pausePanel .p6-light-effects{grid-row:3;padding:5px 9px;}
+  #pausePanel .p6-sound-level{grid-row:4;padding:4px 9px;}
+  #resumeButton{grid-column:1;grid-row:5;}
+  #restartFromPauseButton{grid-column:2;grid-row:5;}
+  #pausePanel>button{margin:0;padding:8px 10px;min-height:40px;font-size:15px;}
+}
+
+
+/* Folded by default so the debrief and the existing replay controls remain
+   accessible in short landscape. An empty route is an invitation, not a time. */
+.p5-build-compare { margin:6px auto 11px; padding:0 8px; max-width:335px; border:1px solid #cbbf9f; border-radius:8px; background:#eee5cd; color:#4b4c37; text-align:left; }
+.p5-build-compare summary { padding:6px 3px; min-height:26px; cursor:pointer; font-size:13px; font-weight:700; }
+.p5-build-compare summary:focus-visible { outline:2px solid #637d55; outline-offset:-1px; }
+.p5-build-compare dl { display:grid; margin:0 0 6px; padding:0 2px; gap:2px; font-size:12px; }
+.p5-build-compare dl > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:3px 1px; border-top:1px solid #d8ccb0; }
+.p5-build-compare dd { margin:0; font-variant-numeric:tabular-nums; color:#394c3c; }
+.p5-build-compare [aria-current="true"] dt { font-weight:800; }
+
+@media (max-height:440px) {
+ .p5-build-compare { margin:4px auto 7px; }
+}
+
+#phase15FlockReceipt dl > div { grid-template-columns:5em minmax(0,1fr); gap:6px; padding:5px 1px; }
+#phase15FlockReceipt dt { font-weight:700; }
+#phase15FlockReceipt dt small { display:block; margin-top:1px; color:#805d45; font-weight:500; }
+#phase15FlockReceipt dd { overflow-wrap:anywhere; }

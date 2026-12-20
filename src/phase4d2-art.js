@@ -26,14 +26,33 @@ function stage4d2Ready(key) {
   return Boolean(image?.complete && image.naturalWidth > 0);
 }
 
+// Reuse the decoded SVG at the game's maximum 2x pixel density. Each bundled
+// actor/scenery image owns at most one small surface, independent of pack size.
+const stage4d2RasterCache = new WeakMap();
+function stage4d2Raster(image) {
+  const cached = stage4d2RasterCache.get(image);
+  if (cached) return cached;
+  const tile = document.createElement('canvas');
+  const scale = Math.min(2, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+  tile.width = Math.ceil(image.naturalWidth * scale);
+  tile.height = Math.ceil(image.naturalHeight * scale);
+  const pen = tile.getContext('2d');
+  if (!pen) return image;
+  pen.drawImage(image, 0, 0, tile.width, tile.height);
+  stage4d2RasterCache.set(image, tile);
+  return tile;
+}
+
 function stage4d2DrawImage(key, x, y, widthValue, heightValue, rotation = 0, flipX = false, alpha = 1) {
   if (!stage4d2Ready(key)) return false;
   context.save();
   context.translate(x, y);
-  context.rotate(rotation);
-  context.scale(flipX ? -1 : 1, 1);
-  context.globalAlpha *= alpha;
-  context.drawImage(stage4d2Sprites[key], -widthValue / 2, -heightValue / 2, widthValue, heightValue);
+  // Retain the original translation path (fractional Canvas sampling);
+  // skip only identity operations, never the transform of a moving sprite.
+  if (rotation !== 0) context.rotate(rotation);
+  if (flipX) context.scale(-1, 1);
+  if (alpha !== 1) context.globalAlpha *= alpha;
+  context.drawImage(stage4d2Raster(stage4d2Sprites[key]), -widthValue / 2, -heightValue / 2, widthValue, heightValue);
   context.restore();
   return true;
 }
@@ -55,7 +74,11 @@ drawChick = function drawStage4d2Chick(chick) {
   }
   const key = awakened ? 'chickAwakened' : 'chick';
   const size = awakened ? 33 : 29;
-  if (!stage4d2DrawImage(key, chick.x, chick.y - 1 + bob, size, size)) stage4d2DrawChickFallback(chick);
+  const brace=!chick.atCoop&&chick.phase20FirePoseUntil>elapsed?
+    Math.min(1,(chick.phase20FirePoseUntil-elapsed)/.12):0;
+  const kickX=brace?(chick.phase20FireX||0)*brace:0,kickY=brace?(chick.phase20FireY||0)*brace:0;
+  if (!stage4d2DrawImage(key,chick.x-kickX*3,chick.y-1+bob-kickY*1.8,
+    size*(1+brace*.04),size*(1-brace*.06),kickX*-.13)) stage4d2DrawChickFallback(chick);
   if ((chick.protectedFor || 0) > 0) {
     context.save();
     context.strokeStyle = 'rgba(118,188,255,.75)';
@@ -67,6 +90,16 @@ drawChick = function drawStage4d2Chick(chick) {
   }
 };
 
+// Reweight the original hit blink into a short visible body reaction. The one
+// cached sprite draw still carries the outline; no extra stroke/tint pass.
+function phase20DrawFoxPose(key,fox,widthValue,heightValue,tilt,left,legacyAlpha){
+  if(!(fox.hitFlash>0&&fox.phase20Pose>0))
+    return stage4d2DrawImage(key,fox.x,fox.y,widthValue,heightValue,tilt,left,fox.hitFlash>0?legacyAlpha:1);
+  const recoil=Math.min(1,fox.hitFlash/.114)*fox.phase20Pose;
+  const dx=(fox.phase20PoseX||0)*recoil,dy=(fox.phase20PoseY||0)*recoil;
+  return stage4d2DrawImage(key,fox.x+dx*2.2,fox.y+dy*1.35,
+    widthValue*(1+recoil*.047),heightValue*(1-recoil*.065),tilt+.06*dx,left,1-recoil*.10);
+}
 const stage4d2DrawFoxFallback = drawFox;
 drawFox = function drawStage4d2Fox(fox) {
   if (fox.dead || fox.health <= 0) return;
@@ -77,12 +110,24 @@ drawFox = function drawStage4d2Fox(fox) {
   const key = fox.type === 'swift' ? 'foxSwift' : fox.type === 'brute' ? 'foxBrute' : 'foxNormal';
   const widthValue = fox.type === 'brute' ? 57 : fox.type === 'swift' ? 49 : 51;
   const heightValue = fox.type === 'brute' ? 44 : 36;
-  const alpha = fox.hitFlash > 0 ? 0.55 : 1;
-  if (!stage4d2DrawImage(key, fox.x, fox.y, widthValue, heightValue, (Math.cos(angle)<0?-1:1)*Math.asin(Math.sin(angle))*.28, Math.cos(angle)<0, alpha)) {
-    stage4d2DrawFoxFallback(fox);
-    return;
+  const left=Math.cos(angle)<0;
+  const drawn=phase20DrawFoxPose(key,fox,widthValue,heightValue,(left?-1:1)*Math.asin(Math.sin(angle))*.28,left,.55);
+  if(!drawn)stage4d2DrawFoxFallback(fox);
+
+  // Two small tracks identify the foxes actually running on the call's
+  // timer. Do not mask their hit flash, health, stun or carrying cue.
+  if(!fox.carrying&&fox.phase4gHasteFor>0&&!(fox.stunnedFor>0)){
+    const back=Math.cos(angle)<0?1:-1;
+    context.save();context.lineCap='round';
+    context.beginPath();
+    context.moveTo(fox.x+back*13,fox.y+12);context.lineTo(fox.x+back*26,fox.y+15);
+    context.moveTo(fox.x+back*15,fox.y+18);context.lineTo(fox.x+back*23,fox.y+20);
+    context.strokeStyle='#ece3c3';context.lineWidth=4.6;context.stroke();
+    context.strokeStyle='#5b7f70';context.lineWidth=2.6;context.stroke();
+    context.restore();
   }
 
+  if(!drawn)return;
   if (fox.carrying) {
     stage4d2DrawImage('chick', fox.x - Math.sin(angle) * 13, fox.y + Math.cos(angle) * 13 - 5, 25, 25, angle + Math.PI / 2);
     context.save();
@@ -116,6 +161,27 @@ drawFox = function drawStage4d2Fox(fox) {
   }
 };
 
+// A short directional cue shares the weapon feedback space below the HP bar.
+// It uses the same movement intent and strike count as the actual auto-dash.
+function phase13DrawSpearStep() {
+  if (state !== 'playing' || player.weapon !== 'spear' || !(player.dashEvery > 0) ||
+      ((player.spearThrows || 0) + 1) % player.dashEvery !== 0 ||
+      (player.gunMode && phase13ReloadProgress() !== null)) return;
+  const dir = getSpearDashDirection();
+  context.save();
+  context.translate(player.x, player.y + 42);
+  context.rotate(Math.atan2(dir.y, dir.x));
+  context.lineCap = context.lineJoin = 'round';
+  context.beginPath();
+  if (player.doubleDash) {
+    context.moveTo(-11, -5); context.lineTo(-5, 0); context.lineTo(-11, 5);
+  }
+  context.moveTo(-2, -5); context.lineTo(4, 0); context.lineTo(-2, 5);
+  context.strokeStyle = '#523c29'; context.lineWidth = 5; context.stroke();
+  context.strokeStyle = '#f2d89b'; context.lineWidth = 2.6; context.stroke();
+  context.restore();
+}
+
 const stage4d2DrawPlayerFallback = drawPlayer;
 drawPlayer = function drawStage4d2Player() {
   if (!player) return;
@@ -125,6 +191,8 @@ drawPlayer = function drawStage4d2Player() {
 
   if (!stage4d2DrawImage('guardian', player.x, player.y - 2 + bob, 48, 48, 0, false, blinkAlpha)) {
     stage4d2DrawPlayerFallback();
+    phase13DrawReload();
+    phase13DrawSpearStep();
     return;
   }
 
@@ -132,7 +200,9 @@ drawPlayer = function drawStage4d2Player() {
   context.translate(player.x, player.y - 1 + bob);
   context.rotate(angle);
   context.globalAlpha *= blinkAlpha;
-  if (player.gunMode) {
+  if (player.gunMode&&phase14CoverPistol()){
+    phase14DrawCoverGun();
+  } else if (player.gunMode) {
     context.strokeStyle = '#424b55';
     context.lineWidth = player.gunArchetype === 'shotgun' ? 6 : 4;
     context.lineCap = 'round';
@@ -146,13 +216,15 @@ drawPlayer = function drawStage4d2Player() {
     const weaponKey = player.weapon === 'spear' ? 'spear' : player.weapon === 'hammer' ? 'hammer' : 'sword';
     const weaponWidth = player.weapon === 'spear' ? 58 : player.weapon === 'hammer' ? 46 : 44;
     const weaponHeight = player.weapon === 'hammer' ? 34 : 18;
-    if (stage4d2Ready(weaponKey)) context.drawImage(stage4d2Sprites[weaponKey], 4, -weaponHeight / 2, weaponWidth, weaponHeight);
+    if (stage4d2Ready(weaponKey)) context.drawImage(stage4d2Raster(stage4d2Sprites[weaponKey]), 4, -weaponHeight / 2, weaponWidth, weaponHeight);
   }
   context.restore();
 
   const healthRatio = clamp(player.health / player.maxHealth, 0, 1);
   roundedRectangle(player.x - 22, player.y + 27, 44, 6, 4, 'rgba(61,41,31,.22)');
   roundedRectangle(player.x - 22, player.y + 27, 44 * healthRatio, 6, 4, healthRatio > 0.35 ? '#e86464' : '#ffb23e');
+  phase13DrawReload();
+  phase13DrawSpearStep();
 };
 
 if (typeof drawStage4bDog === 'function') {

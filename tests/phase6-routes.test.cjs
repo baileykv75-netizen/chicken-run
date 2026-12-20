@@ -1,6 +1,6 @@
 // Run with node tests/phase6-routes.test.cjs
 const assert = require('node:assert/strict');
-const {plan, encounter, rng} = require('../src/phase6-routes.js');
+const {plan, encounter, rng, pressureStep, pressureBudget} = require('../src/phase6-routes.js');
 
 const profiles = ['short', 'cover', 'risk'];
 const clear = (x,y,r) => Math.hypot(x-2120,y-1480) >= 310+r;
@@ -53,3 +53,20 @@ for (const [width,height] of [[4200,3000],[3000,4500],[6000,3200]]) {
 }
 console.log('PASS: 300 seeded route boards, 900 single replacements, 4500 ambushes');
 
+
+let hot=36;
+for(let i=0;i<20;i++)hot=pressureStep({score:hot,round:7,active:true,carrying:true,health:1,kills:5}).score;
+assert(hot>=70&&hot<=88);
+const cool=pressureStep({score:hot,active:true,health:.24,damage:.2,grabs:1}).score;
+assert.equal(cool,hot-12);
+assert.equal(pressureStep({score:70}).score,70,'resting at the coop must not zero pressure or raise it');
+assert.equal(pressureStep({score:57,active:false,health:.24}).score,57,'a stale wound must not drain quiet-coop pressure');
+assert.equal(pressureStep({score:57,active:false,health:.24,damage:.02}).score,45,'fresh low-health contact still gives one relief step');
+assert.equal(pressureStep({score:57,active:false,health:.8,losses:1}).score,48,'a real loss gets relief even when already home');
+assert.equal(pressureStep({score:57,active:true,health:.24}).score,45,'staying outside under pressure still gives low-health relief');
+assert(pressureStep({score:52,active:true,grabs:1}).score<52);
+const low=pressureBudget(24),high=pressureBudget(hot);
+assert(high.pace>low.pace&&high.pack>low.pack&&high.roaming>low.roaming);
+const same={seed:'FARM-PRESSURE',round:4,route:'risk'};
+assert(encounter({...same,pressure:hot}).count>encounter({...same,pressure:24}).count);
+console.log('PASS: adaptive pressure rises, cools after harm, and affects future pack budgets');

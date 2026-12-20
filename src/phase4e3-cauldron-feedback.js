@@ -6,6 +6,13 @@ document.querySelector('#app')?.append(stage4e3CauldronToast);
 
 let stage4e3CauldronToastTimer = 0;
 
+const stage4e3ResetBase = resetGame;
+resetGame = function resetCauldronNotice() {
+  window.clearTimeout(stage4e3CauldronToastTimer);
+  stage4e3CauldronToast.className = 'cauldron-toast hidden';
+  stage4e3ResetBase();
+};
+
 function stage4e3ShowCauldronToast(title, detail, ready = false) {
   window.clearTimeout(stage4e3CauldronToastTimer);
   stage4e3CauldronToast.innerHTML = `<span class="cauldron-toast-icon">🏺</span><div><strong>${title}</strong><small>${detail}</small></div>`;
@@ -14,7 +21,7 @@ function stage4e3ShowCauldronToast(title, detail, ready = false) {
   requestAnimationFrame(() => stage4e3CauldronToast.classList.add('show'));
   stage4e3CauldronToastTimer = window.setTimeout(() => {
     stage4e3CauldronToast.classList.remove('show');
-    window.setTimeout(() => stage4e3CauldronToast.classList.add('hidden'), 220);
+    stage4e3CauldronToastTimer = window.setTimeout(() => stage4e3CauldronToast.classList.add('hidden'), 220);
   }, ready ? 3600 : 2100);
 }
 
@@ -25,16 +32,6 @@ function stage4e3CauldronDetail() {
   if (player.cauldronReady) return '🏺 鼎火已满 · 下次升级选择超限';
   return `🏺 鼎火 ${energy}/${STAGE4C_CAULDRON_GOAL}`;
 }
-
-const stage4e3SkillDefinitionsBase = currentSkillDefinitions;
-currentSkillDefinitions = function currentStage4e3Skills() {
-  const definitions = stage4e3SkillDefinitionsBase();
-  const breakCauldron = definitions.find((skill) => skill.id === 'break-cauldron');
-  if (breakCauldron) {
-    breakCauldron.description = () => '积满 20 点鼎火：普通/迅捷狐狸 +1，蛮力狐狸 +3，救回被抓小鸡额外 +2；满鼎后下一次升级解锁超限二选一';
-  }
-  return definitions;
-};
 
 const stage4e3ChargeCauldronBase = stage4cChargeCauldron;
 stage4cChargeCauldron = function chargeStage4e3Cauldron(amount) {
@@ -51,7 +48,7 @@ stage4cChargeCauldron = function chargeStage4e3Cauldron(amount) {
   if (crossed) {
     stage4e3ShowCauldronToast(
       `鼎火 ${after}/${STAGE4C_CAULDRON_GOAL}`,
-      '普通/迅捷狐狸 +1，蛮力狐狸 +3，救鸡额外 +2',
+      STAGE4C_CAULDRON_RULES,
     );
   }
 
@@ -83,9 +80,10 @@ const stage4e3UpdateHudBase = updateHud;
 updateHud = function updateStage4e3CauldronHud(force = false) {
   stage4e3UpdateHudBase(force);
   if (!player || !ui.cauldronPill) return;
-  ui.cauldronPill.title = skillLevel('break-cauldron') > 0
-    ? '普通/迅捷狐狸 +1；蛮力狐狸 +3；救回被抓小鸡额外 +2；20 点鼎火满鼎'
+  const title = skillLevel('break-cauldron') > 0
+    ? STAGE4C_CAULDRON_RULES + '；20 点鼎火满鼎'
     : '';
+  if (ui.cauldronPill.title !== title) ui.cauldronPill.title = title;
   ui.cauldronPill.classList.toggle(
     'cauldron-ready-pulse',
     Boolean(player.cauldronReady && !player.overlimitChosen),

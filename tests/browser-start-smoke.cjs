@@ -7,9 +7,12 @@ const { chromium } = require('playwright');
     page.on('pageerror',error=>{errors.push(error.stack||String(error));console.error('PAGE ERROR',error.stack||error)});
     page.on('console',msg=>{if(msg.type()==='error')console.error('CONSOLE ERROR',msg.text())});
     page.on('requestfailed',req=>console.error('NETWORK ERROR',req.url(),req.failure()?.errorText));
-    await page.goto('http://127.0.0.1:8765/',{waitUntil:'load'});
+    await page.goto(process.env.GAME_URL||'http://127.0.0.1:8765/',{waitUntil:'load'});
     await page.click('#startButton');
-    await page.waitForTimeout(2400);
+    // This is a liveness check, not a wall-clock frame-rate benchmark.
+    // Wait for the same simulation threshold; keep the deadline bounded.
+    await page.waitForFunction(()=>typeof elapsed==='number'&&elapsed>=1.5&&
+      document.querySelector('#timer')?.textContent!=='00:00',null,{timeout:8000});
     const info=await page.evaluate(()=>({
       timer:document.querySelector('#timer')?.textContent,
       startHidden:document.querySelector('#startPanel')?.classList.contains('hidden'),
@@ -327,7 +330,7 @@ const { chromium } = require('playwright');
     const arsenalChecks=await page.evaluate(()=>{
       selectedWeapon='spear';resetGame();state='playing';
       const chick=chicks[0];
-      const initial={catalog:PHASE5_GEAR.length,gold:phase5.gold,level:chick.trainingLevel,
+      const initial={catalog:PHASE5_GEAR.filter(g=>!g.routeOnly).length,routeGear:PHASE5_GEAR.filter(g=>g.routeOnly).map(g=>g.id),gold:phase5.gold,level:chick.trainingLevel,
         hp:chick.health,max:chick.maxHealth,safe:chick.atCoop,
         availableSkills:currentSkillDefinitions().map(s=>s.id)};
       phase5.gold=1500;
@@ -377,7 +380,7 @@ const { chromium } = require('playwright');
     });
     console.log('ARSENAL CHECK',JSON.stringify(arsenalChecks));
     const ar=arsenalChecks;
-    if(ar.initial.catalog!==24||ar.initial.gold!==25||ar.initial.level!==1||
+    if(ar.initial.catalog!==27||ar.initial.routeGear.join(',')!=='ford-signal'||ar.initial.gold!==25||ar.initial.level!==1||
        ar.initial.availableSkills.includes('chick-awaken')||
        ar.initial.availableSkills.includes('rogue-cultivation')||
        !ar.purchased.every(Boolean)||
@@ -390,7 +393,7 @@ const { chromium } = require('playwright');
        !ar.noFreeHeal||!ar.healed.paidHeal||
        ar.healed.hp!==ar.healed.max||ar.healed.spent<=0||
        !ar.sold||ar.saleGain<=0||ar.loss.itemsLeft!==1||ar.loss.slots!==0||
-       ar.active.length+ar.passive.length!==24)
+       ar.active.length+ar.passive.length!==28)
       throw Error('Phase 5 arsenal regression: '+JSON.stringify(ar));
     const shopUi=await page.evaluate(()=>{
       resetGame();state='playing';
@@ -412,10 +415,12 @@ const { chromium } = require('playwright');
         type:'normal',xp:0,dead:false,stunnedFor:0,hitFlash:0,carrying:null,target:chick};
       foxes=[fox];
       const activated=[],exceptions=[];
-      for(const type of PHASE5_GEAR.filter(t=>t.cooldown>0)){
+      for(const type of PHASE5_GEAR.filter(t=>t.cooldown>0&&!t.routeOnly)){
         // Isolate each ability: previous knockback must not move the fox outside
         // the next weapon's effective reach.
-        fox.x=chick.x+35;fox.y=chick.y;fox.stunnedFor=0;
+        fox.x=chick.x+(type.id==='hookbow'?140:35);fox.y=chick.y;fox.stunnedFor=0;
+        fox.phase5OpeningUntil=type.id==='hookbow'?elapsed+1:0;
+        fox.carrying=type.id==='bramble-line'?{health:0}:null;
         chick.health=25;player.health=25;
         const item={uid:-1,id:type.id,level:3,ownerId:chick.id,cooldown:0};
         const previousEquipment=chick.equipment;
@@ -427,6 +432,7 @@ const { chromium } = require('playwright');
         }catch(error){exceptions.push({id:type.id,error:String(error)})}
         phase5Arsenal.items.pop();chick.equipment=previousEquipment;
       }
+      fox.carrying=null;
       const armor=phase5AddItem('armor',3);
       chick.equipment=[armor.uid];armor.ownerId=chick.id;
       phase5RefreshChickHp(chick);
@@ -440,13 +446,13 @@ const { chromium } = require('playwright');
       return {activated,exceptions,armoredMax,damageReduction,phoenixSave};
     });
     console.log('GEAR EFFECT CHECK',JSON.stringify(itemEffects));
-    if(itemEffects.exceptions.length||itemEffects.activated.length!==16||
+    if(itemEffects.exceptions.length||itemEffects.activated.length!==19||
       itemEffects.activated.some(x=>!x.yes)||itemEffects.armoredMax<=100||
       itemEffects.damageReduction<=0||!itemEffects.phoenixSave)
       throw Error('Gear effect runtime failure: '+JSON.stringify(itemEffects));
     const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     mobile.on('pageerror',e=>{errors.push('mobile '+String(e));});
-    await mobile.goto('http://127.0.0.1:8765/',{waitUntil:'load'});
+    await mobile.goto(process.env.GAME_URL||'http://127.0.0.1:8765/',{waitUntil:'load'});
     await mobile.click('#startButton');
     const mobileInfo=await mobile.evaluate(()=>({
       game:state,eggs:phase5.eggs.length,
@@ -514,7 +520,7 @@ const { chromium } = require('playwright');
       const tiers=itemButtons.map(button=>Number(button.querySelector('.p5-gear-level')?.textContent.slice(3)));
       itemButtons[0]?.click();
       const details=!!phase5ShopPanel.querySelector('.p5-detail')&&
-        phase5ShopPanel.querySelector('.p5-detail')?.textContent.includes('移动速度 +12')&&
+        phase5ShopPanel.querySelector('.p5-detail')?.textContent.includes('之后 +12 / 件')&&
         phase5ShopPanel.querySelector('.p5-detail')?.textContent.includes('当前 Lv.3');
       phase5ShopPanel.querySelector('[data-action="deploy:'+stored.id+'"]').click();
       const deployed=!stored.atCoop &&
@@ -612,7 +618,8 @@ const { chromium } = require('playwright');
       foxes=[];
       player.level=16;
       phase4f.multiplier=1.5;
-      const later=phase5SpawnThreat('normal',true);
+      phase5.encounter={route:'risk'};
+      const later=phase5SpawnThreat('normal',true,null,{first:false,pack:0,slot:1});
       const lateFox=foxes.at(-1);
       const late={health:lateFox.health,speed:lateFox.speed,
         damage:lateFox.phase5DamageScale,elite:!!lateFox.phase4gKind};

@@ -176,7 +176,8 @@ document.querySelector('#hud .hud-left')?.appendChild(phase4iPill);
 const phase4iHudBase = updateHud;
 updateHud = function updatePhase4iHud(force = false) {
   phase4iHudBase(force);
-  if (!player || !phase4i) return;
+  // Homecoming owns this pill. Don't overwrite its text with the retired objective.
+  if (!player || !phase4i || typeof phase5 !== 'undefined') return;
   const count = phase4iLivingCount();
   const egg = phase4i.egg;
   let objective = '';

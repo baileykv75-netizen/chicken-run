@@ -16,10 +16,47 @@ function phase4jHits(o,x,y,r=0) {
   const near=phase4jNearestOnLog(x,y,o);
   return phase4jDistSq(x,y,near.x,near.y)<(o.r+r)**2;
 }
-function phase4jClear(x,y,r=14) {
+// Static broad phase: steering probes many points along each ray. Expand each
+// solid by the largest indexed probe so ordinary queries need just one bin.
+// Exact circle/capsule checks, ray sample spacing and edge semantics are unchanged.
+const PHASE4J_BIN=128, PHASE4J_PAD=48;
+let phase4jBins=null;
+function phase4jInvalidateGeometry(){phase4jBins=null;}
+function phase4jBounds(o,r,size,cols,rows,extra=0){
+  const rock=o.kind==='rock',pad=o.r+r;
+  const left=Math.max(0,Math.floor(((rock?o.x:Math.min(o.ax,o.bx))-pad)/size));
+  const top=Math.max(0,Math.floor(((rock?o.y:Math.min(o.ay,o.by))-pad)/size));
+  const right=Math.min(cols-1,Math.floor(((rock?o.x:Math.max(o.ax,o.bx))+pad)/size)+extra);
+  const bottom=Math.min(rows-1,Math.floor(((rock?o.y:Math.max(o.ay,o.by))+pad)/size)+extra);
+  return {left,top,right,bottom};
+}
+function phase4jGeometry(){
+  const solids=phase4j.solids, n=solids.length, last=solids[n-1], old=phase4jBins;
+  // During generation a rejected last candidate may be replaced at equal length.
+  // In-place edits to other entries must call phase4jInvalidateGeometry().
+  if(old&&old.solids===solids&&old.n===n&&old.last===last&&
+     old.width===world.width&&old.height===world.height)return old;
+  const cols=Math.floor(world.width/PHASE4J_BIN)+1,rows=Math.floor(world.height/PHASE4J_BIN)+1;
+  const bins=new Array(cols*rows);
+  for(const o of solids){
+    const {left,top,right,bottom}=phase4jBounds(o,PHASE4J_PAD,PHASE4J_BIN,cols,rows);
+    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+      const id=y*cols+x;
+      if(!bins[id])bins[id]=[];
+      bins[id].push(o);
+    }
+  }
+  return phase4jBins={solids,n,last,width:world.width,height:world.height,cols,bins};
+}
+function phase4jProbe(grid,x,y,r){
   if(x<r || x>world.width-r || y<r || y>world.height-r)return false;
-  for(const o of phase4j.solids)if(phase4jHits(o,x,y,r))return false;
+  const items=grid ? grid.bins[Math.floor(y/PHASE4J_BIN)*grid.cols+Math.floor(x/PHASE4J_BIN)]
+    : phase4j.solids;
+  if(items)for(let i=0;i<items.length;i++)if(phase4jHits(items[i],x,y,r))return false;
   return true;
+}
+function phase4jClear(x,y,r=14) {
+  return phase4jProbe(r<=PHASE4J_PAD?phase4jGeometry():null,x,y,r);
 }
 function phase4jNearestFree(x,y,r=20) {
   if(phase4jClear(x,y,r))return{x,y};
@@ -150,24 +187,36 @@ function phase4jSteer(entity,tx,ty) {
   const a=rad+Math.PI/2*(entity.phase4jTurn||1);
   return{x:Math.cos(a),y:Math.sin(a)};
 }
-function phase4jNavBuild(){
+function phase4jNavBuild(previous=null,added=null){
   const size=PHASE4J.cell;
   const cols=Math.ceil(world.width/size),rows=Math.ceil(world.height/size);
   const pass=new Uint8Array(cols*rows);
-  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+  // A trial adds one solid to the last accepted grid. Recheck only the
+  // affected cells (include clamped edge centres), but still flood the full
+  // graph. Authored layouts and the final verification use a fresh build.
+  const incremental=previous&&added;
+  const {left,top,right,bottom}=incremental ? phase4jBounds(added,24,size,cols,rows,1)
+    : {left:0,top:0,right:cols-1,bottom:rows-1};
+  if(incremental)pass.set(previous.pass);
+  for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
     const cx=Math.min(world.width-25,x*size+size/2);
     const cy=Math.min(world.height-25,y*size+size/2);
-    pass[y*cols+x]=phase4jClear(cx,cy,24)?1:0;
+    if(!incremental)pass[y*cols+x]=phase4jClear(cx,cy,24)?1:0;
+    else if(phase4jHits(added,cx,cy,24))pass[y*cols+x]=0;
   }
   // Keep all usable cells in one connected component, not just the coop.
   const start=Math.floor(rows/2)*cols+Math.floor(cols/2);
   if(!pass[start])return{ok:false,pass,cols,rows};
   const marked=new Uint8Array(pass.length),queue=new Int32Array(pass.length);
   let head=0,tail=0;queue[tail++]=start;marked[start]=1;
+  // This flood runs for every candidate; avoid one new array per cell.
+  const steps=[-1,1,-cols,cols];
   while(head<tail){
-    const index=queue[head++],x=index%cols,y=(index/cols)|0;
-    for(const next of [x>0?index-1:-1,x<cols-1?index+1:-1,y>0?index-cols:-1,y<rows-1?index+cols:-1]){
-      if(next<0||!pass[next]||marked[next])continue;
+    const index=queue[head++],x=index%cols;
+    for(let side=0;side<4;side++){
+      if((side===0&&x===0)||(side===1&&x===cols-1))continue;
+      const next=index+steps[side];
+      if(next<0||next>=pass.length||!pass[next]||marked[next])continue;
       marked[next]=1;queue[tail++]=next;
     }
   }
@@ -194,7 +243,7 @@ function phase4jGenerate(){
   const random=typeof phase6!=='undefined'&&phase6.random?.terrain || Math.random;
   const rand=(a,b)=>a+random()*(b-a);
   const newXY=()=>({x:rand(160,world.width-160),y:rand(160,world.height-160)});
-  let rocks=0,logs=0;
+  let rocks=0,logs=0,accepted=null;
   for(let i=0;i<250&&(rocks<PHASE4J.rockCount||logs<PHASE4J.logCount);i++){
     const makeLog=logs<PHASE4J.logCount&&(rocks>=PHASE4J.rockCount||random()<.43);
     const p=newXY();let o;
@@ -205,8 +254,9 @@ function phase4jGenerate(){
     } else o={kind:'rock',x:p.x,y:p.y,r:rand(29,43)};
     if(!phase4jSafeCandidate(o))continue;
     phase4j.solids.push(o);
-    const nav=phase4jNavBuild();
+    const nav=phase4jNavBuild(accepted,o);
     if(!nav.ok){phase4j.solids.pop();continue;}
+    accepted=nav;
     if(makeLog)logs++;else rocks++;
   }
   for(let i=0;i<PHASE4J.mudCount;i++){
@@ -285,9 +335,24 @@ function phase4jDrawTerrain(){
     const c=o.kind==='rock'?o:{x:(o.ax+o.bx)/2,y:(o.ay+o.by)/2};
     if(!phase4jVisible(c,150))continue;
     if(o.kind==='rock'){
-      context.fillStyle='#8f9c92';context.strokeStyle='#657b76';context.lineWidth=3;
-      context.beginPath();context.ellipse(o.x,o.y,o.r,o.r*.77,-.18,0,Math.PI*2);context.fill();context.stroke();
-      context.fillStyle='#bdc9b7';context.beginPath();context.ellipse(o.x-o.r*.22,o.y-o.r*.24,o.r*.45,o.r*.25,-.3,0,Math.PI*2);context.fill();
+      const r=o.r;
+      context.fillStyle='rgba(72,77,55,.19)';
+      context.beginPath();context.ellipse(o.x+3,o.y+r*.54,r*1.01,r*.34,0,0,Math.PI*2);context.fill();
+      context.fillStyle='#919e91';context.strokeStyle='#627469';context.lineWidth=3;
+      context.beginPath();context.moveTo(o.x-r*.97,o.y+r*.15);
+      context.quadraticCurveTo(o.x-r*.73,o.y-r*.71,o.x-r*.20,o.y-r*.80);
+      context.quadraticCurveTo(o.x+r*.61,o.y-r*.91,o.x+r*.88,o.y-r*.25);
+      context.quadraticCurveTo(o.x+r*1.03,o.y+r*.53,o.x+r*.39,o.y+r*.66);
+      context.quadraticCurveTo(o.x-r*.56,o.y+r*.73,o.x-r*.97,o.y+r*.15);
+      context.fill();context.stroke();
+      context.fillStyle='#b7c3b1';
+      context.beginPath();context.moveTo(o.x-r*.69,o.y-r*.06);
+      context.quadraticCurveTo(o.x-r*.20,o.y-r*.79,o.x+r*.27,o.y-r*.57);
+      context.quadraticCurveTo(o.x+r*.08,o.y-r*.25,o.x-r*.19,o.y-r*.15);
+      context.closePath();context.fill();
+      context.strokeStyle='rgba(77,107,88,.46)';context.lineWidth=1.4;
+      context.beginPath();context.moveTo(o.x+r*.45,o.y-r*.48);
+      context.lineTo(o.x+r*.29,o.y+r*.03);context.lineTo(o.x+r*.50,o.y+r*.33);context.stroke();
     }else{
       context.lineCap='round';context.lineWidth=o.r*2+5;context.strokeStyle='#745f4d';
       context.beginPath();context.moveTo(o.ax,o.ay);context.lineTo(o.bx,o.by);context.stroke();
@@ -323,12 +388,39 @@ function phase4jDrawBushCanopy(){
   context.restore();
 }
 const phase4jWorldBase=drawWorld;
-drawWorld=function drawPhase4jWorld(){phase4jWorldBase();phase4jDrawBushCanopy();};
+drawWorld=function drawPhase4jWorld(){
+  phase4jWorldBase();phase4jDrawBushCanopy();
+  for(const fox of foxes){
+    if(fox.dead || !fox.carrying || !phase4jVisible(fox,80))continue;
+    context.save();
+    context.translate(fox.x,fox.y);
+    const facing=fox.phase4jEscapeFacing || nearestWorldEdgeVector(fox.x,fox.y);
+    if(fox.phase4gKind && typeof stage4d2DrawImage==='function')
+      stage4d2DrawImage('chick',-facing.y*13,facing.x*13-5,25,25,0);
+    // Draw after the bush canopy for both regular and elite abductors.
+    const snared=fox.phase13SnareUntil>elapsed;
+    if(snared){
+      context.strokeStyle='#d7e8a0';context.lineWidth=2;
+      context.beginPath();context.ellipse(0,10,(fox.radius||14)+6,8,0,0,Math.PI*2);context.stroke();
+    }
+    roundedRectangle(-40,-60,80,19,7,snared?'rgba(58,70,42,.96)':'rgba(91,47,37,.94)');
+    context.font='bold 12px sans-serif';context.textAlign='center';
+    context.textBaseline='middle';context.fillStyle='#fff2bc';
+    const captive=phase5EscortName(fox.carrying,true);
+    context.fillText(captive+' · '+(fox.phase4jPickupFor>0?'截住它':snared?'趁慢救援':'追击救援'),0,-50);
+    context.rotate(Math.atan2(facing.y,facing.x));
+    context.beginPath();context.moveTo(39,0);context.lineTo(30,-6);
+    context.lineTo(30,6);context.closePath();context.fill();
+    context.lineWidth=2;context.strokeStyle='#923e35';context.stroke();
+    context.restore();
+  }
+};
 // Shrubs are concealment, not collision or full invisibility.
 const phase4jFoxDrawBase=drawFox;
 drawFox=function drawPhase4jConcealedFox(fox){
   context.save();
-  if(phase4jBushAt(fox.x,fox.y) &&
+  if(!fox.carrying && !['windup','stalkTell','callTell','chargeTell','swipeTell'].includes(fox.phase4gMode) &&
+    phase4jBushAt(fox.x,fox.y) &&
     phase4jDistSq(player.x,player.y,fox.x,fox.y)>95**2)
     context.globalAlpha*=.46;
   phase4jFoxDrawBase(fox);
@@ -338,30 +430,82 @@ drawFox=function drawPhase4jConcealedFox(fox){
 function phase4jLineClear(x1,y1,x2,y2,r=5) {
   const dist=Math.hypot(x2-x1,y2-y1);
   const steps=Math.max(1,Math.ceil(dist/16));
+  const grid=r<=PHASE4J_PAD?phase4jGeometry():null;
   for(let i=1;i<=steps;i++) {
     const t=i/steps;
-    if(!phase4jClear(x1+(x2-x1)*t,y1+(y2-y1)*t,r))return false;
+    if(!phase4jProbe(grid,x1+(x2-x1)*t,y1+(y2-y1)*t,r))return false;
   }
   return true;
+}
+// Draw a single shot to the first solid edge, once at firing time. Use the
+// existing rock/log bins; target LOS and damage keep their original checks.
+function phase14TraceLength(x,y,dx,dy,reach){
+  if(reach<=0)return 0;
+  const grid=phase4jGeometry(),steps=Math.ceil(reach/8),radius=5;
+  let before=0;
+  for(let i=1;i<=steps;i++){
+    const distance=reach*i/steps;
+    if(phase4jProbe(grid,x+dx*distance,y+dy*distance,radius)){before=distance;continue;}
+    let blocked=distance;
+    for(let n=0;n<4;n++){
+      const mid=(before+blocked)*.5;
+      if(phase4jProbe(grid,x+dx*mid,y+dy*mid,radius))before=mid;
+      else blocked=mid;
+    }
+    return before;
+  }
+  return reach;
 }
 // Prevent attacks on foxes through solid rock/logs. This is deliberately shared
 // by all weapons to avoid inconsistent gun/spear piercing behavior in 4J.
 const phase4jDamageFoxBase=damageFox;
-damageFox=function damagePhase4jFox(fox,damage,direction,knockback,stun=0) {
-  if (player && !phase4jLineClear(player.x,player.y,fox.x,fox.y,5))return;
-  const startX=fox.x,startY=fox.y;
-  phase4jDamageFoxBase(fox,damage,direction,knockback,stun);
+damageFox=function damagePhase4jFox(fox,damage,direction,knockback,stun=0,source=player) {
+  if (source && !phase4jLineClear(source.x,source.y,fox.x,fox.y,5))return;
+  const startX=fox.x,startY=fox.y,priorHealth=fox.health;
+  const braced=damage>0&&Number.isFinite(fox.phase15BraceYaw)&&phase15BraceAbsorbs(fox,source);
+  phase4jDamageFoxBase(fox,braced?damage*PHASE15_BRACE.damage:damage,direction,knockback,stun);
+  if(braced&&fox.health<priorHealth)fox.phase15BraceFlash=elapsed+.18;
   if(fox.dead)return;
   const nx=fox.x,ny=fox.y;
   fox.x=startX;fox.y=startY;
   phase4jMoveEntity(fox,nx,ny,fox.radius||14);
+  if(!fox.carrying || fox.health>=priorHealth)return;
+  // A heavy stagger dislodges the chick at the original point of impact.
+  // Light hits keep the chase going; no kill, loot or XP is fabricated.
+  if(stun>=.55){
+    const chick=fox.carrying;
+    fox.carrying=null;fox.target=null;fox.phase4jEscape=null;
+    fox.phase4jEscapeFacing=null;fox.phase4jPickupFor=0;
+    if(fox.phase4gKind){
+      fox.phase4gMode='pursue';fox.phase4gClock=0;
+      fox.phase4gCooldown=Math.max(fox.phase4gCooldown||0,1.2);
+    }
+    chick.carriedBy=null;
+    chick.x=startX;chick.y=startY;chick.downedFor=0;chick.reviveProgress=0;
+    chick.health=Math.max(18,chick.health||0);chick.invulnerableFor=1.2;
+    addParticles(startX,startY,'+',4);playTone(640,.09,.04,'triangle');
+      if(typeof phase5RunStats!=='undefined')phase5RunStats.rescued++;
+    phase4iMessage('重击救回'+phase5EscortName(chick)+'！带它撤出包围');
+  }else{
+    fox.carrying.x=fox.x;fox.carrying.y=fox.y+14;
+    const node=fox.phase4jEscape?.path[0];
+    if(node&&!phase4jLineClear(fox.x,fox.y,node.x,node.y,fox.radius||14))
+      fox.phase4jEscape=null;
+  }
 };
 // Knockback from older skills should not strand the player or chicks inside a rock.
 const phase4jUpdateBase=update;
+// Weak keys keep a single reusable snapshot for each live entity. The epoch
+// prevents a newcomer or replacement from inheriting an older chick's position.
+const phase20TerrainBefore=new WeakMap();
+let phase20TerrainEpoch=0;
 update=function updatePhase4jTerrain(dt) {
-  const px=player?.x,py=player?.y;
-  const recorded=new Map();
-  for(const chick of chicks)recorded.set(chick,[chick.x,chick.y]);
+  const px=player?.x,py=player?.y,epoch=++phase20TerrainEpoch;
+  for(const chick of chicks){
+    let before=phase20TerrainBefore.get(chick);
+    if(!before){before={x:0,y:0,epoch:0};phase20TerrainBefore.set(chick,before);}
+    before.x=chick.x;before.y=chick.y;before.epoch=epoch;
+  }
   phase4jUpdateBase(dt);
   if(state!=='playing' || !player)return;
   if(!phase4jClear(player.x,player.y,player.radius||18) && Number.isFinite(px+py)){
@@ -371,10 +515,10 @@ update=function updatePhase4jTerrain(dt) {
   }
   for(const chick of chicks){
     if(chick.lost||chick.carriedBy||phase4jClear(chick.x,chick.y,chick.radius||10))continue;
-    const before=recorded.get(chick);
-    if(!before)continue;
+    const before=phase20TerrainBefore.get(chick);
+    if(before?.epoch!==epoch)continue;
     const nx=chick.x,ny=chick.y;
-    chick.x=before[0];chick.y=before[1];
+    chick.x=before.x;chick.y=before.y;
     phase4jMoveEntity(chick,nx,ny,chick.radius||10);
   }
 };
@@ -418,12 +562,18 @@ function phase4jPlanEscape(fox) {
       exits.push({i,point});
   }
   if(start>=0&&exits.length){
+    const isExit=new Uint8Array(valid.length);
+    for(const candidate of exits)isExit[candidate.i]=1;
     const distance=new Int32Array(valid.length).fill(-1);
     const parents=new Int32Array(valid.length).fill(-1);
     const queue=new Int32Array(valid.length);let head=0,tail=0;
     queue[tail++]=start;distance[start]=0;
     while(head<tail){
       const i=queue[head++],x=i%cols,y=(i/cols)|0;
+      // BFS has discovered every equal-length option before it dequeues an
+      // exit. Each last hop is shorter than a cell, so deeper rows cannot win;
+      // score the whole discovered layer below to preserve tie-breaking.
+      if(isExit[i])break;
       for(const next of [x>0?i-1:-1,x<cols-1?i+1:-1,y>0?i-cols:-1,y<rows-1?i+cols:-1]){
         if(next<0||!valid[next]||distance[next]>=0)continue;
         // Check the actual segment: adjacent cells can straddle the ends of logs.
@@ -441,6 +591,9 @@ function phase4jPlanEscape(fox) {
     if(best){
       const nodes=[];
       for(let i=best.i;i!==start&&i>=0;i=parents[i])nodes.push({x:cx(i),y:cy(i)});
+      // We checked fox -> start and start -> next, never fox -> next.
+      // Keep the start vertex until the first shortcut is proven clear.
+      nodes.push({x:cx(start),y:cy(start)});
       nodes.reverse();nodes.push(best.point);
       fox.phase4jEscape={target:best.point,path:nodes,stuckFor:0,lastX:fox.x,lastY:fox.y};
       return;
@@ -457,6 +610,11 @@ function phase4jFinishCapture(fox) {
   const chick=fox.carrying;
   if(!chick)return;
   chick.lost=true;chick.carriedBy=null;fox.carrying=null;
+  const lostEquipment=chick.equipment?.length||0;
+  if(typeof phase5RunStats!=='undefined'){
+    phase5RunStats.gearLost+=lostEquipment;
+    if(lostEquipment)phase4iMessage(phase5EscortName(chick)+'被带出牧场 · 损失装备 '+lostEquipment+' 件');
+  }
   fox.dead=true;fox.health=0;fox.phase4jEscape=null;
   addParticles(fox.x,fox.y,'💨',4);
   playTone(130,.12,.045,'sawtooth');
@@ -471,17 +629,26 @@ function phase4jUpdateCarryingFox(fox,dt,speedScale=1.08) {
   while(plan.path.length>1
     && phase4jLineClear(fox.x,fox.y,plan.path[1].x,plan.path[1].y,clearance))
     plan.path.shift();
-  while(plan.path.length>1 && Math.hypot(fox.x-plan.path[0].x,fox.y-plan.path[0].y)<12)
-    plan.path.shift();
+  // Only discard a corner from inside the segment we certified. A 12-pixel
+  // proximity test alone used to cut diagonally into a rock and replan forever.
+  if((fox.phase4jPickupFor||0)>0){
+    fox.phase4jPickupFor=Math.max(0,fox.phase4jPickupFor-dt);
+    const next=plan.path[0];
+    if(next && Math.hypot(next.x-fox.x,next.y-fox.y)>.01)
+      fox.phase4jEscapeFacing=normalized(next.x-fox.x,next.y-fox.y);
+    fox.carrying.x=fox.x;fox.carrying.y=fox.y+14;
+    return false;
+  }
   const waypoint=plan.path[0]||plan.target;
   const dx=waypoint.x-fox.x,dy=waypoint.y-fox.y,d=Math.hypot(dx,dy);
   if(d>0.01){
-    const velocity=Math.min(d,fox.speed*speedScale*dt);
+    const slow=fox.phase13SnareUntil>elapsed?.45:1;
+    const velocity=Math.min(d,fox.speed*speedScale*slow*dt);
     const x=fox.x,y=fox.y;
     phase4jMoveEntity(fox,x+dx/d*velocity,y+dy/d*velocity,r);
     const moved=Math.hypot(fox.x-x,fox.y-y);
     if(moved>.001)fox.phase4jEscapeFacing={x:(fox.x-x)/moved,y:(fox.y-y)/moved};
-    plan.stuckFor=moved<.15?plan.stuckFor+dt:0;
+    plan.stuckFor=moved<Math.min(.15,velocity*.15)?plan.stuckFor+dt:0;
   }
   // Replan only after a sustained stall. Prevents side-switch jitter.
   if(plan.stuckFor>1.2) {

@@ -2,13 +2,15 @@
 // changing a terrain rejection or a visual effect cannot reshuffle the ambush.
 (function (root) {
   'use strict';
+  // The three routes retain their risk order, without paying for that
+  // difference twice with an unreasonably long empty outbound walk.
   const profiles = {
-    short: {label:'近径', color:'#aa622e', bonus:14, band:[.27,.39], count:10,
-      pattern:'截路', hint:'正面截路，向侧翼突围'},
-    cover: {label:'林隙', color:'#347966', bonus:24, band:[.46,.60], count:10,
-      pattern:'侧袭', hint:'单侧追击，借岩石掩护撤退'},
-    risk: {label:'险滩', color:'#904b75', bonus:42, band:[.68,.87], count:13,
-      pattern:'合围', hint:'多轮夹击，提前找好突破口'}
+    short: {label:'近径', color:'#aa622e', bonus:14, band:[.27,.35], count:10,
+      pattern:'截路', hint:'绕开拦截线，从两翼突围'},
+    cover: {label:'林隙', color:'#347966', bonus:24, band:[.36,.47], count:10,
+      pattern:'侧袭', hint:'借岩石、倒木或灌丛甩开侧袭'},
+    risk: {label:'险滩', color:'#904b75', bonus:42, band:[.555,.74], count:13,
+      pattern:'合围', hint:'击倒星标头狐，打散同队追兵'}
   };
   function rng(seed) {
     let state = 2166136261;
@@ -26,7 +28,7 @@
 
   // Return NEW eggs only. Never move an outstanding objective while the player
   // is navigating. Prefer an actual obstacle alongside the middle route.
-  function plan({seed = 0, round = 0, world, coop, clear = () => true, existing = []}) {
+  function plan({seed = 0, round = 0, world, coop, clear = () => true, existing = [], landmarks = [], spacing = 420}) {
     const eggs = [];
     const w = world.width, h = world.height, pad = 140;
     if (!(w > 2 * pad && h > 2 * pad) || existing.length >= 3) return eggs;
@@ -38,30 +40,41 @@
       const {label, color, bonus, hint, band} = profiles[route];
       const id = [seed, trip(round), route].join(':');
       const next = rng('egg/' + id);
+      const anchors=landmarks.filter(place=>(
+        route==='short'?['stone']:route==='cover'?['hedge','mud']:['logs']
+      ).includes(place.kind));
+      const preferred=anchors.length>1?anchors[Math.floor(rng('atlas/'+id)()*anchors.length)]:null;
+      const distanceBand=route==='cover'&&preferred?.kind==='hedge'?[.39,.54]:band;
       let best = null, score = -Infinity;
       // Bounded search, including on pathological maps. If a distance band
       // is blocked, prefer a nearby free point to spawning inside a solid.
       for (let i = 0; i < 192; i++) {
-        const x = Math.round(pad + next() * (w - 2 * pad));
-        const y = Math.round(pad + next() * (h - 2 * pad));
+        const px=next(),py=next();
+        const anchor=i<72&&anchors.length?anchors[i%anchors.length]:null;
+        const offset=anchor?(anchor.radius||200)*(1.05+py*.95):0;
+        const x=Math.round(anchor?anchor.x+Math.cos(px*Math.PI*2)*offset:pad+px*(w-2*pad));
+        const y=Math.round(anchor?anchor.y+Math.sin(px*Math.PI*2)*offset:pad+py*(h-2*pad));
+        if(x<pad||y<pad||x>w-pad||y>h-pad)continue;
         const dx = x - coop.x, dy = y - coop.y, d = Math.hypot(dx, dy);
         if (d < 520) continue;
         const fraction = d / maxRange;
-        const miss = Math.max(band[0] - fraction, 0, fraction - band[1]);
-        if (-miss * 20 + 1.5 < score) continue;
+        const miss = Math.max(distanceBand[0] - fraction, 0, fraction - distanceBand[1]);
+        if (-miss * 20 + 2 < score) continue;
         let space = 1, blocked = false;
         for (const other of [...existing, ...eggs]) {
-          if (Math.hypot(x - other.x, y - other.y) < 420) { blocked = true; break; }
+          if (Math.hypot(x - other.x, y - other.y) < spacing) { blocked = true; break; }
           const ox = other.x - coop.x, oy = other.y - coop.y;
           const alignment = (dx * ox + dy * oy) / (d * Math.max(1, Math.hypot(ox, oy)));
           space = Math.min(space, 1 - alignment);
         }
         if (blocked || !clear(x, y, 42)) continue;
         const covered = route === 'cover' && !clear(x, y, 138);
-        const quality = -miss * 20 + Math.min(.45, space) + (covered ? .65 : 0) + next() * .22;
+        const landmark=anchors.find(site=>Math.hypot(x-site.x,y-site.y)<(site.radius||200)+260);
+        const quality=-miss*20+Math.min(.45,space)+(covered?.65:0)
+          +(landmark&&miss<.035?(landmark===preferred?.62:.29):0)+next()*.22;
         if (quality > score) {
           score = quality;
-          best = {id, x, y, route, label, color, bonus, hint};
+          best = {id, x, y, route, label, color, bonus, hint, ...(landmark?{landmark:landmark.label}:{})};
         }
       }
       if (best) eggs.push(best);
@@ -69,33 +82,72 @@
     return eggs;
   }
 
+  // Adapt reinforcements, not foxes that are already on the board. Uncontested
+  // time in the coop never raises or resets the pressure score.
+  function pressureStep({score=36, round=0, active=false, carrying=false,
+    health=1, damage=0, kills=0, grabs=0, losses=0}={}) {
+    const progress=Math.min(8,trip(round));
+    // A fresh hit or loss still counts if the guardian just crossed the gate.
+    // The unchanged HP reading from a past hit isn't a new setback at rest.
+    if (health<=.30 && (active||damage>0||grabs||losses))
+      return {score:Math.max(22,score-12),reason:'守卫重伤，减缓后续增援'};
+    if (grabs||losses||damage>=.19) return {score:Math.max(24,score-9),reason:'护送受挫，减缓后续增援'};
+    if (!active) return {score,reason:'鸡棚不加压，现有追兵不会消失'};
+    const clean=health>=.68&&damage<.09&&(kills>=2||carrying);
+    const target=clamp(47+progress*3.4+(clean?16:0)+(kills>=4?8:0)-(health<.55?12:0),30,88);
+    const next=clamp(score+clamp(target-score,-7,clean?10:7),22,88);
+    return {score:next,reason:next>score?'护送顺利，后续攻势增强':next<score?'受压，后续攻势放缓':'压力稳定'};
+  }
+  function pressureBudget(score=36) {
+    const p=clamp((score-22)/66,0,1);
+    return {phase:score>=58?'hard':score>=33?'threat':'easy',
+      pace:.95+p*.58, pack:Math.floor(p*4), planned:Math.floor(p*5),
+      roaming:Math.floor(p*3), damage:.96+p*.26};
+  }
+
+  // What the flock leaves behind is tied to banked runs, not world time,
+  // score, marker selection, or gear. One alternate route lets a hot trail fade.
+  function trailAfter(trails, banked) {
+    if (!Object.hasOwn(profiles, banked)) return trails;
+    return Object.fromEntries(Object.keys(profiles).map(key=>{
+      const old=clamp(trip(trails?.[key]),0,3);
+      return [key, key===banked?Math.min(3,old+1):Math.max(0,old-2)];
+    }));
+  }
   // Angle in radians relative to the direction from player to coop. Times
   // in game seconds from pickup; pause and loadout screens must freeze them.
-  function encounter({seed = 0, round = 0, route = 'short', distance, speed = 205} = {}) {
+  function encounter({seed = 0, round = 0, route = 'short', distance, speed = 205, pressure = null, trail = 0} = {}) {
     if (!Object.prototype.hasOwnProperty.call(profiles, route)) route = 'short';
     const p = profiles[route];
     const n = trip(round), stage = n >= 6 ? 2 : n >= 3 ? 1 : 0;
     const random = rng('ambush/' + [seed, n, route].join(':'));
     const sign = random() < .5 ? -1 : 1;
-    const count = p.count + Math.min(n, 8) + (route === 'risk' ? stage : 0);
+    const readTrail = clamp(trip(trail),0,3)>=2;
+    const count = p.count + Math.min(n, 8) + (route === 'risk' ? stage : 0) + (pressure===null?0:pressureBudget(pressure).planned) + (readTrail ? 2 : 0);
     const range = distance > 0 ? distance : {short:1280, cover:2100, risk:3050}[route];
     const seconds = clamp((range - 105) / Math.max(100, speed || 205), 3, 22);
     // A gap between packs gives the player a readable window to change course.
     const packs = route === 'short' ? 2 : route === 'cover' ? 3 : 3 + (stage === 2 ? 1 : 0);
+    const groups = packs + (readTrail && packs < 4 ? 1 : 0);
     const duration = Math.max(count * .15, seconds * (route === 'short' ? .60 : .74));
     const interval = duration / (count - 1);
+    const role = {short:'block', cover:'flank', risk:'pincer'}[route];
     const spawns = [];
     for (let i = 0; i < count; i++) {
-      const pack = Math.floor(i * packs / count);
+      const pack = Math.floor(i * groups / count);
       const side = i % 2 === 0 ? sign : -sign;
-      const first = i === Math.ceil(pack * count / packs);
-      let angle = side * (.23 + .58 * random()); // default: block the direct return
+      const first = i === Math.ceil(pack * count / groups);
+      // Canvas angles increase clockwise. gapSide = +1 means turn right
+      // relative to the homeward bearing; neither angle is a compass heading.
+      const threatSide = route === 'cover' ? (stage === 2 && pack === 2 ? -sign : sign)
+        : pack % 2 ? -sign : sign;
+      const gapSide = -threatSide;
+      let angle = side * (.12 + .40 * random()) + threatSide * .16;
       if (route === 'cover') {
         // One flank stays open. Late patrols change sides between packs.
-        const flank = stage === 2 && pack === 2 ? -sign : sign;
-        angle = flank * (.71 + random() * 1.38);
+        angle = threatSide * (.71 + random() * 1.38);
       } else if (route === 'risk') {
-        angle = side * (pack % 2 ? 1.35 + .94 * random() : .40 + .75 * random());
+        angle = (first ? threatSide : side) * (pack % 2 ? 1.12 + .96 * random() : .40 + .75 * random());
       } else if (pack && stage > 0 && i % 3 === 0) {
         angle = side * 1.42;
       }
@@ -103,13 +155,20 @@
       let type = roll < .18 + .065 * stage ? 'swift' : 'normal';
       if (first && (pack > 0 || stage > 0)) type = pack % 2 ? 'swift' : 'brute';
       if (!i && route === 'short' && !stage) type = 'normal';
-      const at = duration * (.62 * i / (count - 1) + .38 * pack / (packs - 1));
-      spawns.push({at, angle, type});
+      // Scouts on a well-read trail stand closer to the homeward line.
+      // Their location still uses the normal fixed warning and safe distances.
+      const read = readTrail && first && (pack===0 || (trail>=3 && pack===groups-1));
+      if (read) {
+        angle=threatSide*(.15+Math.abs(angle)*.22);
+        type='brute';
+      }
+      const at = duration * (.62 * i / (count - 1) + .38 * pack / (groups - 1));
+      spawns.push({at, angle, type, pack, slot:i-Math.ceil(pack*count/groups), first, role, gapSide, ...(read?{readTrail:true}:{})});
     }
-    return {count, interval, duration, bonus:p.bonus, pattern:p.pattern, spawns};
+    return {count, interval, duration, packs:groups, gapSide:spawns[0].gapSide, bonus:p.bonus, pattern:p.pattern, spawns};
   }
 
-  const api = Object.freeze({rng, plan, encounter});
+  const api = Object.freeze({rng, plan, encounter, pressureStep, pressureBudget, trailAfter});
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ChickRoutes = api;
 })(globalThis);

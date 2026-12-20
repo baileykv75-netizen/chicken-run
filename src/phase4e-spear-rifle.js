@@ -30,7 +30,7 @@ function stage4eInsertNearestRifleHit(hits, fox, distance, limit) {
 
 performRifleAttack = function performStage4eVolleyRifleAttack() {
   const rifleRange = stage4bRifleRange();
-  const target = nearestLivingFox(rifleRange);
+  const target = phase10GunTarget(rifleRange);
   if (!target) return false;
 
   const baseDirection = normalized(target.x - player.x, target.y - player.y);
@@ -40,12 +40,17 @@ performRifleAttack = function performStage4eVolleyRifleAttack() {
   const maxHits = Math.max(3, player.maxPierce);
   const previousBatchState = stage4cBatchDamage;
   let hitAny = false;
+  const volleyHits=new Set();
 
   stage4cBatchDamage = true;
   try {
     for (const volley of volleyDirections) {
-      const endX = player.x + volley.direction.x * rifleRange;
-      const endY = player.y + volley.direction.y * rifleRange;
+      // Each wing uses the same unobstructed segment for damage and its
+      // painted tracer. A visible fox centre cannot make a clipped wing
+      // pass around a log. Keep the existing target visibility check too.
+      const trace = phase14TraceLength(player.x, player.y, volley.direction.x, volley.direction.y, rifleRange);
+      const endX = player.x + volley.direction.x * trace;
+      const endY = player.y + volley.direction.y * trace;
       const padding = 26;
       const minX = Math.min(player.x, endX) - padding;
       const maxX = Math.max(player.x, endX) + padding;
@@ -54,7 +59,7 @@ performRifleAttack = function performStage4eVolleyRifleAttack() {
       const hits = [];
 
       for (const fox of foxes) {
-        if (fox.dead || fox.health <= 0) continue;
+        if (fox.dead || fox.health <= 0 || volleyHits.has(fox)) continue;
         if (fox.x < minX || fox.x > maxX || fox.y < minY || fox.y > maxY) continue;
         const hitRadius = fox.radius + 7;
         if (
@@ -67,10 +72,12 @@ performRifleAttack = function performStage4eVolleyRifleAttack() {
             endY,
           ) > hitRadius * hitRadius
         ) continue;
+        if(!phase10VisibleFoe(fox))continue;
         stage4eInsertNearestRifleHit(hits, fox, distanceSquared(player, fox), maxHits);
       }
 
       for (let index = 0; index < hits.length; index += 1) {
+        volleyHits.add(hits[index].fox);
         damageFox(
           hits[index].fox,
           rifleDamage * volley.multiplier * Math.pow(0.91, index),

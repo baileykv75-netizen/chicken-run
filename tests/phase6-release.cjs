@@ -18,7 +18,7 @@ const seed = 'WASD-777';
     page.setDefaultTimeout(6000);
     page.on('pageerror', e => errors.push(String(e)));
     page.on('response', r => { if (r.status()>=400 && !r.url().includes('favicon')) errors.push(r.url()); });
-    await page.goto(url);
+    await page.goto(url,{timeout:20000});
     await page.locator('#phase6Daily').click();
     assert.match(await page.inputValue('#phase6Seed'), /^DAY-\d{4}-\d\d-\d\d$/);
     await page.fill('#phase6Seed','');
@@ -58,6 +58,7 @@ const seed = 'WASD-777';
       // On the first run also buy and deploy a starter via the actual interface.
       if(weapon==='sword'){
         await page.click('#phase5ShopButton');
+        await page.locator('[data-action="tab:equip"]').focus();
         await page.keyboard.press('Space');
         assert.equal(await page.evaluate(()=>phase5Arsenal.shopOpen&&state==='paused'),true);
         await page.click('[data-action="starter:rotary"]');

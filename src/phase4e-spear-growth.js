@@ -19,15 +19,19 @@ function stage4eRotateDirection(direction, angle) {
 
 function stage4eSpearVolleyDirections(direction, count) {
   if (count <= 1) return [{ direction, multiplier: 1 }];
-  const result = [];
-  const middle = (count - 1) / 2;
+  // An even fan used to straddle a distant target, so learning volley could
+  // turn a guaranteed hit into two misses. Preserve the old total multiplier
+  // at point blank; the unpaired wing alternates sides on each throw.
+  const result = [{ direction, multiplier: 1 }];
   const spread = player.spearSpread || 0.135;
-  for (let index = 0; index < count; index += 1) {
-    const offset = (index - middle) * spread;
-    const isCenter = Math.abs(index - middle) < 0.01;
+  const side = player.spearSideDamage || 0.76;
+  const wingDamage = count % 2 ? side : (count * side - 1) / (count - 1);
+  const firstSide = player.spearThrows % 2 ? 1 : -1;
+  for (let index = 1; index < count; index += 1) {
+    const offset = (index % 2 ? firstSide : -firstSide) * Math.ceil(index / 2) * spread;
     result.push({
       direction: stage4eRotateDirection(direction, offset),
-      multiplier: isCenter ? 1 : player.spearSideDamage || 0.76,
+      multiplier: wingDamage,
     });
   }
   return result;
@@ -49,8 +53,17 @@ function stage4ePointSegmentDistanceSquared(px, py, ax, ay, bx, by) {
   return dx * dx + dy * dy;
 }
 
+function stage4eSpearFlightTime(speed = player.projectileSpeed) {
+  return player.attackRange / speed * (1 + 1 / 1.16);
+}
+
 performSpearAttack = function performStage4eSpearVolley() {
-  if (player.spearBusy || spearShots.length > 0) return false;
+  if (player.spearBusy || spearShots.length > 0) {
+    // The attack timer expired before the spear returned. Ignore only the
+    // target-search retry delay, not an actual weapon cooldown.
+    if (attackTimer <= 0) player.spearWaitingForReturn = true;
+    return false;
+  }
   const target = nearestLivingFox(player.attackRange);
   if (!target) return false;
 
@@ -63,9 +76,11 @@ performSpearAttack = function performStage4eSpearVolley() {
     performSpearDash(dashDirection);
   }
 
+  player.spearWaitingForReturn = false;
   player.spearBusy = true;
   const count = clamp(Math.floor(player.spearCount || 1), 1, 6);
   for (const volley of stage4eSpearVolleyDirections(direction, count)) {
+    const angled=spearShots.length===0&&player.phase11Technique==='tech-angle-spear'&&player.phase10ColdPledge&&!player.gunMode;
     spearShots.push({
       originX: player.x,
       originY: player.y,
@@ -83,6 +98,7 @@ performSpearAttack = function performStage4eSpearVolley() {
       hitBack: new Set(),
       pierceOut: 0,
       pierceBack: 0,
+      angled,
     });
   }
 
@@ -91,6 +107,20 @@ performSpearAttack = function performStage4eSpearVolley() {
   return true;
 };
 
+// Lock the central spear's actual curved-back chord at the turn. Outer
+// projectiles always retain their original return path. No ongoing homing.
+function phase20SpearReturn(shot){
+  const d=shot.direction,ox=shot.originX,oy=shot.originY;
+  const side=(player.y-oy)*d.x-(player.x-ox)*d.y;
+  if(Math.abs(side)<52)return;
+  const shift=clamp(side,-138,138);
+  const back=clamp((player.x-ox)*d.x+(player.y-oy)*d.y,-38,62);
+  const x=ox+d.x*back-d.y*shift,y=oy+d.y*back+d.x*shift;
+  const fromX=ox+d.x*shot.distance,fromY=oy+d.y*shot.distance;
+  if(!phase4jLineClear(ox,oy,fromX,fromY,6)||!phase4jLineClear(fromX,fromY,x,y,6))return;
+  const length=Math.max(1,Math.hypot(x-fromX,y-fromY));
+  shot.angleReturn={x,y,fromX,fromY,length,direction:{x:(x-fromX)/length,y:(y-fromY)/length},credited:false};
+}
 updateSpearShots = function updateStage4eSpearShots(deltaTime) {
   if (spearShots.length === 0) return;
 
@@ -107,24 +137,38 @@ updateSpearShots = function updateStage4eSpearShots(deltaTime) {
       shot.previousX = shot.x;
       shot.previousY = shot.y;
       const outwardDuration = shot.distance / shot.speed;
-      const returnDuration = shot.distance / (shot.speed * 1.16);
+      const returnDuration = (shot.angleReturn?.length||shot.distance) / (shot.speed * 1.16);
+      const turnedBeforeStep=shot.returning;
 
       if (!shot.returning) {
         shot.progress += deltaTime / outwardDuration;
         if (shot.progress >= 1) {
           shot.progress = 1;
           shot.returning = true;
+          if(shot.angled)phase20SpearReturn(shot);
         }
       } else {
         shot.progress -= deltaTime / returnDuration;
       }
 
-      shot.x = shot.originX + shot.direction.x * shot.distance * shot.progress;
-      shot.y = shot.originY + shot.direction.y * shot.distance * shot.progress;
+      const shifted=shot.angleReturn&&turnedBeforeStep?shot.angleReturn:null;
+      if(shifted){
+        const t=Math.max(0,shot.progress);
+        shot.x=shifted.x+(shifted.fromX-shifted.x)*t;
+        shot.y=shifted.y+(shifted.fromY-shifted.y)*t;
+      }else{
+        shot.x = shot.originX + shot.direction.x * shot.distance * shot.progress;
+        shot.y = shot.originY + shot.direction.y * shot.distance * shot.progress;
+      }
 
-      const hitSet = shot.returning ? shot.hitBack : shot.hitOut;
-      const pierceKey = shot.returning ? 'pierceBack' : 'pierceOut';
-      if (shot[pierceKey] >= pierceLimit) continue;
+      // The final outward segment still uses the outward hit gate for an
+      // activated chord; an unchanged shot retains legacy hit behavior.
+      const returning=shot.returning&&(!shot.angleReturn||turnedBeforeStep);
+      const hitSet = returning ? shot.hitBack : shot.hitOut;
+      const pierceKey = returning ? 'pierceBack' : 'pierceOut';
+      const limit=shifted?Math.min(2,pierceLimit):pierceLimit;
+      if (shot[pierceKey] >= limit) continue;
+      const hitDirection=shifted?shifted.direction:shot.direction;
 
       // Cheap broad phase first; exact segment distance runs only for nearby foxes.
       const padding = 28;
@@ -134,7 +178,7 @@ updateSpearShots = function updateStage4eSpearShots(deltaTime) {
       const maxY = Math.max(shot.previousY, shot.y) + padding;
 
       for (const fox of foxes) {
-        if (shot[pierceKey] >= pierceLimit) break;
+        if (shot[pierceKey] >= limit) break;
         if (fox.dead || fox.health <= 0 || hitSet.has(fox)) continue;
         if (fox.x < minX || fox.x > maxX || fox.y < minY || fox.y > maxY) continue;
 
@@ -150,17 +194,24 @@ updateSpearShots = function updateStage4eSpearShots(deltaTime) {
           ) > hitRadius * hitRadius
         ) continue;
 
+        // Damage already respects solid cover. Apply that rule here too,
+        // before a blocked contact spends piercing capacity or shows a hit.
+        if (!phase4jLineClear(player.x, player.y, fox.x, fox.y, 5)) continue;
         hitSet.add(fox);
         const falloff = Math.pow(falloffBase, shot[pierceKey]);
         shot[pierceKey] += 1;
-        const baseDamage = shot.returning ? player.damageBack : player.damageOut;
-        const volleyMultiplier = shot.damageMultiplier || 1;
+        const baseDamage = returning ? player.damageBack : player.damageOut;
+        const volleyMultiplier = shot.damageMultiplier || 1,before=fox.health;
         damageFox(
           fox,
-          baseDamage * falloff * routeMultiplier * volleyMultiplier,
-          shot.direction,
+          baseDamage * falloff * routeMultiplier * volleyMultiplier * (shifted?.82:1),
+          hitDirection,
           player.knockback,
         );
+        if(shifted&&!shifted.credited&&fox.health<before){
+          shifted.credited=true;player.phase11Uses=(player.phase11Uses||0)+1;
+          phase5RolePing(fox,'牵线回枪 · 横向拉开','#d2eade',null,true);
+        }
         totalHits += 1;
       }
     }
@@ -186,6 +237,8 @@ updateSpearShots = function updateStage4eSpearShots(deltaTime) {
 
   if (hadShots && spearShots.length === 0 && player && player.weapon === 'spear') {
     player.spearBusy = false;
+    if (player.spearWaitingForReturn) attackTimer = 0;
+    player.spearWaitingForReturn = false;
   }
 };
 
@@ -234,7 +287,7 @@ weaponUpgrades = function stage4eSpearWeaponUpgrades() {
       apply: () => {
         player.damageBack *= 1.24;
         player.projectileSpeed *= 1.15;
-        player.attackInterval = Math.max(0.36, player.attackInterval * 0.94);
+        player.attackInterval = Math.min(player.attackInterval, Math.max(0.36, player.attackInterval * 0.94));
         player.weaponUpgradeCount = (player.weaponUpgradeCount || 0) + 1;
       },
     },
@@ -263,7 +316,7 @@ stage4cApplyOverlimit = function stage4eSpearOverlimit(route) {
     player.spearCount = Math.min(6, (player.spearCount || 1) + 1);
     player.spearSideDamage = Math.min(0.9, (player.spearSideDamage || 0.76) + 0.08);
   } else if (route === 'spear-dragon') {
-    player.attackInterval = Math.max(0.32, player.attackInterval * 0.9);
+    player.attackInterval = Math.min(player.attackInterval, Math.max(0.32, player.attackInterval * 0.9));
     player.spearSpread = Math.max(0.095, (player.spearSpread || 0.135) * 0.9);
   }
 };
