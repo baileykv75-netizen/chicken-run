@@ -172,7 +172,10 @@ buildUpgradeChoices = function buildStage4cUpgradeChoices(excludedIds = new Set(
     return extra ? [...routes, extra] : routes;
   }
   const choiceContext=stage4bDraftContext();
-  if(player?.level>=5&&(player.level-5)%3===0&&!player.gunMode&&!player.phase10ColdPledge
+  // The current choice was already popped from the queue, but later levels
+  // may still be banked. A batch reaching six must not erase the Lv.5 fork.
+  const draftLevel=player?.level-(typeof stage4e2PendingUpgrades==='number'?stage4e2PendingUpgrades:0);
+  if(draftLevel>=5&&(draftLevel-5)%3===0&&!player.gunMode&&!player.phase10ColdPledge
       &&!choiceContext.rescue&&!choiceContext.hurt){
     const fork=availableMechanismSkills().filter(c=>['cold-mastery','end-cold-weapons'].includes(c.id));
     if(fork.length===2){

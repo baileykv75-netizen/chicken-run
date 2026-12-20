@@ -16,7 +16,7 @@ try {
     const egg=phase5.eggs[0];
     Object.assign(player,{x:egg.x,y:egg.y});
     phase5.carried=egg;phase5TriggerAmbush();
-    gainExperience(64);
+    gainExperience(41);
     if(state!=='playing'||stage4e2PendingUpgrades<3)throw Error('carry should bank');
     stage4e2OpenNextUpgrade(true);
     if(state!=='playing')throw Error('explicit action cannot draft during carry');
@@ -28,9 +28,30 @@ try {
   a.equal(await p.evaluate(()=>state),'playing');
   a.equal(await p.evaluate(()=>stage4e2PendingUpgrades),banked-1);
   a.equal(await draft.isVisible(),true);
+  a.equal(banked,5);
+  const cards=p.locator('.upgrade-choice');
+  const ids=()=>cards.evaluateAll(xs=>xs.map(x=>x.dataset.upgrade));
+  const fork=['cold-mastery','end-cold-weapons'];
+  for(let level=3;level<=6;level++){
+    await draft.click();
+    const visible=await ids();
+    a.equal(await p.evaluate(()=>player.level),6);
+    if(level===5){
+      a.ok(fork.every(id=>visible.includes(id)),'Lv.5 fork is preserved despite a banked Lv.6');
+      await p.locator('#rerollButton').click();
+      const rolled=await ids();
+      a.deepEqual(rolled.slice(0,2),visible.slice(0,2));
+      await p.locator('[data-upgrade="end-cold-weapons"]').click();
+      a.equal(await p.evaluate(()=>player.gunMode),true);
+    }else{
+      a.ok(fork.every(id=>!visible.includes(id)),'No duplicate or early weapon fork');
+      await cards.first().click();
+    }
+  }
+  a.equal(await draft.isVisible(),false);
   a.deepEqual(errors,[]);a.deepEqual(network,[]);
   await p.close();
  }
- console.log('Offline desktop + simulated touch: multi-level gain while carrying, deliberate coop draft, no cascade.');
+ console.log('Offline desktop + simulated touch: multi-level gain while carrying, deliberate coop draft, preserved Lv.5 weapon fork and reroll, no cascade.');
 } finally {await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

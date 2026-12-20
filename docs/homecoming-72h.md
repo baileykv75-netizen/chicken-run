@@ -92,3 +92,5 @@
 - First expedition has a short start prompt, a start button above optional settings and contextual choose / approach / bank / equip steps in the existing map status. No tutorial overlay, forced route, or change to combat, payouts or pointer controls.
 
 - The two opening fox silhouettes join the existing menu-only idle raster queue; quick starts still draw lazily and idle work stops as soon as play begins. This moves two first-use allocations off the combat frame when the start screen has had time to warm up. It does not establish end-device FPS.
+
+- Preserve the Lv.5 melee/firearm decision when several levels were earned together while carrying an egg. The fork uses the level of the card being claimed, not the highest level already earned. No extra card or XP was added.
