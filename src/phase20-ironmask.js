@@ -110,6 +110,7 @@ function phase20MaskStep() {
     }
     return;
   }
+  if(typeof homecoming72FinaleActive==='function'&&homecoming72FinaleActive())return;
   if(phase5.deliveries<(phase6.hunt?3:m.after)||!phase5.carried||phase20Mask.trip===phase5.runs||elapsed<phase20Mask.next)return;
   const plan=phase20MaskPlan();
   if(!plan){phase20Mask.next=elapsed+.36;return;}

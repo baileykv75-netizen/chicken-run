@@ -84,7 +84,7 @@ function phase4gSpawnMinions(count, center) {
   } finally { phase4g.suppressElite = suppress; }
   return spawned;
 }
-function phase4gSpawnBoss() {
+function phase4gSpawnBoss(post=null) {
   if (phase4gAlive(phase4g.boss)) return;
   if (foxes.length >= currentFoxLimit()) {
     phase4g.nextBossAt = elapsed + 5;
@@ -102,7 +102,7 @@ function phase4gSpawnBoss() {
   fox.phase4gCooldown = 2.2;
   fox.phase4gFacing = { x: 1, y: 0 };
   fox.radius = 35;
-  const clearBoss = phase4jFindObjective(fox.x, fox.y, fox.radius + 4);
+  const clearBoss = post || phase4jFindObjective(fox.x, fox.y, fox.radius + 4);
   fox.x = clearBoss.x; fox.y = clearBoss.y;
   fox.speed = 92 + Math.min(24, phase4g.bossNumber * 4);
   fox.phase4gBaseSpeed = fox.speed;
@@ -119,6 +119,7 @@ function phase4gSpawnBoss() {
   ui.waveNotice.textContent = '赤尾狐王来了！注意攻击预警';
   ui.waveNotice.classList.remove('hidden');
   playTone(160, 0.26, 0.07, 'sawtooth');
+  return fox;
 }
 
 function phase4gDamagePlayer(amount, fox) {

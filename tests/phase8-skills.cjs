@@ -125,6 +125,7 @@ const {chromium} = require('playwright');
 
       fresh('hammer');
       check(stage4e3CauldronToast.classList.contains('hidden'),'stale cauldron notice');
+      player.x=phase5Coop().x+330;
       check(!phase5NearCoop(),'opening fixture must be outside coop');
       gainExperience(60);
       const expected = stage4e2PendingUpgrades + 1;

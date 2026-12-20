@@ -818,7 +818,8 @@ updateHud = function updatePhase5Hud(force=false) {
   if(!player) return;
   const safe=phase5SafeCount();
   const next=phase5.carried ? ' · 背蛋归巢' : ' · 地图寻蛋';
-  const pill='归巢 '+safe+'/'+PHASE5_GOAL+next;
+  const chapter=typeof homecoming72Chapter==='function'?homecoming72Chapter(safe):'';
+  const pill='归巢 '+safe+'/'+PHASE5_GOAL+(chapter?' · '+chapter:next);
   if(phase4iPill.textContent!==pill)phase4iPill.textContent=pill;
   const status=phase5.dropped?'遗落的蛋 · 跟随红色标记':
     phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):'归巢 '+safe+'/'+PHASE5_GOAL+' · 地图选蛋';
