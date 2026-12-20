@@ -364,6 +364,14 @@ function phase20CoopRouteTip(){
   const health=player.health/player.maxHealth,trail=phase20TrailLevel('short');
   if(near&&health<.58&&phase10RouteSupply('short')>phase10RouteSupply('cover')&&trail<2)
     return '伤重赶路：①近径 · 回棚补 '+phase10RouteSupply('short')+' HP';
+  const safe=phase5SafeCount();
+  if(Math.max(safe,phase5.deliveries)>=6&&safe<=8){
+    let deployed=0;
+    for(const c of chicks){
+      if(!c.atCoop&&!c.lost&&!c.carriedBy&&c.health>0&&c.equipment?.length&&++deployed===2)break;
+    }
+    if(deployed<2)return '后段协防 · 冰霜搭连发，分给两只出战小鸡';
+  }
   if(woods&&trail>=2&&phase20TrailLevel('cover')<2)
     return '近径足迹暴露：②林隙可甩尾，回来就能淡化足迹';
   if(near&&woods&&phase20TrailLevel('cover')>=3&&trail<2&&health<.83)

@@ -320,6 +320,12 @@ function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
       }
     }
     const ended=!!(fox.dead||fox.health<=0);
+    const opener=fox.phase13OpeningOwner;
+    // Any real equipment hit can exploit a teammate's still-open control
+    // window late in the run. The rotary's original extra damage and its
+    // dedicated relay ledger remain a separate, stronger special case.
+    if(opener&&opener!==chick&&fox.phase13OpeningTime===fox.phase5OpeningUntil&&
+        fox.phase13OpeningTime>elapsed)phase72SquadRelay(opener,chick,fox);
     phase13Credit(chick,'damage',dealt);
     if(ended)phase13Credit(chick,'kills');
     if(captive&&!fox.carrying&&!captive.carriedBy&&!captive.lost){
@@ -538,7 +544,7 @@ function phase10ResolveGear(chick,item){
       const target=phase14GrenadeTarget(chick,260+level*40,radius);
       if(!target)return false;
       const {x,y}=target;
-      let hits=0,linked=false;
+      let hits=0,linked=false,linkOwner=null,linkFox=null;
       if(!blast(x,y,radius,15+level*11,19,0,f=>{
         hits++;
         const pull=phase14GravityPulls.get(f);
@@ -546,12 +552,15 @@ function phase10ResolveGear(chick,item){
         // this blast before the pull. Mere proximity doesn't earn a relay.
         if(!pull||pull.at!==elapsed||distanceSquared(pull,{x,y})<=radius*radius)return;
         phase14GravityPulls.delete(f);
-        linked ||= pull.by!==chick&&!pull.by.lost&&!pull.by.atCoop&&!pull.by.carriedBy&&pull.by.health>0;
+        const cross=pull.by!==chick&&!pull.by.lost&&!pull.by.atCoop&&!pull.by.carriedBy&&pull.by.health>0;
+        linked ||= cross;
+        if(cross&&f.phase5Ambush&&f.phase6Run===phase5.runs&&!linkFox){linkOwner=pull.by;linkFox=f;}
       }))return false;
       if(level>=3)phase5BurnZones.push({x,y,r:88,life:2.8,tick:0,owner:chick});
       if(linked&&hits>=2){
         phase13TeamRelays++;
         phase13LastRelay={from:'gravity',to:'grenade'};
+        if(linkFox)phase72SquadRelay(linkOwner,chick,linkFox);
         phase5RolePing({x,y},'聚阵接力','#edcf92',item.id,true);
       }else if(hits>=3)phase5RolePing({x,y},'炸开狐群','#edcf92',item.id);
       addParticles(x,y,'✦',5);return true;

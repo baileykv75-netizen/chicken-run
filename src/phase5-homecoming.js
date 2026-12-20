@@ -2,7 +2,7 @@
 // Builds on the existing combat/director, without changing weapon growth.
 const PHASE5_GOAL = 10;
 const PHASE8_DROP_PATTERNS=new Set(['重撞','冲锋','扑击']);
-const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, eggDrops:0, revives:0, rescued:0, lost:0, gearLost:0, ralliedPacks:0, brokenPacks:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
+const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, eggDrops:0, revives:0, rescued:0, lost:0, gearLost:0, ralliedPacks:0, brokenPacks:0, relayBreaks:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
 let phase5RunStats=phase5FreshStats();
 let phase5DebriefEntry=null;
 function phase8RecordHit(amount,pattern,fox){
@@ -36,6 +36,7 @@ function phase5Debrief(won){
     const finisher=PHASE5_GEAR_BY_ID[phase13LastRelay?.to]?.name;
     relay='小鸡接力 '+phase13TeamRelays+(opener&&finisher?'（最近：'+opener+' → '+finisher+'）':'');
   }
+  if(phase5RunStats.relayBreaks)relay+=(relay?' · ':'')+'协防逼停 '+phase5RunStats.relayBreaks+' 次';
   const gear=contribution?'小队贡献：'+contribution:'';
   const technique=player.phase11Uses&&typeof PHASE11_RIPOSTE!=='undefined'?
     '战技：'+(player.phase11Technique==='tech-cross-hammer'?'侧步横锤':player.phase11Technique==='tech-angle-spear'?'牵线回枪':player.phase11Technique==='tech-guard-sword'?'守锋截斩':player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':

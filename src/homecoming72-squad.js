@@ -1,0 +1,38 @@
+// Late escort reward: a genuine two-bird combination can momentarily break
+// the front of one nearby current pack. No global slow, extra shot, kill or
+// reward. A solo guardian can still bank every egg with the original rules.
+function phase72SquadRelay(opener,finisher,hit){
+  const egg=phase5.carried,outing=phase5.encounter;
+  if(!egg||!outing||outing.relayBreak||!hit?.phase5Ambush||hit.phase6Run!==phase5.runs||
+      !hit.phase6Order||opener===finisher||!player||state!=='playing')return false;
+  const safe=phase5SafeCount();
+  // Keeping two companions deployed reduces the safe counter. Do not
+  // make that choice postpone their late chapter until after ten trips.
+  if(Math.max(safe,phase5.deliveries)<6||safe>8||distanceSquared(player,hit)>285**2)return false;
+  const available=c=>c&&!c.lost&&!c.carriedBy&&!c.atCoop&&!c.scouting&&c.health>0&&
+    distanceSquared(player,c)<300**2;
+  if(!available(opener)||!available(finisher))return false;
+  // The other foxes have to be part of the same attack and in sight.
+  // Do not interrupt an elite, a fox already stunned, or a live abduction.
+  const pack=hit.phase6Order.pack;
+  let near=null,other=null,best=164**2,second=164**2;
+  for(const fox of foxes){
+    if(fox===hit||fox.dead||fox.health<=0||fox.carrying||fox.phase4gKind||fox.phase8BruteTell||
+        fox.phase6Run!==phase5.runs||fox.phase6Order?.pack!==pack||!fox.phase5Ambush||
+        (fox.stunnedFor||0)>=.35||distanceSquared(player,fox)>285**2)continue;
+    const d=distanceSquared(hit,fox);
+    if(d>=second||!phase4jLineClear(fox.x,fox.y,hit.x,hit.y,5))continue;
+    if(d<best){other=near;second=best;near=fox;best=d;}
+    else {other=fox;second=d;}
+  }
+  if(!near)return false;
+  outing.relayBreak=true;
+  phase5RunStats.relayBreaks++;
+  near.stunnedFor=Math.max(near.stunnedFor||0,1.05);
+  if(other)other.stunnedFor=Math.max(other.stunnedFor||0,1.05);
+  phase5RolePing(near,'协防·逼停','#e5dfa5','squad-break',true);
+  // Actual attack warnings and existing rescue guidance get priority.
+  if(!outing.warning&&!(phase6.tacticImmediate&&elapsed<phase6.tacticUntil))
+    phase6Tactic('双鸡协防 · 追兵停了一拍，快带蛋通过',1.28,true);
+  return true;
+}
