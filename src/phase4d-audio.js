@@ -30,6 +30,7 @@ stage4dSoundLevel.addEventListener('change',()=>{
 const stage4dUpdateMute=updateSoundButton;
 updateSoundButton=function syncMuteAndLevel(){
   stage4dUpdateMute();stage4dSyncSoundLevel();
+  if(!soundEnabled)stage4dCancelPendingSounds();
 };
 stage4dSyncSoundLevel();
 
@@ -294,6 +295,17 @@ function playStage4dEscortCue(kind){
   }
 }
 
+const stage4dPendingNotes=new Set();
+function stage4dCancelPendingSounds(){
+  for(const handle of stage4dPendingNotes)window.clearTimeout(handle);
+  stage4dPendingNotes.clear();
+}
+const stage4dResetCueBase=resetGame;
+resetGame=function stage4dResetCueState(){
+  stage4dCancelPendingSounds();
+  return stage4dResetCueBase();
+};
+
 function playStage4dSound(name) {
   if (!soundEnabled) return;
   const sequences = {
@@ -304,7 +316,11 @@ function playStage4dSound(name) {
     level: [[760, 0, 0.09, 0.045, 'triangle'], [1020, 72, 0.14, 0.05, 'sine']],
   };
   for (const [frequency, delay, duration, volume, type] of sequences[name] || []) {
-    window.setTimeout(() => playTone(frequency, duration, volume, type), delay);
+    const handle=window.setTimeout(()=>{
+      stage4dPendingNotes.delete(handle);
+      playTone(frequency,duration,volume,type);
+    },delay);
+    stage4dPendingNotes.add(handle);
   }
 }
 
