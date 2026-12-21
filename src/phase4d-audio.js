@@ -166,6 +166,60 @@ function playStage72RescueCall(){
   }
 }
 
+// A small original home motif: two chick peeps over a wooden pluck for a
+// hatch; the same interval resolves into a fuller cadence for ten safe.
+function stage72HomeVoice(ctx,bus,at,victory){
+  const notes=victory
+    ? [[0,392,.26,.037],[.15,494,.24,.033],[.31,587,.25,.035],
+       [.48,659,.22,.032],[.66,587,.21,.032],[.84,784,.54,.044],
+       [.84,392,.60,.028],[.84,247,.57,.023],[.84,294,.55,.019]]
+    : [[0,392,.21,.025],[.105,494,.21,.021]];
+  let final=null,latest=0;
+  function voice(offset,frequency,duration,volume,type,bend=1){
+    const start=at+offset,end=start+duration;
+    const osc=ctx.createOscillator(),env=ctx.createGain();
+    osc.type=type;
+    osc.frequency.setValueAtTime(frequency,start);
+    if(bend!==1){
+      osc.frequency.exponentialRampToValueAtTime(frequency*bend,start+duration*.33);
+      osc.frequency.exponentialRampToValueAtTime(frequency*1.05,end-.008);
+    }
+    env.gain.setValueAtTime(.0001,start);
+    env.gain.exponentialRampToValueAtTime(volume,start+.013);
+    env.gain.exponentialRampToValueAtTime(.0001,end);
+    osc.connect(env);env.connect(bus);
+    osc.start(start);osc.stop(end+.008);
+    if(end>latest){latest=end;final=osc;}
+  }
+  for(const note of notes)voice(...note,'triangle');
+  if(!victory){
+    voice(.025,750,.084,.030,'sine',1.34);
+    voice(.142,855,.086,.034,'sine',1.37);
+  }
+  return final;
+}
+let stage72HomeCueBus=null;
+function stage72CancelHomeCue(){
+  if(!stage72HomeCueBus)return;
+  stage72HomeCueBus.disconnect();
+  stage72HomeCueBus=null;
+}
+function playStage72HomeCue(victory=false){
+  if(!soundEnabled||document.hidden)return;
+  try{
+    const ctx=stage4dEnsureAudioGraph();
+    stage72CancelHomeCue();
+    const bus=ctx.createGain();
+    bus.connect(stage4dCompressor);
+    stage72HomeCueBus=bus;
+    const tail=stage72HomeVoice(ctx,bus,ctx.currentTime,victory);
+    tail.onended=()=>{if(stage72HomeCueBus===bus)stage72CancelHomeCue();};
+  }catch{
+    stage72CancelHomeCue();
+    // Keep the result and hatch readable on browsers with no audio.
+  }
+}
+
 // Short, quiet acoustic cues for decisive teammate actions. Keep the fox
 // tells in the low register and avoid delayed notes or looping combat noise.
 function playStage4dEscortCue(kind){

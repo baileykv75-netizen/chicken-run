@@ -426,6 +426,7 @@ function phase5Deliver() {
     addParticles(phase5Coop().x,phase5Coop().y,'✿',8);
     phase4iMessage('安全归巢 +' + delivered + ' · 鸡棚 ' + phase5SafeCount()+'/'+PHASE5_GOAL+(routeBonus?' · +'+routeBonus+' 金币':'')+(routeReward?' · '+routeReward:'')+
       (pursuit?' · 追兵还在！':'')+(firstPractice?' · 首趟历练，可选强化':'')+(hatchName?' · '+hatchName+'破壳':'')+(escort?' ｜小队 '+escort:''));
+    if(hatchName&&phase5SafeCount()<PHASE5_GOAL)playStage72HomeCue();
     phase5RefillEggs();
   }
   if (phase5SafeCount() >= PHASE5_GOAL) phase5Victory();
@@ -443,13 +444,14 @@ function phase5Victory() {
   ui.resultBest.textContent='归巢通关 · '+formatEndlessTime(elapsed)+' · 不限时';
   phase6RecordVictory();
   phase13PresentDebrief();
-  playTone(900,.25,.05,'sine');
+  playStage72HomeCue(true);
 }
 // Disable the earlier timed single-egg scheduler; the Phase 5 world uses 3
 // persistent, player-pickable eggs and replenishes on delivery, not a timer.
 phase4iUpdateEgg = function phase5NoLegacyEggs(){};
 const phase5ResetBase = resetGame;
 resetGame = function resetPhase5() {
+  stage72CancelHomeCue();
   phase5RunStats=phase5FreshStats();phase5DebriefEntry=null;phase13HerbArrival=null;
   phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;phase5.trails={};phase5.fordSignalUnlocked=false;phase5.roadblockUsed=false;
   phase6Reset();

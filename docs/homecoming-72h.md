@@ -96,3 +96,5 @@
 - Preserve the Lv.5 melee/firearm decision when several levels were earned together while carrying an egg. The fork uses the level of the card being claimed, not the highest level already earned. No extra card or XP was added.
 
 - A clean first egg return now completes the first player level when fox combat has not already earned it. The reward only fills the missing XP for Lv.2, banks one optional coop choice, never opens a field popup, and does not apply to egg drops, empty returns, repeats, or combat-earned Lv.2.
+
+- Hatchings play two light chick peeps over the first notes of a home motif. The tenth safe arrival completes the motif with a short cadence instead of the old isolated beep. Empty returns and manual roster actions do not play the hatch sound. The existing master volume and mute still apply, and a restart cancels the outgoing cue.
