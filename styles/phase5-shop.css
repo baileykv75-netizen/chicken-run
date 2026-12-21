@@ -373,3 +373,40 @@
   .p5-reserve {padding:8px;gap:7px}
   .p5-reserve-actions button {padding:6px 8px}
 }
+
+/* Give the equipment bench its own column on short landscape phones.
+   Keeping the roster above it hides all three starting kits below the fold. */
+@media (orientation:landscape) and (pointer:coarse) and (min-width:460px) and (max-width:700px) and (max-height:390px) {
+  .p5-top {display:flex;gap:6px;padding:3px 8px}
+  .p5-top h2 {gap:3px;font-size:16px;white-space:nowrap}
+  .p5-top img {width:24px;height:23px}
+  .p5-summary {gap:6px;justify-content:center;flex-wrap:wrap;font-size:11px}
+  .p5-summary strong {font-size:14px}
+  .p5-top .p5-close {padding-inline:8px}
+  .p5-body {padding:5px 6px 10px}
+  .p5-spread {display:grid;grid-template-columns:clamp(154px,34%,176px) minmax(0,1fr);gap:7px}
+  .p5-roster-grid {display:block}
+  .p5-roster-col+.p5-roster-col {margin-top:5px}
+  .p5-roster .p5-section-head small {display:none}
+  .p5-roster .p5-section-head {margin-top:0}
+  .p5-chicks {max-height:92px}
+  .p5-chick-status {padding:5px;gap:5px}
+  .p5-chick-status .p5-portrait {width:28px;height:28px}
+  .p5-chick-status .p5-actions {gap:4px}
+  .p5-chick-status .p5-action {min-height:24px;padding:2px 4px;font-size:11px}
+  .p5-status-title b {font-size:14px}
+  .p5-status-title small {font-size:10px}
+  .p5-bench:has(.p5-start-kit) {display:flex;flex-direction:column}
+  .p5-bench:has(.p5-start-kit) .p5-chick-status {order:-3}
+  .p5-shop-panel .p5-start-kit {margin-top:5px;order:-2}
+  .p5-bench:has(.p5-start-kit) .p5-advice {order:-1}
+  .p5-start-kit .p5-section-head {column-gap:5px}
+  .p5-start-kit .p5-kit-options {gap:3px}
+  .p5-kit-options .p5-action {
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;
+    min-height:62px;padding:4px 2px;font-size:12px;gap:2px;text-align:center;
+  }
+  .p5-kit-options .p5-coins {grid-column:1/-1;justify-self:center}
+  .p5-kit-options svg {width:23px;height:23px}
+  .p5-kit-options small {font-size:10px}
+}

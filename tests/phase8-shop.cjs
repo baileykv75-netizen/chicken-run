@@ -10,7 +10,7 @@ const url=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
   try{
-    for(const [width,height] of [[1366,768],[390,844],[844,390],[320,568]]){
+    for(const [width,height] of [[1366,768],[390,844],[844,390],[568,320],[480,280],[320,568]]){
       const touch=width<1000;
       const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,offline:url.startsWith('file:')});
       const errors=[];
