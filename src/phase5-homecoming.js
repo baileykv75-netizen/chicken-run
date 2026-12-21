@@ -50,12 +50,17 @@ function phase5Debrief(won){
   const tactic=phase5RunStats.brokenPacks||phase5RunStats.ralliedPacks?
     '险滩节奏：打散 '+phase5RunStats.brokenPacks+' 队 · 敌方号令 '+phase5RunStats.ralliedPacks+' 次':'';
   const hit=phase5DebriefEntry.lastImpact?.pattern;
+  // A first-trip contact loss calls for a retreat lesson, not a suggestion
+  // to choose the same easy route again. Keep specialist/later advice intact.
+  const firstCarry=!won&&safe<=1&&phase5.deliveries===0&&!!phase5.carried&&hit==='近身'&&
+    !phase5DebriefEntry.lost&&!phase5RunStats.eggDrops;
   const hint=won?'':hit==='铁面封路'?'最后一击是铁面狐封路：横着跑出虚线，或用岩石挡住路线；再强的武器也不能截停它。':
     hit==='冲锋'?'最后一击是冲锋：看到地上的长线时横向撤开，别沿线往后跑。':
     hit==='扑击'?'最后一击是扑击：狐狸伏低后只扑向原位置，换侧即可躲开。':
     hit==='重撞'?'最后一击是重撞：别贴着蛮力狐，看到赭色扇面就从侧边绕开。':
     phase5DebriefEntry.lost>0?'下局看到叼鸡标记，先追上携带者，再考虑取蛋。':
     phase5RunStats.eggDrops?'下局先绕开重击，再拾回蛋。重拾不会引来第二轮。':
+    firstCarry?'背蛋后先往鸡棚走。狐狸堵住去路，再用战术技开路。':
     hit==='近身'&&(phase5DebriefEntry.lastImpact.route==='risk'||phase5.carried?.route==='risk')&&safe>=3?
       (contribution?'险滩被贴身打倒：先横撤到开阔地。下局可先送一趟林隙，再挑战险滩。':
         '险滩被贴身打倒：下局先送一趟林隙拿白装，带上护卫小鸡再走险滩。'):
@@ -64,7 +69,7 @@ function phase5Debrief(won){
       '下局可试林隙，首次送回林隙的蛋会获得一件白装。':
     phase5RunStats.routes.short?'负伤的装备鸡可在鸡棚付费治疗，再带它出战。':
     '下一趟可先走近径，留补给应对后半程。';
-  return [stage,route,recovery,gear,relay,technique,tactic,hint].filter(Boolean).join('\n');
+  return [firstCarry?hint:'',stage,route,recovery,gear,relay,technique,tactic,!firstCarry?hint:''].filter(Boolean).join('\n');
 }
 // One deliberately composed special per selected pack, never an invisible
 // upgrade triggered merely by having left a browser tab open.
