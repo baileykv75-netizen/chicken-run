@@ -41,6 +41,7 @@ done
 python3 scripts/build-offline.py "$scratch/chicken-run-offline.html"
 node tests/homecoming72-draft.cjs "$scratch/chicken-run-offline.html"
 node tests/homecoming72-finale.cjs "$scratch/chicken-run-offline.html"
+node tests/homecoming72-direct-siege.cjs "$scratch/chicken-run-offline.html"
 node tests/homecoming72-tactic.cjs "$scratch/chicken-run-offline.html"
 node tests/homecoming72-route.cjs "$scratch/chicken-run-offline.html"
 node tests/homecoming72-hammer-feel.cjs "$scratch/chicken-run-offline.html"

@@ -16,19 +16,29 @@ function homecoming72Chapter(safe){
   if(safe>=3)return '狐群围堵';
   return '初入牧场';
 }
+const HOME72_SIEGE=Object.freeze({approach:830,inner:155,outer:900,tell:1.12,clearance:160,margin:24});
 const homecoming72LaneClear=(from,to,r)=>phase4jLineClear(from.x,from.y,to.x,to.y,r);
-function homecoming72FinalePlan(home,from,open,clear){
+function homecoming72FinalePlan(home,from,open,clear,speed=250){
   const aim=Math.atan2(from.y-home.y,from.x-home.x);
+  const start=Math.hypot(from.x-home.x,from.y-home.y);
+  const stop=start-(HOME72_SIEGE.tell+.05)*speed;
+  if(stop<HOME72_SIEGE.inner+HOME72_SIEGE.margin)return null;
   const point=(a,d)=>({x:home.x+Math.cos(a)*d,y:home.y+Math.sin(a)*d});
   // Use a naturally traversable route around the post, not a new hard wall.
   for(const turn of [1,-1]){
     for(const angle of [.9,1.2,1.5]){
       const flank=point(aim+angle*turn,180), entry=point(aim+angle*turn,325);
       if(!open(flank.x,flank.y,30)||!open(entry.x,entry.y,30)||!clear(from,entry,22)||!clear(entry,flank,23)||!clear(flank,home,22))continue;
-      for(const postAngle of [-.17,-.34,-.69]){
+      for(const postAngle of [-.17,-.34,-.69,-.94]){
         const post=point(aim+postAngle*turn,300);
         const postGap=(post.x-flank.x)**2+(post.y-flank.y)**2;
-        if(postGap<240**2||!open(post.x,post.y,39))continue;
+        // Check the entire straight approach during the tell, including one
+        // late frame. A side pad can work even after a closer approach.
+        const radial=300*Math.cos(postAngle);
+        const side=300*Math.sin(postAngle);
+        const along=radial-Math.max(stop,Math.min(start,radial));
+        if(along*along+side*side<(HOME72_SIEGE.clearance+HOME72_SIEGE.margin)**2||
+           postGap<240**2||!open(post.x,post.y,39))continue;
         return {post,flank,entry};
       }
     }
@@ -58,8 +68,8 @@ function homecoming72StepFinale(){
     const safe=phase5SafeCount();
     if(safe>=PHASE5_GOAL||homecoming72FinaleRoster(safe)<PHASE5_GOAL-1)return;
     homecoming72Finale={eggId:egg.id,post:null,flank:null,readyAt:0,spawned:false,retryAt:0};
-    phase6Tactic(safe===PHASE5_GOAL-1?'最后一颗蛋 · 狐王守正路，绕过去也能归巢':
-      '这一趟能凑齐十只 · 护住小队，带蛋从侧路回家',3.1,true);
+    phase6Tactic(safe===PHASE5_GOAL-1?'最后一颗蛋 · 带它平安回鸡棚':
+      '这一趟能凑齐十只 · 护住小队，带蛋回家',3.1,true);
     playTone(174,.34,.05,'triangle');
   }
   const act=homecoming72Finale;
@@ -69,22 +79,31 @@ function homecoming72StepFinale(){
   }
   const home=phase5Coop();
   const reach=distanceSquared(player,home);
+  const prior=phase4gAlive(phase4g.boss)?phase4g.boss:null;
+  const full=!prior&&foxes.length>=currentFoxLimit();
   if(!act.post){
-    if(reach>710**2 || reach<400**2 ||elapsed<act.retryAt)return;
-    act.retryAt=elapsed+.30;
-    const plan=homecoming72FinalePlan(home,player,phase4jReachable,homecoming72LaneClear);
+    if(reach>HOME72_SIEGE.approach**2 || reach<HOME72_SIEGE.inner**2 || elapsed<act.retryAt || full)return;
+    act.retryAt=elapsed+.24;
+    const plan=homecoming72FinalePlan(home,player,phase4jReachable,homecoming72LaneClear,player.speed);
     if(!plan)return;
-    Object.assign(act,plan,{readyAt:elapsed+1.12});
+    Object.assign(act,plan,{readyAt:elapsed+HOME72_SIEGE.tell});
     phase6Tactic('赤尾狐王要封门 · 琥珀色脚印可绕回鸡棚',3.0,true);
     playTone(129,.20,.058,'triangle');
     return;
   }
-  if(elapsed<act.readyAt || reach>900**2 || reach<155**2 ||
-     distanceSquared(act.post,player)<160**2)return;
-  if(foxes.length>=currentFoxLimit())return;
-  const prior=phase4gAlive(phase4g.boss)?phase4g.boss:null;
+  if(reach>HOME72_SIEGE.outer**2 || reach<HOME72_SIEGE.inner**2 ||
+     (elapsed>=act.readyAt && (full || distanceSquared(act.post,player)<HOME72_SIEGE.clearance**2))){
+    Object.assign(act,{post:null,flank:null,entry:null,retryAt:elapsed+.45});
+    phase6Tactic('最后一颗蛋 · 看准空档，带蛋回家',2.0,true);
+    return;
+  }
+  if(elapsed<act.readyAt)return;
   const king=prior||phase4hBossSpawnBase(act.post);
-  if(!king)return;
+  if(!king){
+    Object.assign(act,{post:null,flank:null,entry:null,retryAt:elapsed+.45});
+    phase6Tactic('最后一颗蛋 · 看准空档，带蛋回家',2.0,true);
+    return;
+  }
   act.boss=king;
   act.spawned=true;
   if(!prior)king.phase4gCooldown=1.35;
