@@ -287,3 +287,26 @@
 .home72-ledger-marks i:nth-child(3n) {margin-right:2px}
 .home72-ledger-marks i:last-child {transform:rotate(45deg);margin-left:1px}
 .home72-ledger-marks i.settled {background:#466549;border-color:#466549}
+
+/* Keep the first-run action above the fold on short, rotated phones.
+   Settings remain in the same scrollable panel and keep their native order. */
+@media (orientation:landscape) and (max-height:390px) and (pointer:coarse) {
+  #startPanel {padding:10px 14px}
+  #startPanel h1 {font-size:30px;line-height:1.05;margin:1px 0 4px}
+  #startPanel h1 span {display:inline-block;margin-left:.7em}
+  #startPanel .subtitle {font-size:14px;margin:0 0 5px}
+  #startPanel .weapon-select {gap:6px;margin:5px 0 7px}
+  #startPanel .weapon-card {min-height:76px;padding:4px;gap:2px;border-radius:12px}
+  #startPanel .weapon-card-icon {display:block;font-size:16px;line-height:1}
+  #startPanel .weapon-card-image {width:36px;height:22px}
+  #startPanel .weapon-card strong {font-size:14px}
+  #startPanel .weapon-card small {font-size:11px;line-height:1.22}
+  #startPanel .instructions {margin:0 0 7px;padding:5px;gap:2px}
+  #startPanel #startButton {padding:8px 12px;min-height:44px}
+}
+@media (orientation:landscape) and (max-height:300px) and (pointer:coarse) {
+  #startPanel .phase6-kicker {display:none}
+  #startPanel h1 {font-size:26px}
+  #startPanel .weapon-card {min-height:69px}
+  #startPanel .instructions {padding-block:3px}
+}
