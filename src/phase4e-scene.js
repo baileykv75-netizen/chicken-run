@@ -2,6 +2,7 @@
 const stage4eSceneSources = {
   bush: './assets/scenery/bush.svg',
   coop: './assets/scenery/coop.svg',
+  coopYard: './assets/scenery/coop-yard.svg',
   pond: './assets/scenery/pond.svg',
   hay: './assets/scenery/hay-bale.svg',
   fence: './assets/scenery/fence.svg',
@@ -239,6 +240,7 @@ drawBackground = function drawStage4eBackground() {
   ];
   for (const [key, x, y, itemWidth, itemHeight] of sceneItems) {
     if (x + itemWidth < bounds.left || x - itemWidth > bounds.right || y + itemHeight < bounds.top || y - itemHeight > bounds.bottom) continue;
+    if(key==='coop')stage4eDrawSceneImage('coopYard',x,y,280,250);
     const drawn = stage4eDrawSceneImage(key, x, y, itemWidth, itemHeight);
     if (!drawn) {
       if (key === 'coop') drawCoop();
@@ -313,7 +315,7 @@ updateHud = function updateStage4eHud() {
 if (typeof window.requestIdleCallback === 'function') {
   const queue = [
     stage4d2Sprites.guardian, stage4d2Sprites.chick, stage4eSceneImages.coop,
-    stage4d2Sprites.foxNormal, stage4d2Sprites.foxSwift, stage4d2Sprites.egg,
+    stage4d2Sprites.foxNormal, stage4d2Sprites.foxSwift, stage4d2Sprites.egg, stage4eSceneImages.coopYard,
     stage4d2Sprites.sword, stage4d2Sprites.spear, stage4d2Sprites.hammer,
     stage4eSceneImages.bush, stage4eSceneImages.hay, stage4eSceneImages.pond,
     stage4eSceneImages.fence,
