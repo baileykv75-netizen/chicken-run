@@ -69,10 +69,50 @@ try {
   const result={valid:valid.length,before,mid,late,premature,oldSeparate,recallHint,active,unrelatedInactive,dropKeeps,
     noSneakSpawn,legit,approach,flankWalk,won:state==='result'&&phase5SafeCount()===10,
     kingAlive:!king.dead&&king.health>0,escortStillFollows:!escorts[1].atCoop,closed:!homecoming72Finale};
-  resetGame();result.cleanReset=!homecoming72Finale&&phase5SafeCount()===1;return result;
+  resetGame();result.cleanReset=!homecoming72Finale&&!homecoming72SiegeBanked&&phase5SafeCount()===1;
+  state="playing"; // Start the second controlled run after reset.
+  for(let i=0;i<6;i++){
+    const chicken=phase4hCreateChick();chicken.atCoop=true;Object.assign(chicken,home);chicks.push(chicken);
+  }
+  const [left,right]=[equipEscort(),equipEscort()];
+  loadEgg();
+  // Same seven stored; only companions actually able to follow count.
+  Object.assign(left,{x:player.x,y:player.y});Object.assign(right,{x:player.x+300,y:player.y});
+  homecoming72StepFinale();
+  result.farNotCounted=!homecoming72Finale;
+  Object.assign(right,{x:player.x,y:player.y});right.carriedBy={};
+  homecoming72StepFinale();
+  result.captiveNotCounted=!homecoming72Finale;
+  right.carriedBy=null;right.health=0;
+  homecoming72StepFinale();
+  result.downedNotCounted=!homecoming72Finale;
+  right.health=60;
+  homecoming72StepFinale();
+  const squadAct=homecoming72Finale;
+  result.squadReady=phase5SafeCount()===7&&!!squadAct?.flank;
+  if(!squadAct)throw Error('No siege for a final egg with both escorts deployed');
+  right.health=0;elapsed=squadAct.readyAt+.01;
+  Object.assign(player,squadAct.entry);
+  homecoming72StepFinale();
+  result.siegePersists=homecoming72Finale===squadAct&&squadAct.spawned;
+  right.health=60;
+  Object.assign(player,home);phase5Deliver();
+  result.noAutoRecall=state==='playing'&&phase5SafeCount()===8;
+  // Players may delay manual recall. Do not show another finale for a
+  // subsequent egg after they already brought one through the siege.
+  loadEgg();const near={x:player.x,y:player.y};Object.assign(left,near);Object.assign(right,near);
+  homecoming72StepFinale();
+  result.bankedOnce=homecoming72SiegeBanked&&!homecoming72Finale;
+  phase5.carried=null;
+  Object.assign(player,home);
+  Object.assign(left,home);Object.assign(right,home);
+  if(!phase5RecallChick(left)||!phase5RecallChick(right))throw Error('Squad could not be recalled');
+  phase5Deliver();
+  result.squadWon=state==='result'&&phase5SafeCount()===10&&!squadAct.boss.dead;
+  return result;
  });
  a.ok(out.valid>=4);a.equal(out.premature,false);
- for(const k of ['oldSeparate','recallHint','active','unrelatedInactive','dropKeeps','noSneakSpawn','legit','won','kingAlive','escortStillFollows','closed','cleanReset'])a.equal(out[k],true,k);
+ for(const k of ['oldSeparate','recallHint','active','unrelatedInactive','dropKeeps','noSneakSpawn','legit','won','kingAlive','escortStillFollows','closed','cleanReset','farNotCounted','captiveNotCounted','downedNotCounted','squadReady','siegePersists','noAutoRecall','bankedOnce','squadWon'])a.equal(out[k],true,k);
  a.equal(new Set([out.before,out.mid,out.late]).size,3);
  a.ok(out.approach<360&&out.flankWalk>0&&out.flankWalk<540);
  a.deepEqual(errors,[]);

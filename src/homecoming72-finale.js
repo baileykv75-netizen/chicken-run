@@ -1,6 +1,6 @@
 // The last egg is an evacuation, not a boss-kill gate. The earlier boss
 // attack state machine still handles charge, recovery and defeat.
-let homecoming72Finale=null;
+let homecoming72Finale=null,homecoming72SiegeBanked=false;
 function homecoming72FinaleActive(){
   const egg=phase5.carried||phase5.dropped;
   return !!(egg && homecoming72Finale && homecoming72Finale.eggId===egg.id);
@@ -36,14 +36,30 @@ function homecoming72FinalePlan(home,from,open,clear){
   return null;
 }
 
+// Count escort birds that are actually fit and close enough to come home
+// on this trip. Sending the squad out must not erase the climax, but a
+// captive, downed or missing bird is not a promised place in the coop.
+function homecoming72FinaleRoster(safe){
+  let count=safe;
+  if(count>=PHASE5_GOAL-1)return count;
+  for(const chick of chicks){
+    if(chick.atCoop||chick.lost||chick.carriedBy||chick.scouting||!(chick.health>0)||
+        !phase5WithinRecallRange(chick))continue;
+    if(++count>=PHASE5_GOAL-1)break;
+  }
+  return count;
+}
+
 function homecoming72StepFinale(){
   const egg=phase5.carried||phase5.dropped;
   if(homecoming72Finale&&(!egg||homecoming72Finale.eggId!==egg.id))homecoming72Finale=null;
-  if(!phase5.carried || phase5NearCoop())return;
-  if(phase5SafeCount()!==PHASE5_GOAL-1)return;
+  if(!phase5.carried || phase5NearCoop() || homecoming72SiegeBanked)return;
   if(!homecoming72Finale){
+    const safe=phase5SafeCount();
+    if(safe>=PHASE5_GOAL||homecoming72FinaleRoster(safe)<PHASE5_GOAL-1)return;
     homecoming72Finale={eggId:egg.id,post:null,flank:null,readyAt:0,spawned:false,retryAt:0};
-    phase6Tactic('最后一颗蛋 · 狐王守正路，绕过去也能归巢',3.1,true);
+    phase6Tactic(safe===PHASE5_GOAL-1?'最后一颗蛋 · 狐王守正路，绕过去也能归巢':
+      '这一趟能凑齐十只 · 护住小队，带蛋从侧路回家',3.1,true);
     playTone(174,.34,.05,'triangle');
   }
   const act=homecoming72Finale;
@@ -80,7 +96,10 @@ const homecoming72OldDeliver=phase5Deliver;
 phase5Deliver=function homecoming72Deliver(){
   const banked=phase5.deliveries;
   homecoming72OldDeliver();
-  if(phase5.deliveries!==banked)homecoming72Finale=null;
+  if(phase5.deliveries!==banked){
+    if(homecoming72Finale?.spawned)homecoming72SiegeBanked=true;
+    homecoming72Finale=null;
+  }
 };
 const homecoming72OldDirector=updateDirector;
 updateDirector=function homecoming72Director(dt){
@@ -89,7 +108,7 @@ updateDirector=function homecoming72Director(dt){
 };
 const homecoming72OldReset=resetGame;
 resetGame=function homecoming72Reset(){
-  homecoming72Finale=null;
+  homecoming72Finale=null;homecoming72SiegeBanked=false;
   homecoming72OldReset();
 };
 const homecoming72OldWorld=drawWorld;
