@@ -373,7 +373,7 @@ function phase5Deliver() {
     return;
   }
   let delivered = 0;
-  let routeBonus = 0, routeReward='', hatchName='';
+  let routeBonus = 0, routeReward='', hatchName='', firstPractice=false;
   let pursuit = false;
   if (phase5.carried) {
     routeBonus=phase5.carried.bonus||0;
@@ -405,6 +405,7 @@ function phase5Deliver() {
     phase72ChickRelief(chick);
     delivered++;
     phase4i.deliveries++;
+    firstPractice=homecoming72FirstEscortPractice();
   }
   for (const chick of chicks) {
     if (chick.lost || chick.atCoop || chick.carriedBy || chick.phase5Departing ||
@@ -424,7 +425,7 @@ function phase5Deliver() {
     const escort=routeBonus&&typeof phase10BankSquadTrip==='function'?phase10BankSquadTrip():'';
     addParticles(phase5Coop().x,phase5Coop().y,'✿',8);
     phase4iMessage('安全归巢 +' + delivered + ' · 鸡棚 ' + phase5SafeCount()+'/'+PHASE5_GOAL+(routeBonus?' · +'+routeBonus+' 金币':'')+(routeReward?' · '+routeReward:'')+
-      (pursuit?' · 追兵还在！':'')+(hatchName?' · '+hatchName+'破壳':'')+(escort?' ｜小队 '+escort:''));
+      (pursuit?' · 追兵还在！':'')+(firstPractice?' · 首趟历练，可选强化':'')+(hatchName?' · '+hatchName+'破壳':'')+(escort?' ｜小队 '+escort:''));
     phase5RefillEggs();
   }
   if (phase5SafeCount() >= PHASE5_GOAL) phase5Victory();
@@ -893,7 +894,7 @@ updateHud = function updatePhase5Hud(force=false) {
   const status=phase5.dropped?'遗落的蛋 · 跟随红色标记':
     first&&phase5.carried?'回鸡棚孵化 · 狐狸在追':
     phase5.carried?'背蛋中 · '+(phase5.carried.label||'归巢'):
-    recall?recall.replace(/^ · /,''):firstBank?'点鸡棚按钮整备':
+    recall?recall.replace(/^ · /,''):firstBank?(stage4e2PendingUpgrades?'可选强化 · 鸡棚可换装':'点鸡棚按钮整备'):
     first?(phase7SelectedEgg()?'跟地图标记 · 靠近拾蛋':'点地图上的蛋 · 选路'):
     phase5OnBreather()?'归巢喘息 · 追兵仍在':(chapter?chapter+' · ':'')+'地图选蛋';
   if(phase5Status.textContent!==status)phase5Status.textContent=status;

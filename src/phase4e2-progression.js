@@ -25,7 +25,7 @@ function homecoming72SyncDraft() {
   if (homecoming72Draft.hidden!==!ready) homecoming72Draft.hidden=!ready;
   if(ready && previous!==String(banked)){
     homecoming72Draft.dataset.pending=String(banked);
-    homecoming72Draft.textContent='整备 · '+banked+' 项强化';
+    homecoming72Draft.textContent='选择强化 · '+banked+' 项';
   }
 }
 
@@ -131,6 +131,16 @@ gainExperience = function gainStage4e2Experience(amount) {
     homecoming72SyncDraft();
   }
 };
+
+// The first successful escort is worth the first choice even if the
+// player evaded the foxes. Do not layer a payout on top of combat levels.
+function homecoming72FirstEscortPractice() {
+  if (phase5.deliveries !== 1 || player.level !== 1) return false;
+  const missing = player.experienceNeeded - player.experience;
+  if (missing <= 0) return false;
+  gainExperience((missing + 1e-8) / stage4e2ExperienceMultiplier());
+  return player.level === 2;
+}
 
 const stage4e2DefeatFoxBase = defeatFox;
 defeatFox = function defeatStage4e2Fox(fox) {

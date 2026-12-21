@@ -94,3 +94,5 @@
 - The two opening fox silhouettes join the existing menu-only idle raster queue; quick starts still draw lazily and idle work stops as soon as play begins. This moves two first-use allocations off the combat frame when the start screen has had time to warm up. It does not establish end-device FPS.
 
 - Preserve the Lv.5 melee/firearm decision when several levels were earned together while carrying an egg. The fork uses the level of the card being claimed, not the highest level already earned. No extra card or XP was added.
+
+- A clean first egg return now completes the first player level when fox combat has not already earned it. The reward only fills the missing XP for Lv.2, banks one optional coop choice, never opens a field popup, and does not apply to egg drops, empty returns, repeats, or combat-earned Lv.2.
