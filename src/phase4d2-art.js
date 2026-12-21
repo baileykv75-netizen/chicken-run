@@ -269,11 +269,43 @@ function phase72HammerVisual(p,low=stage4cLowFxMode||stage4e1LightRendering,redu
   return {angle:Math.atan2(aim.y,aim.x),sink:-lift*2.5,lean:-aim.x*lift*.14,
     swing:-lift*1.17,squash:-lift*.028};
 }
+// Draw an individual silhouette and a short local recovery for each weapon.
+// The ghost rifle muzzle leaves the physical gun alone. No camera or
+// position change, no effect at all for the existing reduced-motion mode.
+function phase72GunVisual(p,low=stage4cLowFxMode||stage4e1LightRendering,reduced=!!reduceCameraMotion?.matches){
+  const now=elapsed-p.phase15LastShotAt;
+  if(!p.gunMode||state!=='playing'||low||reduced||!(now>=0&&now<.178)||
+     p.phase20LastAnchorShotAt===p.phase15LastShotAt||!p.phase72GunAim)return null;
+  const tail=p.gunArchetype==='shotgun'?.178:p.gunArchetype==='rifle'?.14:.106;
+  const weight=(1-clamp(now/tail,0,1))**2;
+  if(!weight)return null;
+  const d=p.phase72GunAim;
+  return {angle:Math.atan2(d.y,d.x),
+    setback:weight*(p.gunArchetype==='shotgun'?6:p.gunArchetype==='rifle'?4.2:2.8),
+    pitch:(d.x<0?1:-1)*weight*(p.gunArchetype==='shotgun'?.17:.11)};
+}
+function phase72DrawHeldGun(c,kind){
+  const pistol=kind==='revolver',shell=kind==='shotgun',tip=pistol?27:shell?39:43;
+  c.lineJoin='round';c.lineCap='round';
+  c.fillStyle='#8c6646';c.strokeStyle='#453f36';c.lineWidth=1.65;
+  c.beginPath();
+  if(pistol){c.moveTo(10,0);c.lineTo(20,1);c.lineTo(16,9);c.lineTo(9,9);c.lineTo(11,3);}
+  else{c.moveTo(1,0);c.lineTo(15,-3);c.lineTo(27,-1);c.lineTo(27,4);c.lineTo(12,5);c.lineTo(2,7);}
+  c.closePath();c.fill();c.stroke();
+  c.fillStyle='#59615b';
+  c.beginPath();c.moveTo(10,-4);c.lineTo(tip,-(shell?3:2));
+  c.lineTo(tip,shell?3:1.7);c.lineTo(10,3);c.closePath();c.fill();c.stroke();
+  c.strokeStyle='#b9a988';c.lineWidth=1;
+  c.beginPath();c.moveTo(pistol?17:23,-1.7);c.lineTo(tip-3,-1.2);c.stroke();
+  if(shell){c.strokeStyle='#564335';c.beginPath();c.moveTo(27,2);c.lineTo(tip-1,2);c.stroke();}
+  if(pistol){c.fillStyle='#77765f';c.fillRect(13,-3,5,4);}
+}
 const stage4d2DrawPlayerFallback = drawPlayer;
 drawPlayer = function drawStage4d2Player() {
   if (!player) return;
   const posture=phase72HammerVisual(player);
-  const angle=posture?.angle??Math.atan2(player.facing.y,player.facing.x);
+  const kick=phase72GunVisual(player);
+  const angle=posture?.angle??kick?.angle??Math.atan2(player.facing.y,player.facing.x);
   const blinkAlpha = player.invulnerableFor > 0 && Math.floor(elapsed * 14) % 2 === 0 ? 0.45 : 1;
   const bob = Math.sin(elapsed * (player.moving?.x || player.moving?.y ? 10 : 4)) * (player.moving?.x || player.moving?.y ? 1.8 : 0.7);
 
@@ -290,18 +322,10 @@ drawPlayer = function drawStage4d2Player() {
   context.translate(player.x, player.y - 1 + bob + sink);
   context.rotate(angle);
   context.globalAlpha *= blinkAlpha;
-  if (player.gunMode&&phase14CoverPistol()){
-    phase14DrawCoverGun();
-  } else if (player.gunMode) {
-    context.strokeStyle = '#424b55';
-    context.lineWidth = player.gunArchetype === 'shotgun' ? 6 : 4;
-    context.lineCap = 'round';
-    context.beginPath();
-    context.moveTo(8, 0);
-    context.lineTo(player.gunArchetype === 'revolver' ? 27 : 37, 0);
-    context.stroke();
-    context.fillStyle = '#8d633b';
-    context.fillRect(12, 2, 8, 9);
+  if (player.gunMode) {
+    if(kick){context.translate(-kick.setback,0);context.rotate(kick.pitch);}
+    if(phase14CoverPistol())phase14DrawCoverGun();
+    else phase72DrawHeldGun(context,player.gunArchetype);
   } else {
     const weaponKey = player.weapon === 'spear' ? 'spear' : player.weapon === 'hammer' ? 'hammer' : 'sword';
     const weaponWidth = player.weapon === 'spear' ? 58 : player.weapon === 'hammer' ? 46 : 44;

@@ -131,6 +131,7 @@ function home72TacticCast(){
     const remaining=player.phase10Ammo||kit.rounds;
     player.phase10Ammo=remaining-1;
     player.phase15LastShotAt=elapsed;
+    player.phase72GunAim=dir;
     if(player.phase10Ammo===0){
       player.phase10ReloadAt=elapsed+kit.reload;
       if(phase14CoverPistol())player.phase14CoverReady=false;

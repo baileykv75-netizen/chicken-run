@@ -320,7 +320,10 @@ function performGunAttack() {
   }
   const fired=player.gunArchetype==='revolver'?performRevolverAttack():
     player.gunArchetype==='rifle'?performRifleAttack():performShotgunAttack();
-  if(fired)player.phase15LastShotAt=elapsed;
+  if(fired){
+    player.phase15LastShotAt=elapsed;
+    player.phase72GunAim=player.facing;
+  }
   if(fired&&--player.phase10Ammo===0){
     if(phase14CoverPistol())player.phase14CoverReady=false;
     player.phase10ReloadAt=elapsed+kit.reload;
