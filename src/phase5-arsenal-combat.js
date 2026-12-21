@@ -330,6 +330,7 @@ function phase5Deal(chick,fox,damage,knockback=8,stun=0,source=chick){
     if(ended)phase13Credit(chick,'kills');
     if(captive&&!fox.carrying&&!captive.carriedBy&&!captive.lost){
       phase13Credit(chick,'rescues');
+      if(phase72LastRescue?.bird===captive)phase72LastRescue.helper=chick;
       phase4iMessage(phase72ChickName(chick)+'救回了'+phase72ChickName(captive)+'！拉开距离，让它跟上');
     }
     phase10SquadAction(chick,fox,phase10GearContext,ended,source);

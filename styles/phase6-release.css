@@ -47,7 +47,7 @@
 @media(max-height:460px) and (orientation:landscape) { #phase6Direction {left:12px;top:90px;transform:none} }
 
 /* Field report line breaks are data, not multiple UI panels. */
-#resultText { white-space: pre-line; line-height: 1.58; }
+#resultPanel #resultText { white-space: pre-line; line-height: 1.58; margin-top:12px; }
 
 /* Keep compass and tappable egg pins out of narrow-screen HUD rows. */
 @media (max-width:699px) and (orientation:portrait) {
@@ -161,6 +161,13 @@
   display:flex;justify-content:center;gap:4px;
   margin:0 0 12px;
 }
+#resultPanel .result-rescue {
+  max-width:340px; margin:0 auto 10px; padding:6px 8px;
+  color:#423e2b; background:#ece0bd; border:1px solid #cfb88c;
+  border-radius:7px; font-size:13px; line-height:1.5;
+}
+.result-rescue span {color:#625236;font-size:11px;margin-right:6px;white-space:nowrap;}
+.result-rescue strong {font-weight:650;}
 .result-flock:empty { display:none; }
 .result-flock > span {
   background:#efe3c1;border:1px solid #c6ab84;
@@ -173,6 +180,10 @@
   #resultPanel[data-outcome] .result-emoji::before,
   #resultPanel[data-outcome] .result-emoji::after { transform:scale(.77);transform-origin:center bottom; }
   .result-flock {margin-bottom:7px;}
+  #resultPanel[data-outcome] #phase6Replay,
+  #resultPanel[data-outcome] #restartButton {
+    width:auto; min-height:44px; margin:2px; padding:8px 12px; font-size:14px;
+  }
 }
 
 /* Leave the replay controls within reach on a small portrait screen even

@@ -119,6 +119,18 @@ function phase15PaintFlockReceipt(){
     phase15FlockReceipt.classList.remove('hidden');
   }
 }
+const phase72RescuePostcard=document.querySelector('#phase72RescuePostcard');
+const phase72RescuePostcardCopy=phase72RescuePostcard.querySelector('strong');
+function phase72PaintRescuePostcard(clear=false){
+  const bird=clear?null:phase72LastRescue?.bird;
+  const name=bird&&phase72ChickName(bird);
+  phase72RescuePostcard.classList.toggle('hidden',!name);
+  if(!name){phase72RescuePostcardCopy.textContent='';return;}
+  const helper=phase72ChickName(phase72LastRescue.helper);
+  const outcome=bird.lost?'后来还是失散了':bird.carriedBy?'后来又被狐狸叼走':
+    bird.atCoop?'已平安归巢':bird.health<=0?'倒在野地，未能归巢':'尚未归巢';
+  phase72RescuePostcardCopy.textContent=(helper?helper+'从狐狸嘴里救回了'+name:name+'从狐狸嘴里逃了出来')+'，'+outcome+'。';
+}
 function phase15ClearBuildCompare(){
   phase15BuildCompare.open=false;
   phase15BuildCompare.classList.add('hidden');
@@ -201,6 +213,7 @@ function phase13PresentDebrief(){
 document.querySelector('#restartButton').addEventListener('click',()=>{
   phase15ClearBuildCompare();
   phase15ClearFlockReceipt();
+  phase72PaintRescuePostcard(true);
   if(state==='menu'){
     phase6Input.value='';
     if(phase20Mode)phase20Mode.value=phase6.hunt?'hunt':'standard';
