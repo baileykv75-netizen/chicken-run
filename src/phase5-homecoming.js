@@ -703,7 +703,7 @@ function phase10UpdatePatrol() {
   playTone(204,.15,.045,'triangle');
 }
 function phase13AnnouncePack(incoming,point,redirected=false,readTrail=false,cutback=false,road=null){
-  incoming.warning={point,ready:incoming.realClock+.95,redirected,road};
+  incoming.warning={point,ready:incoming.realClock+(road?PHASE72_ROAD.tell:.95),redirected,road};
   phase6.directionUntil=elapsed+1.1;
   phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
   const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击倒星标头狐，打散同队'}[incoming.route];

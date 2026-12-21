@@ -34,6 +34,16 @@ const {pathToFileURL}=require('node:url');
       }
       const brief=(n,route,hp)=>{const e=prepare(n,route,hp);clock();return !!e.warning?.road;};
       const gates=[brief(2),brief(3),brief(5),brief(6),brief(9,'risk'),brief(4,'cover'),brief(3,'short',36)];
+      // On an open real return, the lead must have time to take its post
+      // even when the player walks straight home through the advertised tell.
+      const moving=prepare(4);
+      clock();
+      const visual=moving.warning?.road;
+      const expectedLead=visual?.lead;
+      const mob=player.speed;
+      for(let i=0;i<51;i++){player.x-=mob*.02;clock();}
+      const leadWhileMoving=foxes.find(f=>f.phase6Post?.x===expectedLead?.x&&f.phase6Post?.y===expectedLead?.y);
+      const straight={warned:!!visual,spawned:!!leadWhileMoving,gap:expectedLead?Math.round(Math.hypot(player.x-expectedLead.x,player.y-expectedLead.y)):0};
       const e=prepare(3),original=e.plan.spawns.length;
       const base=ChickRoutes.encounter({seed:phase6.seed,round:phase5.deliveries,route:'short',
         distance:900,speed:player.speed,pressure:phase4f.pressure,trail:phase20TrailLevel('short')});
@@ -82,12 +92,13 @@ const {pathToFileURL}=require('node:url');
         if(!way.every((p,i)=>!i||clear(way[i-1],p,24)))broken++;
       }
       const unsafe=phase72RoadPlan({x:900,y:0},{x:0,y:0},()=>true,()=>false)===null;
-      return {gates,original,sameBudget:JSON.stringify(base.spawns)===JSON.stringify(e.plan.spawns),
+      return {gates,straight,original,sameBudget:JSON.stringify(base.spawns)===JSON.stringify(e.plan.spawns),
         banner,expiry,prior,fixed,wing:!!wing,retained,hold,stays,visible,dropSame,bank,noRepeat,reset,
         attempts,usable,broken,unsafe};
     });
     assert.deepEqual(r.gates,[false,true,true,false,false,false,false]);
     assert(r.sameBudget&&r.original>0);
+    assert(r.straight.warned&&r.straight.spawned,JSON.stringify(r.straight));
     assert.match(r.banner,/近径列阵/);
     assert(r.prior.foxes===0&&r.prior.same&&r.expiry>r.prior.time);
     assert(r.fixed&&r.wing&&r.retained&&r.hold&&r.visible&&r.dropSame&&r.noRepeat&&r.reset,r);
