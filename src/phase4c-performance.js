@@ -161,7 +161,7 @@ drawWorld = function drawStage4cOptimizedWorld() {
     if (stage4cVisibleSegment(effect.x1, effect.y1, effect.x2, effect.y2)) drawDashTrail(effect);
   }
   for (const chick of chicks) {
-    if (stage4cVisiblePoint(chick.x, chick.y, 70)) drawChick(chick);
+    if (stage4cVisiblePoint(chick.x, chick.y, chick.atCoop ? 145 : 70)) drawChick(chick);
   }
   for (const fox of foxes) {
     if (stage4cVisiblePoint(fox.x, fox.y, 80)) drawFox(fox);

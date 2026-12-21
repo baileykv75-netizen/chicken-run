@@ -91,10 +91,33 @@ function phase72RoleMark(role){
   phase72RoleMarks.set(role,stamp);
   return stamp;
 }
+// Perches lie in front of and beside the coop, not across its doorway.
+const PHASE72_YARD=Object.freeze([
+  [49,63],[-49,63],[29,87],[-29,87],[74,47],[-74,47],
+  [84,19],[-84,19],[94,-13],[-94,-13],
+]);
+const PHASE72_YARD_POSE={x:0,y:0,squash:0,flip:false};
+function phase72YardPose(chick,low=stage4cLowFxMode||stage4e1LightRendering,reduced=!!reduceCameraMotion?.matches){
+  const perch=chick.atCoop&&PHASE72_YARD[chick.phase72YardSlot];
+  if(!perch)return null;
+  const phase=elapsed*1.03+chick.phase72YardSlot*1.41;
+  const roam=!(low||reduced||!(chick.health>0));
+  const walk=roam?Math.sin(phase):0;
+  const nibble=roam?Math.max(0,Math.cos(phase*.82)-.91)*.65:0;
+  // Reusable draw tuple. Individual idle tempo, never a new actor or timer.
+  const pose=PHASE72_YARD_POSE;
+  pose.x=world.width*.18+perch[0]+walk*5;
+  pose.y=world.height*.22+perch[1]+Math.abs(walk)*2+nibble*19;
+  pose.squash=nibble;
+  pose.flip=roam?Math.cos(phase)>0:perch[0]>0;
+  return pose;
+}
 const stage4d2DrawChickFallback = drawChick;
 drawChick = function drawStage4d2Chick(chick) {
   if (chick.lost || chick.scouting || chick.carriedBy) return;
-  const bob = Math.sin(chick.phase || elapsed * 5) * 1.5;
+  const yard=phase72YardPose(chick);
+  const x=yard?.x??chick.x,y=yard?.y??chick.y;
+  const bob = yard?0:Math.sin(chick.phase || elapsed * 5) * 1.5;
   const cultivated = Boolean(chick.cultivated);
   const awakened = Boolean(chick.awakened);
   if (cultivated) {
@@ -102,30 +125,30 @@ drawChick = function drawStage4d2Chick(chick) {
     context.strokeStyle = 'rgba(126,82,190,.68)';
     context.lineWidth = 2.2;
     context.beginPath();
-    context.arc(chick.x, chick.y + 3, 16 + Math.sin(elapsed * 4) * 1.5, 0, Math.PI * 2);
+    context.arc(x, y + 3, 16 + Math.sin(elapsed * 4) * 1.5, 0, Math.PI * 2);
     context.stroke();
     context.restore();
   }
   const key = awakened ? 'chickAwakened' : 'chick';
-  const size = awakened ? 33 : 29;
+  const size = yard?25:awakened ? 33 : 29;
   const brace=!chick.atCoop&&chick.phase20FirePoseUntil>elapsed?
     Math.min(1,(chick.phase20FirePoseUntil-elapsed)/.12):0;
   const kickX=brace?(chick.phase20FireX||0)*brace:0,kickY=brace?(chick.phase20FireY||0)*brace:0;
   // A short spring on the existing sprite when safely back on its feet.
   // No collider/position change, extra draw or animation in reduced-motion.
   const relief=chick.phase72ReliefUntil-elapsed;
-  const lift=relief>0&&chick.health>0&&!reduceCameraMotion?.matches&&!stage4cLowFxMode?
+  const lift=relief>0&&chick.health>0&&!reduceCameraMotion?.matches&&!stage4cLowFxMode&&!stage4e1LightRendering?
     Math.sin(Math.PI*Math.min(1,relief/.6)):0;
-  if (!stage4d2DrawImage(key,chick.x-kickX*3,chick.y-1+bob-kickY*1.8-lift*6,
-    size*(1+brace*.04-lift*.025),size*(1-brace*.06+lift*.09),kickX*-.13)) stage4d2DrawChickFallback(chick);
+  if (!stage4d2DrawImage(key,x-kickX*3,y-1+bob-kickY*1.8-lift*6,
+    size*(1+brace*.04-lift*.025),size*(1-brace*.06+lift*.09-(yard?.squash||0)),kickX*-.13,yard?.flip||false)) stage4d2DrawChickFallback(chick);
   // Shoulder stamp follows the body, not its hitbox. Number/role text remains
   // in the roster where it can be read without covering a fight.
   if(chick.equipment?.length&&chick.health>0){
     const role=phase8CombatLoadout(chick).visualRole;
-    if(role)context.drawImage(phase72RoleMark(role),chick.x-15-kickX*3,chick.y+1+bob-kickY*1.8-lift*6,12,12);
+    if(role)context.drawImage(phase72RoleMark(role),x-15-kickX*3,y+1+bob-kickY*1.8-lift*6,12,12);
   }
   const freed=chick.phase72FreedUntil-elapsed;
-  if(freed>0&&chick.health>0){
+  if(freed>0&&chick.health>0&&!yard){
     // Open brackets follow the freed bird, not the point of impact. They're
     // still readable in light mode and don't look like an immunity shield.
     const still=reduceCameraMotion?.matches||stage4cLowFxMode||stage4e1LightRendering;
@@ -149,7 +172,7 @@ drawChick = function drawStage4d2Chick(chick) {
     context.strokeStyle = 'rgba(118,188,255,.75)';
     context.lineWidth = 2;
     context.beginPath();
-    context.arc(chick.x, chick.y + 1, 17, 0, Math.PI * 2);
+    context.arc(x, y + 1, 17, 0, Math.PI * 2);
     context.stroke();
     context.restore();
   }

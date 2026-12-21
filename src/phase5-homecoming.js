@@ -134,6 +134,20 @@ function phase72ChickNameSuffix(chick){
   const name=phase72ChickName(chick);
   return name?'（'+name+'）':'';
 }
+// A stable cosmetic perch in the yard. Nothing in targeting, movement or
+// the roster reads it; dispatch still starts next to the guardian.
+function phase72YardOccupy(chick){
+  let taken=0;
+  for(const c of chicks){
+    if(c===chick||!c.atCoop||c.lost||!Number.isInteger(c.phase72YardSlot))continue;
+    taken|=1<<c.phase72YardSlot;
+  }
+  let slot=chick.phase72YardSlot;
+  if(!Number.isInteger(slot)||(taken&(1<<slot))){
+    slot=0;while(slot<10&&(taken&(1<<slot)))slot++;
+  }
+  chick.phase72YardSlot=slot<10?slot:undefined;
+}
 function phase72ChickRelief(chick){
   chick.phase72ReliefUntil=elapsed+.6;
 }
@@ -401,6 +415,7 @@ function phase5Deliver() {
     chick.y = phase5Coop().y+20;
     chick.protectedFor = 0;
     chicks.push(chick);
+    phase72YardOccupy(chick);
     hatchName=phase72ChickName(chick);
     phase72ChickRelief(chick);
     delivered++;
@@ -415,6 +430,7 @@ function phase5Deliver() {
     // A player can deliberately recall an equipped chick from the coop panel.
     if (Array.isArray(chick.equipment) && chick.equipment.length > 0) continue;
     chick.atCoop = true;
+    phase72YardOccupy(chick);
     // Stop enemies from continuing to chase a chick that is now safely home.
     for (const fox of foxes) if (fox.target === chick) fox.target = null;
     chick.x = phase5Coop().x + 18 + Math.random()*22;
@@ -466,6 +482,7 @@ resetGame = function resetPhase5() {
   // Start with one safe chick. Leave it in the coop until explicitly selected.
   for (const chick of chicks) {
     chick.atCoop=true;
+    phase72YardOccupy(chick);
     chick.x=phase5Coop().x+18;
     chick.y=phase5Coop().y+18;
     chick.health=100;chick.maxHealth=100;
@@ -862,6 +879,7 @@ function phase5RecallChick(chick){
   if(!chick || chick.lost || chick.atCoop || chick.carriedBy || !phase5NearCoop())return false;
   if(!phase13CoopCanGather(chick))return false;
   chick.atCoop=true;chick.phase5Departing=false;
+  phase72YardOccupy(chick);
   chick.x=phase5Coop().x+20;chick.y=phase5Coop().y+20;
   for(const fox of foxes)if(fox.target===chick)fox.target=null;
   return true;
