@@ -108,8 +108,11 @@ const seed = 'WASD-777';
       await page.locator('#resultPanel').waitFor({state:'visible'});
       assert.equal(await page.isVisible('#phase6Replay'),true);
       assert.equal(await page.evaluate(()=>phase5SafeCount()),1);
-      await page.click('#restartButton');
+      // The next starter weapon is another test on the same map. Use
+      // the explicit rematch; restartButton now starts a new map.
+      await page.click('#phase6Replay');
       await page.locator('#startPanel').waitFor({state:'visible'});
+      assert.equal(await page.inputValue('#phase6Seed'),seed);
       console.log(weapon+': real keyboard/pause/menu controls, 9 assisted deliveries, win, replay, defeat, restart OK');
     }
     const mobile=await open(true);
