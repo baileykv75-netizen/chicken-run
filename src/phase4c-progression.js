@@ -172,16 +172,21 @@ buildUpgradeChoices = function buildStage4cUpgradeChoices(excludedIds = new Set(
     return extra ? [...routes, extra] : routes;
   }
   const choiceContext=stage4bDraftContext();
+  const explicitDraft=(typeof stage4e2OpeningUpgrade==='boolean'&&stage4e2OpeningUpgrade)||
+    (state==='upgrading'&&excludedIds.has('cold-mastery')&&excludedIds.has('end-cold-weapons'));
+  const atCoop=explicitDraft&&typeof homecoming72LiveDraftWindow==='function'&&homecoming72LiveDraftWindow()==='coop';
+  // Explicit coop drafting can still offer the weapon fork during a rescue
+  // or at low HP; the third card retains context-sensitive emergency help.
   // The current choice was already popped from the queue, but later levels
   // may still be banked. A batch reaching six must not erase the Lv.5 fork.
   const draftLevel=player?.level-(typeof stage4e2PendingUpgrades==='number'?stage4e2PendingUpgrades:0);
   if(draftLevel>=5&&(draftLevel-5)%3===0&&!player.gunMode&&!player.phase10ColdPledge
-      &&!choiceContext.rescue&&!choiceContext.hurt){
+      &&(atCoop||(!choiceContext.rescue&&!choiceContext.hurt))){
     const fork=availableMechanismSkills().filter(c=>['cold-mastery','end-cold-weapons'].includes(c.id));
     if(fork.length===2){
       const pool=[...commonUpgrades().filter(c=>['health','armor','speed'].includes(c.id)),...availableMechanismSkills().filter(c=>c.id==='brucie'||c.id==='knife-shield')]
         .filter(card=>stage4bCanImprove(card)&&!excludedIds.has(card.id));
-      const extra=stage4bSupportPick(pool,stage4bDraftContext());
+      const extra=stage4bSupportPick(pool,choiceContext);
       return extra?[...fork.reverse(),extra]:fork.reverse();
     }
   }
