@@ -139,7 +139,7 @@ function home72TacticCast(){
     target.stunnedFor=Math.max(target.stunnedFor||0,.25);
     phase4lEmit('shot',x,y,{angle:Math.atan2(dir.y,dir.x),radius:38});
     phase4lEmit('hit',target.x,target.y,{radius:27});
-    playTone(690,.065,.040,'square');
+    playStage72ShotCue('suppress');
   }
   home72TacticSpend(kind);
   return true;

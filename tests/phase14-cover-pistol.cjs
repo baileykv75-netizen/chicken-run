@@ -23,11 +23,10 @@ try{
      f.phase4gTelegraph={dir:normalized(player.x-f.x,player.y-f.y),length:180};
      return f;
    };
-   const tones=[];const tone=playTone;
-   playTone=(hz,...details)=>{tones.push([hz,...details]);return tone(hz,...details);};
+   const tones=[];playStage72ShotCue=kind=>tones.push(kind);
    const standard={range:phase14RevolverRange(),rounds:phase10GunKit().rounds};
    const before=charge(155,0);foxes=[before];need(performGunAttack()&&before.phase4gMode==='windup','stock gun changed');
-   const stockSound=tones.filter(t=>t[0]===760||t[0]===1010).map(t=>t[0]);
+   const stockSound=[...tones];
    player.phase10Ammo=0;player.phase10ReloadAt=elapsed+1.35;
    const first=player.phase10ReloadAt;
    const listed=()=>weaponUpgrades().some(x=>x.id==='revolver-cover');
@@ -52,12 +51,12 @@ try{
    sidestepped.phase4gTelegraph.dir={x:0,y:-1};
    foxes=[...filler,aimed,sibling,dashing,sidestepped,far];
    tones.length=0;need(performGunAttack(),'first shot after reload did not fire');
-   const coverSound=tones.filter(t=>t[0]===760||t[0]===1010).map(t=>t[0]);
+   const coverSound=[...tones];
    const spent={ammo:player.phase10Ammo,aim:aimed.phase4gMode,others:[sibling.phase4gMode,dashing.phase4gMode,sidestepped.phase4gMode,far.phase4gMode],
       hits:[...filler,aimed,sibling,dashing,sidestepped,far].filter(f=>f.health<10000).length,
       made:player.phase14CoverUses,cues:phase13TeamRelays,squad:phase5RoleStats.interrupts};
    tones.length=0;foxes=[sibling];need(performGunAttack(),'ordinary second shot did not fire');
-   const routineSound=tones.filter(t=>t[0]===760||t[0]===1010).map(t=>t[0]);
+   const routineSound=[...tones];
    const next=sibling.phase4gMode;
    need(performGunAttack(),'last round should still fire');
    const deadline=player.phase10ReloadAt;
@@ -96,7 +95,7 @@ try{
  assert.equal(report.adv.capOffer,false);
  assert.equal(report.card,'索敌 '+Math.round(report.standard.range)+' → '+Math.round(report.adv.range)+' 步 · 3 轮 / 匣');
  assert.match(report.laterFan.effect,/最多锁定 3 只，截招距离不变/);
- assert.deepEqual([report.stockSound,report.coverSound,report.routineSound],[[760],[1010],[760]]);
+ assert.deepEqual([report.stockSound,report.coverSound,report.routineSound],[['revolver'],['cover'],['revolver']]);
  assert.deepEqual(report.spent,{ammo:2,aim:'recover',others:['windup','dash','windup','windup'],hits:3,made:1,cues:0,squad:0});
  assert.equal(report.next,'windup');
  assert.deepEqual(report.noTargets,{ammo:3,ready:true});

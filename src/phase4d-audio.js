@@ -93,9 +93,24 @@ playTone = function playStage4dTone(frequency = 440, duration = 0.06, volume = 0
   }
 };
 
-// A single short, original foley buffer reused by each hammer cue. Do not
+// A single short, original foley buffer shared by hammer and firearms. Do not
 // draw from gameplay RNG; "sound on" must not alter a seeded expedition.
-const stage72HammerGrit=new WeakMap();
+const stage72FoleyNoise=new WeakMap();
+function stage72Noise(ctx){
+  let buffer=stage72FoleyNoise.get(ctx);
+  if(!buffer){
+    buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.16),ctx.sampleRate);
+    const pcm=buffer.getChannelData(0);
+    let seed=1299;
+    for(let i=0;i<pcm.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      pcm[i]=seed/2147483648-1;
+    }
+    stage72FoleyNoise.set(ctx,buffer);
+  }
+  return buffer;
+}
+
 function stage72HammerVoice(ctx,bus,at,kind,contacts=0){
   const isWind=kind==='wind';
   const hit=!isWind&&contacts>0;
@@ -109,17 +124,7 @@ function stage72HammerVoice(ctx,bus,at,kind,contacts=0){
   presence.gain.exponentialRampToValueAtTime(.0001,at+tail);
   body.connect(presence);presence.connect(bus);
   body.start(at);body.stop(at+tail+.008);
-  let buffer=stage72HammerGrit.get(ctx);
-  if(!buffer){
-    buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.16),ctx.sampleRate);
-    const pcm=buffer.getChannelData(0);
-    let seed=1299;
-    for(let i=0;i<pcm.length;i++){
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-      pcm[i]=seed/2147483648-1;
-    }
-    stage72HammerGrit.set(ctx,buffer);
-  }
+  const buffer=stage72Noise(ctx);
   const grit=ctx.createBufferSource(),band=ctx.createBiquadFilter(),grain=ctx.createGain();
   grit.buffer=buffer;band.type='bandpass';band.Q.value=isWind?.9:.68;
   band.frequency.setValueAtTime(isWind?460:hit?1030:490,at);
@@ -137,6 +142,52 @@ function playStage72HammerCue(kind,contacts=0){
     stage72HammerVoice(ctx,stage4dCompressor,ctx.currentTime,kind,contacts);
   }catch{
     // Unsupported audio must not affect damage, inputs or the cooldown.
+  }
+}
+
+// Original short field foley. One reusable texture, two bounded voices
+// per trigger (never per pellet or target), with contrasting silhouettes
+// in time and frequency instead of different pitches of the same square wave.
+const stage72ShotProfiles=Object.freeze({
+  // pitch, landing pitch, body length/gain, color sweep, snap length/gain
+  revolver:[310,126,.056,.058,2850,1210,.055,.30],
+  cover:[490,205,.044,.049,3650,1950,.041,.26],
+  rifle:[204,86,.093,.079,2180,860,.079,.33],
+  anchor:[245,91,.082,.069,2620,1060,.065,.30],
+  shotgun:[125,46,.145,.14,1580,390,.121,.36],
+  suppress:[370,137,.067,.066,3070,880,.059,.32],
+});
+function stage72ShotVoice(ctx,bus,at,kind){
+  const [pitch,low,bodyTime,weight,bright,dark,snapTime,bite]=stage72ShotProfiles[kind];
+  const body=ctx.createOscillator(),bodyGain=ctx.createGain();
+  body.type='triangle';
+  body.frequency.setValueAtTime(pitch,at);
+  body.frequency.exponentialRampToValueAtTime(low,at+bodyTime*.57);
+  bodyGain.gain.setValueAtTime(.0001,at);
+  bodyGain.gain.exponentialRampToValueAtTime(weight,at+.004);
+  bodyGain.gain.exponentialRampToValueAtTime(.0001,at+bodyTime);
+  body.connect(bodyGain);bodyGain.connect(bus);
+  body.start(at);body.stop(at+bodyTime+.005);
+
+  const grit=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),env=ctx.createGain();
+  grit.buffer=stage72Noise(ctx);
+  filter.type='bandpass';filter.Q.value=.67;
+  filter.frequency.setValueAtTime(bright,at);
+  filter.frequency.exponentialRampToValueAtTime(dark,at+snapTime*.73);
+  env.gain.setValueAtTime(.0001,at);
+  env.gain.exponentialRampToValueAtTime(bite,at+.0017);
+  env.gain.exponentialRampToValueAtTime(bite*.20,at+snapTime*.33);
+  env.gain.exponentialRampToValueAtTime(.0001,at+snapTime);
+  grit.connect(filter);filter.connect(env);env.connect(bus);
+  grit.start(at);grit.stop(at+snapTime+.004);
+}
+function playStage72ShotCue(kind){
+  if(!soundEnabled||document.hidden)return;
+  try{
+    const ctx=stage4dEnsureAudioGraph();
+    stage72ShotVoice(ctx,stage4dCompressor,ctx.currentTime,kind);
+  }catch{
+    // Unsupported or blocked audio must not affect weapon transactions.
   }
 }
 

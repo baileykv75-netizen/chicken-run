@@ -77,7 +77,7 @@ function phase20FireFromAnchor(a){
   player.phase20AnchorFlanks=(player.phase20AnchorFlanks||0)+offAngleHits;
   player.spearThrows++;
   if(player.dashEvery>0&&player.spearThrows%player.dashEvery===0)performSpearDash(getSpearDashDirection());
-  playTone(492,.071,.038,'triangle');
+  playStage72ShotCue('anchor');
   return true;
 }
 const phase20AnchorFireBase=performRifleAttack;

@@ -20,10 +20,10 @@ const {resolve}=require('node:path');
     for(const [label,kind,hit] of [['wind','wind',0],['land','land',1],['air','land',0]]){
       const ctx=new OfflineAudioContext(1,16000,48000);
       stage72HammerVoice(ctx,ctx.destination,.02,kind,hit);
-      const cache=stage72HammerGrit.get(ctx);
+      const cache=stage72FoleyNoise.get(ctx);
       if(!cache)throw Error('missing voice grit');
       stage72HammerVoice(ctx,ctx.destination,.55,kind,hit);
-      if(cache!==stage72HammerGrit.get(ctx))throw Error('grit regenerated');
+      if(cache!==stage72FoleyNoise.get(ctx))throw Error('grit regenerated');
       const values=(await ctx.startRendering()).getChannelData(0);
       const energy=(a,b)=>{
         let sum=0;for(let i=a;i<b;i++)sum+=values[i]*values[i];return Math.sqrt(sum/(b-a));

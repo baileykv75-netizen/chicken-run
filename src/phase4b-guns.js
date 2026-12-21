@@ -127,10 +127,8 @@ function performRevolverAttack() {
   player.swordRhythm = (player.swordRhythm || 0) + 1;
   if (player.swordRhythm % 3 === 0 && typeof stage4cSwordWave === 'function')
     stage4cSwordWave();
-  // A successful intercept gets one dry snap instead of its normal shot.
-  // This doesn't add a second oscillator or reuse the small-chick team cue.
-  if(cover)playTone(1010,.056,.026,'triangle');
-  else playTone(760, .045, .035, 'square');
+  // Exactly one snap regardless of targets or follow-up projectiles.
+  playStage72ShotCue(cover?'cover':'revolver');
   return true;
 }
 
@@ -151,7 +149,7 @@ function performRifleAttack() {
   if (player.dashEvery > 0 && player.spearThrows % player.dashEvery === 0) performSpearDash(direction);
   player.facing = direction;
   stage4bGunShots.push({ x1: player.x, y1: player.y, x2: endX, y2: endY, life: 0.12, kind: 'rifle' });
-  playTone(560, 0.06, 0.04, 'square');
+  playStage72ShotCue('rifle');
   return true;
 }
 
@@ -227,7 +225,7 @@ function performShotgunAttack() {
     phase5RolePing(player,'退蹬 · 让出身位','#eeddb4',null,true);
   }
   cameraShake = Math.max(cameraShake, recoil?4:6);
-  playTone(125, 0.1, 0.06, 'square');
+  if(hitAny)playStage72ShotCue('shotgun');
   return hitAny;
 }
 

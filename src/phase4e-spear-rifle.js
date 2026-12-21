@@ -105,6 +105,6 @@ performRifleAttack = function performStage4eVolleyRifleAttack() {
     performSpearDash(getSpearDashDirection());
   }
   player.facing = baseDirection;
-  playTone(560 + count * 16, 0.065, 0.043, 'square');
+  if(hitAny)playStage72ShotCue('rifle');
   return hitAny;
 };
