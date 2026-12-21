@@ -72,8 +72,10 @@ const {pathToFileURL}=require('node:url');
         const gunner=chicks[0],helper=phase4hCreateChick();
         Object.assign(helper,home,{atCoop:true,health:100,maxHealth:100});chicks.push(helper);
         const fit=(c,id)=>phase5EquipItem(c,phase5AddItem(id).uid);
-        fit(gunner,'rotary');
+        fit(gunner,caseName==='gravityGrenade'?'grenade':'rotary');
         if(caseName==='same'){fit(gunner,'frost');fit(helper,'radar');}
+        else if(caseName==='gravitySame'){fit(gunner,'gravity');fit(gunner,'grenade');fit(helper,'radar');}
+        else if(caseName==='gravityGrenade'||caseName==='gravityGun')fit(helper,'gravity');
         else fit(helper,'frost');
         phase5DispatchChick(gunner);phase5DispatchChick(helper);
         if(caseName==='down')helper.health=0;
@@ -87,7 +89,8 @@ const {pathToFileURL}=require('node:url');
         phase5ShopClose();
         return copy;
       }
-      cases.bench=Object.fromEntries(['ready','early','same','down','far','carried','hurt','empty'].map(k=>[k,bench(k)]));
+      cases.bench=Object.fromEntries(['ready','early','same','down','far','carried','hurt','empty',
+        'gravityGun','gravitySame','gravityGrenade'].map(k=>[k,bench(k)]));
       resetGame();cases.reset=phase5RunStats.relayBreaks===0;
       return cases;
     });
@@ -112,6 +115,11 @@ const {pathToFileURL}=require('node:url');
     assert.equal(r.urgent.first.message,'紧急预警');
     assert(r.warning.first.warning&&r.warning.first.brk===1&&!r.warning.first.message?.includes('双鸡'));
     assert.match(r.bench.ready,/双鸡已就位/);
+    for(const k of ['gravityGun','gravitySame']){
+      assert.doesNotMatch(r.bench[k],/双鸡已就位/,k);
+      assert.match(r.bench[k],/另一只小鸡装爆裂榴弹/,k);
+    }
+    assert.match(r.bench.gravityGrenade,/双鸡已就位.*引力核心.*爆裂榴弹/);
     assert.match(r.bench.early,/不会卸掉武器/);
     assert.match(r.bench.same,/试试双鸡搭配/);
     for(const k of ['down','far','carried'])assert.match(r.bench[k],/少一只/,k);

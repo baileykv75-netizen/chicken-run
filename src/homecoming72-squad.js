@@ -44,15 +44,20 @@ function phase72SquadBenchTip(deployed){
   const safe=phase5SafeCount();
   if(Math.max(safe,phase5.deliveries)<6||safe>=8)return '';
   let offered=0,active=0;
-  const controlKits=['frost','pulse','hookbow','armor','gravity'];
+  const openingKits=['frost','pulse','hookbow','armor'];
   for(const c of deployed){
     if(c.carriedBy||c.scouting||c.health<=0||!phase5WithinRecallRange(c))continue;
     const items=phase5ChickItems(c);
     if(items.length)active++;
-    const roles=Number(items.some(i=>controlKits.includes(i.id)))|
-      (items.some(i=>PHASE5_GEAR_BY_ID[i.id].category==='火力')?2:0);
+    const roles=Number(items.some(i=>openingKits.includes(i.id)))|
+      (items.some(i=>PHASE5_GEAR_BY_ID[i.id].category==='火力')?2:0)|
+      (items.some(i=>i.id==='gravity')?4:0)|(items.some(i=>i.id==='grenade')?8:0);
     // Check earlier birds before pooling this one. One chick carrying
     // both roles cannot count as its own partner.
+    // The gravity pull doesn't mark an opening. Only a teammate's grenade
+    // can exploit its separate pull marker; a rifle alone does not qualify.
+    if((roles&4&&offered&8)||(roles&8&&offered&4))
+      return '双鸡已就位：引力核心拉拢追兵，爆裂榴弹接上群攻才有机会逼停同队追兵。';
     if((roles&1&&offered&2)||(roles&2&&offered&1))
       return '双鸡已就位：返程别甩开小队。控制与火力接上，才有机会逼停同队追兵。';
     offered|=roles;
@@ -62,5 +67,6 @@ function phase72SquadBenchTip(deployed){
   if(hurt)return phase72ChickName(hurt)+'带伤出战。可以先治伤；缺位时也能换一只出战，不必硬撑。';
   if(active===0)return '目前没有带装备的小鸡跟在身边。想练协防，先给两只小鸡配装，再让它们出战。';
   if(active===1)return '返程少一只可配合的小鸡。等掉队的跟上、救回被叼走的，或在留守栏选一只带装备的替补。';
+  if(offered&4)return '想用引力核心打协防？给另一只小鸡装爆裂榴弹，等追兵聚拢后接上群攻。';
   return '试试双鸡搭配：把控制和火力分给不同小鸡，例如冰霜装一只、连发机铳装另一只。';
 }
