@@ -130,6 +130,31 @@ resetGame=function homecoming72Reset(){
   homecoming72Finale=null;homecoming72SiegeBanked=false;
   homecoming72OldReset();
 };
+// Point toward the beginning of the checked footprint path while it is
+// offscreen. This is a bearing, not a replacement waypoint or a safe zone.
+function homecoming72EntryBearing(act){
+  if(!phase5.carried||!act?.entry||!act.flank)return null;
+  const {entry,flank}=act;
+  for(let i=0;i<5;i++){
+    const t=i/4;
+    if(phase4jVisible({x:entry.x+(flank.x-entry.x)*t,y:entry.y+(flank.y-entry.y)*t},-12/camera.zoom))return null;
+  }
+  const dx=entry.x-player.x,dy=entry.y-player.y,d=Math.hypot(dx,dy);
+  if(d<98/camera.zoom)return null;
+  for(const screen of [82,58]){
+    const lead=screen/(d*camera.zoom);
+    const mark={x:player.x+dx*lead,y:player.y+dy*lead,angle:Math.atan2(dy,dx)};
+    if(phase4jVisible(mark,-26/camera.zoom))return mark;
+  }
+  return null;
+}
+function homecoming72Footprint(c,x,y,angle,scale=1){
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(scale,scale);
+  c.lineWidth=4;c.strokeStyle='#614f3b';
+  c.beginPath();c.moveTo(-7,-6);c.lineTo(3,0);c.lineTo(-7,6);c.stroke();
+  c.lineWidth=2;c.strokeStyle='#fae2a9';c.stroke();
+  c.restore();
+}
 const homecoming72OldWorld=drawWorld;
 drawWorld=function homecoming72World(){
   homecoming72OldWorld();
@@ -142,15 +167,18 @@ drawWorld=function homecoming72World(){
     c.strokeStyle='#a65b51';c.lineWidth=3;c.setLineDash([8,8]);
     c.beginPath();c.arc(post.x,post.y,67,0,Math.PI*2);c.stroke();c.setLineDash([]);
   }
+  const lead=homecoming72EntryBearing(homecoming72Finale);
+  if(lead){
+    const scale=1.3/camera.zoom,sep=9/camera.zoom;
+    const x=Math.cos(lead.angle)*sep,y=Math.sin(lead.angle)*sep;
+    homecoming72Footprint(c,lead.x-x,lead.y-y,lead.angle,scale);
+    homecoming72Footprint(c,lead.x+x,lead.y+y,lead.angle,scale);
+  }
   const count=5,dx=(flank.x-entry.x)/(count-1),dy=(flank.y-entry.y)/(count-1);
   for(let n=0;n<count;n++){
     const x=entry.x+dx*n,y=entry.y+dy*n;
     if(!phase4jVisible({x,y},21))continue;
-    c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
-    c.lineWidth=4;c.strokeStyle='#614f3b';
-    c.beginPath();c.moveTo(-7,-6);c.lineTo(3,0);c.lineTo(-7,6);c.stroke();
-    c.lineWidth=2;c.strokeStyle='#fae2a9';c.stroke();
-    c.restore();
+    homecoming72Footprint(c,x,y,Math.atan2(dy,dx));
   }
   c.restore();
 };
