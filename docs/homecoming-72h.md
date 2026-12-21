@@ -98,3 +98,8 @@
 - A clean first egg return now completes the first player level when fox combat has not already earned it. The reward only fills the missing XP for Lv.2, banks one optional coop choice, never opens a field popup, and does not apply to egg drops, empty returns, repeats, or combat-earned Lv.2.
 
 - Hatchings play two light chick peeps over the first notes of a home motif. The tenth safe arrival completes the motif with a short cadence instead of the old isolated beep. Empty returns and manual roster actions do not play the hatch sound. The existing master volume and mute still apply, and a restart cancels the outgoing cue.
+
+### 长枪回程读图
+
+- 普通投枪暖金去、薄荷青回，尾迹只落在已经飞过的方向；折返处从零开始。日枪路线保留真实多枪进阶，枪头更宽、尾锋更长。不增加光晕、粒子、镜头抖动或贴图。
+- 不改变命中、穿透、冷却或折返轨迹。离线像素测试校验普通投枪、真实日枪升级、去回方向及刚折返无假尾迹；牵线回枪、定时负载和渲染回归通过。尚未因此判定真人战场中更易读。

@@ -1491,19 +1491,42 @@ function drawSpearShot(shot) {
   context.translate(shot.x, shot.y);
   if(chord)context.rotate(Math.atan2(chord.direction.y,chord.direction.x));
   else context.rotate(Math.atan2(shot.direction.y, shot.direction.x) + (shot.returning ? Math.PI : 0));
-  context.strokeStyle = '#8c653e';
-  context.lineWidth = 4;
+  // The wake fades behind the real spear, not ahead of it. Cap it to
+  // distance travelled after each turn, so it never crosses the pivot.
+  const returning=shot.returning;
+  const travel=clamp(returning?1-shot.progress:shot.progress,0,1)*(chord?.length||shot.distance||0);
+  const tail=Math.min(travel,shot.sunFlight?57:returning?39:29);
+  if(tail>7){
+    const width=shot.sunFlight?4.5:2.8;
+    context.fillStyle=returning?'#a6d5c4':'#f5d391';
+    context.globalAlpha=shot.sunFlight?.64:.50;
+    context.beginPath();
+    context.moveTo(-tail,0);
+    context.lineTo(-8,-width);
+    context.lineTo(-4,0);
+    context.lineTo(-8,width);
+    context.closePath();
+    context.fill();
+    context.globalAlpha=1;
+  }
+  context.strokeStyle = '#74543b';
+  context.lineWidth = 3;
   context.beginPath();
-  context.moveTo(-18, 0);
-  context.lineTo(15, 0);
+  context.moveTo(-15, 0);
+  context.lineTo(13, 0);
   context.stroke();
-  context.fillStyle = '#e7f0f5';
+  context.fillStyle = returning?'#def1e4':shot.sunFlight?'#ffe7ab':'#f6edd7';
+  context.strokeStyle='#455e54';
+  context.lineWidth=1.2;
+  const head=shot.sunFlight?7:5;
   context.beginPath();
   context.moveTo(20, 0);
-  context.lineTo(10, -6);
-  context.lineTo(10, 6);
+  context.lineTo(10, -head);
+  context.lineTo(12, 0);
+  context.lineTo(10, head);
   context.closePath();
   context.fill();
+  context.stroke();
   context.restore();
 }
 

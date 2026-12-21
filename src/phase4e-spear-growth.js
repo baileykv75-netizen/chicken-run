@@ -99,6 +99,7 @@ performSpearAttack = function performStage4eSpearVolley() {
       pierceOut: 0,
       pierceBack: 0,
       angled,
+      sunFlight: player.overlimitRoute === 'spear-sun',
     });
   }
 
