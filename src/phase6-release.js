@@ -396,7 +396,7 @@ function phase6RouteLegend(rescue){
     }
     if(phase5.carried.route==='cover'){
       if(phase5RunStats.routes.cover>0&&phase13HerbEscort())return '林隙 · 带受伤的护航鸡一起到棚领草药';
-      if(!phase5.encounter?.woodlandUsed)return '林隙 · 借掩体甩开两只追兵，拖慢增援';
+      if(!phase5.encounter?.woodlandUsed)return '林隙 · 带小队绕掩体，甩开两只追兵可拖慢增援';
     }
     return phase5.carried.hint||'背蛋回鸡棚';
   }
@@ -453,20 +453,27 @@ function phase13ForestPost(fox,order,screen){
 function phase20WoodlandBreak(fox,tx,ty){
   const outing=phase5.encounter;
   if(!outing||outing.route!=='cover'||outing.woodlandUsed||phase5.carried?.route!=='cover'||
-     fox.phase6Run!==phase5.runs||(fox.target&&fox.target!==player)||
-     (tx-player.x)**2+(ty-player.y)**2>20**2||
-     outing.next>=outing.plan.spawns.length)return false;
-  // A single fox already hesitates in cover. Escaping two actual pursuers
-  // during the same maneuver buys the next reinforcement break once per egg.
+     fox.phase6Run!==phase5.runs||outing.next>=outing.plan.spawns.length)return false;
+  const target=fox.target||player,escorted=target!==player;
+  if((tx-target.x)**2+(ty-target.y)**2>20**2)return false;
+  // A fox tracking an equipped bird can lose the whole group at the
+  // same cover, not just the guardian. Don't award a gap for an isolated
+  // bird, bait/dummy or a chick the player has left on the exposed side.
+  if(escorted&&(!target.equipment?.length||!chicks.includes(target)||target.lost||
+     target.carriedBy||target.scouting||target.atCoop||!(target.health>0)||
+     distanceSquared(player,target)>105**2||
+     !phase4jLineClear(player.x,player.y,target.x,target.y,5)||
+     (!phase4jBushAt(player.x,player.y)&&phase4jLineClear(fox.x,fox.y,player.x,player.y,4))))return false;
+  // Two distinct pursuers in the same short maneuver still required.
   const previous=outing.woodlandWitness;
   if(!previous||previous.fox===fox||elapsed-previous.at>.85){
-    outing.woodlandWitness={fox,at:elapsed};
+    outing.woodlandWitness={fox,at:elapsed,escorted};
     return false;
   }
   outing.woodlandUsed=true;
   outing.woodlandWitness=null;
   outing.woodlandQuiet=2;
-  phase6Tactic('甩掉两只追兵 · 后续援军晚 2 秒',1.65,true);
+  phase6Tactic(escorted||previous.escorted?'小队甩掉两只追兵 · 后续援军晚 2 秒':'甩掉两只追兵 · 后续援军晚 2 秒',1.65,true);
   phase4iMessage('林隙甩尾 · 已在场的狐狸不会消失');
   return true;
 }

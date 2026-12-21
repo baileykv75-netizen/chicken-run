@@ -48,7 +48,39 @@ const {resolve}=require('node:path');
      const expired=Math.abs(outing.woodlandQuiet)<.0001;
      updateDirector(.05);
      const resumed=outing.clock>start;
-     return {brush:!!brush,wrongCredited,one,awarded,copy,pending,pause,once,expired,resumed};
+     // Same combat path also recognizes a real nearby equipped chick
+     // that rounds the same bush. Verify negatives before joint escape.
+     phase5TriggerAmbush();
+     const pair=phase5.encounter;
+     const bird=chicks[0];
+     Object.assign(bird,{x:brush.x+2,y:brush.y,health:50,atCoop:false,scouting:false});
+     const holds=[];
+     function follow(target){
+       const fox=f(2,target);
+       return phase4jSteer(fox,target.x,target.y);
+     }
+     bird.equipment=[];
+     follow(bird);holds.push(!!pair.woodlandWitness);
+     bird.equipment=[123];
+     bird.atCoop=true;follow(bird);holds.push(!!pair.woodlandWitness);bird.atCoop=false;
+     player.x=bird.x+106;follow(bird);holds.push(!!pair.woodlandWitness);
+     move(brush);
+     const watched=follow(bird);
+     const earnedAlone=pair.woodlandUsed===true;
+     steer(f(5));
+     const earnedTogether=pair.woodlandQuiet===2;
+     const pairCopy=phase6.tacticMessage;
+     // Let two ordinary foxes acquire the only field chick themselves.
+     // They must lose that same real target through updateFoxes, not
+     // receive a scripted stun, target or contribution from the test.
+     phase5TriggerAmbush();
+     const ai=phase5.encounter,own=[f(6),f(7)];
+     for(const hunter of own)Object.assign(hunter,{target:null,speed:125,hitFlash:0,stunnedFor:0,type:'normal'});
+     foxes=own.slice();
+     updateFoxes(.02);
+     const live={targeted:own.every(h=>h.target===bird),quiet:ai.woodlandQuiet};
+     return {brush:!!brush,wrongCredited,one,awarded,copy,pending,pause,once,expired,resumed,
+       pair:{holds,watched,earnedAlone,earnedTogether,copy:pairCopy,live}};
    });
    assert.ok(r.brush);
    assert.equal(r.wrongCredited,false);assert.equal(r.one,false);assert.equal(r.awarded,2);
@@ -57,6 +89,10 @@ const {resolve}=require('node:path');
    assert.equal(r.pending.quiet,2);assert.equal(r.pause.clock,0);
    assert.equal(r.pause.quiet,1.75);assert.equal(r.pause.next,0);
    assert.equal(r.once,1.75);assert.equal(r.expired,true);assert.equal(r.resumed,true);
+   assert.deepEqual(r.pair.holds,[false,false,false]);assert.equal(r.pair.earnedAlone,false);
+   assert.deepEqual(r.pair.watched,{x:0,y:0});assert.equal(r.pair.earnedTogether,true);
+   assert.match(r.pair.copy,/小队甩掉两只追兵/);
+   assert.deepEqual(r.pair.live,{targeted:true,quiet:2});
    assert.deepEqual(errors,[]);
    console.log('Woodland window follows two actual scripted-policy sight breaks; announced pack unaffected, only reinforcements 2s, one reward/egg',r);
  }finally{await b.close();}
