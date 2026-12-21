@@ -708,7 +708,7 @@ function phase13AnnouncePack(incoming,point,redirected=false,readTrail=false,cut
   phase6.direction=Math.atan2(point.y-player.y,point.x-player.x);
   const routeName={short:'近径 · 绕开正面拦截线',cover:'林隙 · 用岩石或灌丛隔断追击',risk:'险滩 · 击倒星标头狐，打散同队'}[incoming.route];
   if(road){
-    phase14RouteBanner('⚠ 近径列阵｜可从浅金箭痕绕开',2.9);
+    phase14RouteBanner(readTrail?'⚠ 循足迹封路｜近径列阵，可从浅金箭痕绕开':'⚠ 近径列阵｜可从浅金箭痕绕开',2.9);
     return;
   }
   phase14RouteBanner((redirected?'⚠ 追兵转向｜':cutback?'⚠ 林隙末队换侧｜':readTrail?'⚠ 循足迹封路｜':'⚠ 狐狸接近｜')+
