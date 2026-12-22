@@ -337,3 +337,16 @@
 #phase5CoinPill{display:inline-flex;gap:.18em;align-items:center}
 #weaponIcon{display:inline-flex;align-items:center;vertical-align:-.24em;margin-right:.12em}
 #hud .icon-button .home72-hud-icon,#soundButton .home72-hud-icon{width:22px;height:22px;vertical-align:middle}
+
+/* The first screen of a short landscape debrief should tell the whole
+   early-loss story, while long squad/build reports remain scrollable. */
+@media (orientation:landscape) and (max-height:380px) {
+  #resultPanel[data-outcome] {padding:9px 14px;max-height:calc(100dvh - 20px)}
+  #resultPanel[data-outcome] .result-emoji {height:38px;margin-bottom:2px}
+  #resultPanel[data-outcome] .result-emoji::before,
+  #resultPanel[data-outcome] .result-emoji::after {transform:scale(.53)}
+  #resultPanel[data-outcome] h2 {font-size:24px;line-height:1.2;margin-bottom:5px}
+  #resultPanel[data-outcome] .result-flock {margin-bottom:5px}
+  #resultPanel[data-outcome] #resultText {font-size:14px;line-height:1.4;margin:8px 0 6px}
+  #resultPanel[data-outcome] #resultBest {font-size:12px;margin:7px 0 0;overflow-wrap:anywhere}
+}

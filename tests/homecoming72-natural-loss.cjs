@@ -85,6 +85,15 @@ async function verify(touch){
    return rect.top>=0&&rect.bottom<=Math.min(innerHeight,panel.bottom);
   });
   assert.equal(fits,true,'the opening tip is below the first screen');
+  if(touch){
+   const compact=await page.locator('#resultPanel').evaluate(panel=>{
+    const r=panel.getBoundingClientRect();
+    const inside=id=>{const e=document.getElementById(id),b=e.getBoundingClientRect();
+      return b.top>=r.top && b.bottom<=Math.min(innerHeight,r.bottom);};
+    return {report:inside('resultText'),seed:inside('resultBest'),replay:inside('phase6Replay'),restart:inside('restartButton')};
+   });
+   assert.deepEqual(compact,{report:true,seed:true,replay:true,restart:true},'early defeat report and both retry controls should fit one short screen');
+  }
  }
  assert.deepEqual(defeat.records,records);
  assert(await page.locator('#phase6Replay').isVisible());assert(await page.locator('#restartButton').isVisible());

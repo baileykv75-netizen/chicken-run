@@ -227,3 +227,13 @@ hatching burst are not reduced, contact silhouettes and lifetimes remain, and
 normal rendering, saved preference, random gameplay, collision/attack logic and
 the difficulty controller are unchanged. This is a bounded rendering-work
 reduction, not a claim of guaranteed frame rate on any physical device.
+
+### Early defeat report fits a short landscape screen
+
+A real first-egg defeat on 568×320 showed retry controls and the immediate
+coaching, but required scrolling to see the remaining route/rescue statistics
+and the chosen pasture seed. The short landscape debrief now reduces only
+the illustration and vertical margins, retaining 44px retry targets and
+scrolling for a long roster/build report. The loss-to-retry fixture checks
+the complete short first-trip report and both controls in the first screen,
+with the seed, challenge mode, saved records and accessible title unchanged.
