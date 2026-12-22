@@ -82,6 +82,10 @@
 .p6-sound-level input:focus-visible{outline:2px solid #66795a;outline-offset:2px;}
 .p6-sound-level span{text-align:right;font-variant-numeric:tabular-nums;}
 .p6-sound-level .is-muted{color:#756e5b;}
+.p6-audio-controls{max-width:360px;margin:0 auto 4px;}
+.p6-audio-controls .p6-sound-level{margin:0 0 1px;}
+.p6-music-toggle{display:flex;align-items:center;justify-content:center;gap:6px;min-height:28px;color:#594329;font-size:12px;cursor:pointer;}
+.p6-music-toggle input{width:17px;height:17px;margin:0;accent-color:#4e6e55;}
 
 /* Leave the centre free for the egg, warning lanes and close pounces.
    Map pins keep their 150 × 110 board; warnings share the hint's slot. */
@@ -201,21 +205,47 @@
 
 /* Keep the main pause actions in sight on short landscape displays. Only
    the existing build list scrolls when many upgrades have been collected. */
-@media (orientation:landscape) and (min-width:540px) and (max-height:490px){
+@media (orientation:landscape) and (min-width:440px) and (max-height:490px){
   #pausePanel:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;
     width:min(680px,calc(100vw - 24px));padding:14px 18px;}
   #pausePanel h2{grid-column:1/-1;margin:0;font-size:24px;}
   #pausePanel .pause-build-box{grid-column:1;grid-row:2/5;margin:0;min-width:0;padding:9px;}
   #pausePanel .pause-build-list{max-height:min(108px,calc(100dvh - 205px));}
-  #pauseCodexButton,#pausePanel .p6-light-effects,#pausePanel .p6-sound-level{grid-column:2;margin:0;max-width:none;}
+  #pauseCodexButton,#pausePanel .p6-light-effects,#pausePanel .p6-audio-controls{grid-column:2;margin:0;max-width:none;}
   #pauseCodexButton{grid-row:2;}
   #pausePanel .p6-light-effects{grid-row:3;padding:5px 9px;}
-  #pausePanel .p6-sound-level{grid-row:4;padding:4px 9px;}
+  #pausePanel .p6-audio-controls{grid-row:4;}
+  #pausePanel .p6-sound-level{padding:3px 9px;}
+  #pausePanel .p6-music-toggle{min-height:23px;}
   #resumeButton{grid-column:1;grid-row:5;}
   #restartFromPauseButton{grid-column:2;grid-row:5;}
   #pausePanel>button{margin:0;padding:8px 10px;min-height:40px;font-size:15px;}
 }
 
+
+@media (orientation:landscape) and (min-width:440px) and (max-width:539px) and (max-height:335px){
+  #pausePanel:not(.hidden){gap:4px 9px;padding:8px 11px;}
+  #pausePanel h2{font-size:19px;line-height:1.12;}
+  #pausePanel .pause-build-box{padding:5px;}
+  #pausePanel .pause-build-box h3{font-size:13px;margin:0 0 4px;}
+  #pausePanel .pause-build-list{max-height:72px;}
+  #pausePanel>button{min-height:44px;padding:6px;font-size:13px;}
+  #pausePanel .p6-light-effects{padding:3px 5px;gap:5px;}
+  #pausePanel .p6-light-effects small{font-size:10px;}
+  #pausePanel .p6-light-effects b{font-size:12px;}
+  #pausePanel .p6-sound-level{font-size:11px;gap:4px;min-height:28px;grid-template-columns:max-content minmax(0,1fr) 33px;padding:1px 5px;}
+  #pausePanel .p6-sound-level input{height:24px;}
+  #pausePanel .p6-music-toggle{font-size:11px;min-height:22px;}
+}
+
+@media (orientation:portrait) and (max-width:360px) and (max-height:620px){
+  #pausePanel:not(.hidden){padding:12px 15px;}
+  #pausePanel h2{font-size:24px;line-height:1.2;margin:0 0 8px;}
+  #pausePanel .pause-build-box{margin:4px 0 8px;padding:8px;}
+  #pausePanel .pause-build-list{max-height:84px;}
+  #pausePanel .p6-light-effects{padding:6px 9px;}
+  #pausePanel>button{min-height:44px;padding:8px 10px;margin-top:4px;font-size:15px;}
+}
 
 /* Folded by default so the debrief and the existing replay controls remain
    accessible in short landscape. An empty route is an invitation, not a time. */

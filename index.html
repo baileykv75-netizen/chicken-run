@@ -120,10 +120,11 @@
       <label class="p6-light-effects"><input id="lightEffects" type="checkbox" />
         <span><b>流畅模式</b><small>减少飞散特效和画布分辨率，狐狸预警与操作不变</small></span>
       </label>
-      <label class="p6-sound-level" for="soundLevel">
+      <div class="p6-audio-controls"><label class="p6-sound-level" for="soundLevel">
         <b>音效音量</b><input id="soundLevel" type="range" min="10" max="100" step="5" value="100" />
         <span id="soundLevelValue" aria-hidden="true">100%</span>
       </label>
+      <label class="p6-music-toggle"><input id="pastureMusic" type="checkbox" checked /> 环境音乐（随护送变化）</label></div>
       <button id="resumeButton" class="primary-button" type="button">继续游戏</button>
       <button id="restartFromPauseButton" class="secondary-button" type="button">重新开始</button>
     </section>

@@ -1613,6 +1613,7 @@ function gameLoop(currentTime) {
     stage4e1ObserveFrame(frameMs, state === 'playing' && lastPaintState === 'playing');
   }
   if (state === 'playing') update(deltaTime);
+  if (typeof stage72MusicTick==='function') stage72MusicTick();
   if (state === 'playing' || state !== lastPaintState || currentTime - lastPaintTime >= 250) {
     draw();
     lastPaintState = state;

@@ -30,7 +30,7 @@ stage4dSoundLevel.addEventListener('change',()=>{
 const stage4dUpdateMute=updateSoundButton;
 updateSoundButton=function syncMuteAndLevel(){
   stage4dUpdateMute();stage4dSyncSoundLevel();
-  if(!soundEnabled)stage4dCancelPendingSounds();
+  if(!soundEnabled){stage4dCancelPendingSounds();stage72MusicStop();}
 };
 stage4dSyncSoundLevel();
 
@@ -302,7 +302,7 @@ function stage4dCancelPendingSounds(){
 }
 const stage4dResetCueBase=resetGame;
 resetGame=function stage4dResetCueState(){
-  stage4dCancelPendingSounds();
+  stage4dCancelPendingSounds();stage72MusicStop(true);
   return stage4dResetCueBase();
 };
 
@@ -335,3 +335,100 @@ showUpgradeChoices = function showStage4dUpgradeChoices() {
   stage4dShowUpgradeAudioBase();
   if (state === 'upgrading') playStage4dSound('level');
 };
+
+// Original, quiet two-stem score. Audio buffers are decoded once per audio
+// context; both looping sources stay in phase and only gains change in play.
+// The update loop never synthesizes notes, runs timers, or consumes game RNG.
+const STAGE72_MUSIC_SOURCES=['./assets/audio/pasture.mp3','./assets/audio/pursuit.mp3'];
+const stage72MusicPreference='chickenRunPastureMusic';
+const stage72MusicToggle=document.querySelector('#pastureMusic');
+let stage72MusicEnabled=true;
+try{stage72MusicEnabled=localStorage.getItem(stage72MusicPreference)!=='0';}catch{}
+stage72MusicToggle.checked=stage72MusicEnabled;
+const stage72MusicBuffers=new WeakMap(),stage72MusicUnavailable=new WeakSet();
+let stage72MusicLive=null,stage72MusicPending=null,stage72MusicEpoch=0,stage72MusicOffset=0;
+function stage72MusicWanted(){
+  return stage72MusicEnabled&&soundEnabled&&!document.hidden&&state==='playing';
+}
+function stage72MusicMode(){
+  return phase5.carried||phase5.dropped?'pursuit':'pasture';
+}
+function stage72MusicDecode(ctx){
+  if(!stage72MusicBuffers.has(ctx)){
+    const pending=Promise.all(STAGE72_MUSIC_SOURCES.map(async url=>{
+      const response=await fetch(url);
+      if(!response.ok)throw Error('soundtrack unavailable');
+      return ctx.decodeAudioData(await response.arrayBuffer());
+    })).catch(()=>{stage72MusicUnavailable.add(ctx);return null;});
+    stage72MusicBuffers.set(ctx,pending);
+  }
+  return stage72MusicBuffers.get(ctx);
+}
+function stage72MusicMix(live,mode,immediate=false){
+  if(live.mode===mode&&!immediate)return;
+  live.mode=mode;
+  const t=live.ctx.currentTime;
+  for(const [i,gain] of live.gains.entries()){
+    const level=i===(mode==='pursuit'?1:0)?1:0;
+    gain.gain.cancelScheduledValues(t);
+    if(immediate){gain.gain.value=level;gain.gain.setValueAtTime(level,t);}
+    else gain.gain.setTargetAtTime(level,t,.24);
+  }
+}
+function stage72MusicStop(reset=false){
+  if(reset===true)stage72MusicOffset=0;
+  if(!stage72MusicLive&&stage72MusicPending===null)return;
+  stage72MusicEpoch++;stage72MusicPending=null;
+  const live=stage72MusicLive;stage72MusicLive=null;
+  if(!live)return;
+  try{
+    const t=live.ctx.currentTime;
+    if(reset!==true)stage72MusicOffset=(live.offset+Math.max(0,t-live.start))%live.duration;
+    live.bus.gain.cancelScheduledValues(t);
+    live.bus.gain.setTargetAtTime(0,t,.016);
+    let remaining=live.sources.length;
+    for(const source of live.sources){
+      source.onended=()=>{source.disconnect();if(--remaining===0){live.gains.forEach(g=>g.disconnect());live.bus.disconnect();}};
+      source.stop(t+.085);
+    }
+  }catch{try{live.bus.disconnect();live.sources.forEach(s=>s.disconnect());}catch{}}
+}
+function stage72MusicTick(){
+  if(!stage72MusicWanted()){stage72MusicStop();return;}
+  if(stage72MusicLive){stage72MusicMix(stage72MusicLive,stage72MusicMode());return;}
+  // The existing Start/unmute gesture supplies the context and graph. If
+  // Web Audio cannot play, remain silent rather than repeatedly waking it.
+  const ctx=audioContext;
+  if(stage72MusicPending!==null||!ctx||ctx.state!=='running'||stage72MusicUnavailable.has(ctx)||!stage4dCompressor)return;
+  const epoch=++stage72MusicEpoch;
+  stage72MusicPending=epoch;
+  stage72MusicDecode(ctx).then(buffers=>{
+    if(stage72MusicPending===epoch)stage72MusicPending=null;
+    if(epoch!==stage72MusicEpoch||!stage72MusicWanted()||!buffers||ctx!==audioContext)return;
+    const bus=ctx.createGain();
+    bus.gain.value=.21;bus.connect(stage4dCompressor);
+    const sources=[],gains=[];
+    try{
+      for(const buffer of buffers){
+        const source=ctx.createBufferSource(),gain=ctx.createGain();
+        source.buffer=buffer;source.loop=true;source.connect(gain);gain.connect(bus);
+        sources.push(source);gains.push(gain);
+      }
+      const duration=Math.min(...buffers.map(b=>b.duration)),offset=stage72MusicOffset%duration,start=ctx.currentTime+.025;
+      for(const source of sources)source.loopEnd=duration;
+      const live={ctx,bus,sources,gains,mode:null,start,offset,duration};stage72MusicLive=live;
+      stage72MusicMix(live,stage72MusicMode(),true);
+      for(const source of sources)source.start(start,offset);
+    }catch{
+      bus.disconnect();for(const source of sources){try{source.stop();source.disconnect();}catch{}}
+      stage72MusicLive=null;stage72MusicUnavailable.add(ctx);
+    }
+  }).catch(()=>{if(stage72MusicPending===epoch)stage72MusicPending=null;});
+}
+stage72MusicToggle.addEventListener('change',()=>{
+  stage72MusicEnabled=stage72MusicToggle.checked;
+  try{localStorage.setItem(stage72MusicPreference,stage72MusicEnabled?'1':'0');}catch{}
+  if(!stage72MusicEnabled)stage72MusicStop();
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stage72MusicStop();});
+window.addEventListener('pagehide',stage72MusicStop);
