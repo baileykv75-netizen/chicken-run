@@ -161,6 +161,65 @@ function phase15ShowBuildCompare(current, unsavedSeconds=0){
   phase15BuildCompare.classList.remove('hidden');
 }
 
+// A small horizontal progression ledger: no currency, starting stats,
+// equipment access or enemy tuning depends on these browser-local badges.
+const PHASE72_BADGE_STORAGE='chicken-run-pasture-badges-v1';
+const PHASE72_BADGES=Object.freeze([
+  ['home','第一次回家','十只小鸡平安归巢'],
+  ['no-loss','不弃一羽','通关且没有小鸡永久失散'],
+  ['hunt','巡猎归巢','在巡猎模式完成归巢'],
+  ['three-routes','牧场领路人','一局中分别交回过近径、林隙和险滩的蛋并通关'],
+  ['ford','险滩风旗','获得额外赏金和岔路风旗并通关'],
+  ['rescue','失而复得','从狐狸嘴里救回一只小鸡，并在通关时已安全留守'],
+  ...Object.values(PHASE20_TRIAL_STYLES).flat().map(id=>[id,PHASE6_BUILD_LABEL[id]+'行家','用'+PHASE6_BUILD_LABEL[id]+'完成归巢'])
+]);
+function phase72ReadBadges(){
+  const saved=phase6ReadRecords(PHASE72_BADGE_STORAGE);
+  return new Set(PHASE72_BADGES.filter(([id])=>saved[id]===true).map(([id])=>id));
+}
+function phase72PaintBadges(){
+  const known=phase72ReadBadges();
+  document.querySelector('#phase72BadgeSummary').textContent='牧场纪念册 · '+known.size+'/'+PHASE72_BADGES.length;
+  document.querySelector('#phase72BadgeList').replaceChildren(...PHASE72_BADGES.map(([id,title,description])=>{
+    const row=document.createElement('div'),name=document.createElement('dt'),condition=document.createElement('dd');
+    row.classList.toggle('is-earned',known.has(id));
+    name.textContent=(known.has(id)?'✓ ':'○ ')+title;condition.textContent=description;
+    row.append(name,condition);return row;
+  }));
+}
+function phase72ClearBadgeReceipt(){
+  const panel=document.querySelector('#phase72BadgeReceipt');
+  panel.open=false;panel.classList.add('hidden');
+  document.querySelector('#phase72BadgeReceiptSummary').textContent='';
+  document.querySelector('#phase72BadgeReceiptRows').replaceChildren();
+}
+function phase72RecordBadges(style){
+  phase72ClearBadgeReceipt();
+  // Some legacy test paths call the result UI directly. An actual safe
+  // roster must satisfy the escort objective before a mark can be earned.
+  if(phase5SafeCount()<PHASE5_GOAL)return;
+  const known=phase72ReadBadges();
+  const qualified=new Set(['home',style]);
+  if(!chicks.some(c=>c.lost))qualified.add('no-loss');
+  if(phase6.hunt)qualified.add('hunt');
+  if(['short','cover','risk'].every(k=>phase5RunStats.routes[k]>0))qualified.add('three-routes');
+  if(phase5RunStats.fordBountyGold>0&&phase5.fordSignalUnlocked)qualified.add('ford');
+  if(chicks.some(c=>phase72ReleasedBirds.has(c)&&c.atCoop&&!c.lost&&!c.carriedBy))qualified.add('rescue');
+  const earned=PHASE72_BADGES.filter(([id])=>qualified.has(id)&&!known.has(id));
+  if(!earned.length)return;
+  for(const [id] of earned)known.add(id);
+  let stored=true;
+  try{localStorage.setItem(PHASE72_BADGE_STORAGE,JSON.stringify(Object.fromEntries([...known].map(id=>[id,true]))));}
+  catch(_){stored=false;}
+  const panel=document.querySelector('#phase72BadgeReceipt');
+  document.querySelector('#phase72BadgeReceiptSummary').textContent='新获纪念勋章 '+earned.length+' 枚'+(stored?' · '+known.size+'/'+PHASE72_BADGES.length:'（浏览器未保存）');
+  document.querySelector('#phase72BadgeReceiptRows').replaceChildren(...earned.map(([,title,description])=>{
+    const row=document.createElement('div'),name=document.createElement('dt'),condition=document.createElement('dd');
+    name.textContent=title;condition.textContent=description;row.append(name,condition);return row;
+  }));
+  panel.classList.remove('hidden');
+}
+
 function phase6RecordVictory(){
   const seconds=Math.max(1,Math.round(elapsed));
   // Keep the original ordinary/challenge fastest records. This second view
@@ -178,6 +237,7 @@ function phase6RecordVictory(){
   ui.resultBest.textContent=(phase6.hunt?'巡猎 · ':'')+styleLabel+' · 用时 '+formatEndlessTime(seconds)+' · '+score+' · 种子 '+phase6.seed;
   document.querySelector('#phase6Replay').classList.remove('hidden');
   phase15ShowBuildCompare(style,same.saved?0:seconds);
+  phase72RecordBadges(style);
 }
 const phase6StartButton=document.querySelector('#startButton');
 phase6StartButton.addEventListener('click',()=>document.querySelector('#phase6Replay').classList.add('hidden'),true);
@@ -215,6 +275,7 @@ function phase13PresentDebrief(){
 document.querySelector('#restartButton').addEventListener('click',()=>{
   phase15ClearBuildCompare();
   phase15ClearFlockReceipt();
+  phase72ClearBadgeReceipt();
   phase72PaintRescuePostcard(true);
   if(state==='menu'){
     phase6Input.value='';
@@ -226,6 +287,7 @@ const phase6OriginalFinish=finishGame;
 finishGame=function finishHomecoming(){
   if(state==='result')return;
   phase15ClearBuildCompare();
+  phase72ClearBadgeReceipt();
   phase6OriginalFinish();
   ui.resultTitle.textContent='这次没能归巢';
   ui.resultText.textContent=phase5Debrief(false);

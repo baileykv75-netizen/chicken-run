@@ -202,6 +202,7 @@ function stage4dRenderPauseSummary() {
 }
 
 function stage4dRenderBuildPanel() {
+  if(typeof phase72PaintBadges==='function')phase72PaintBadges();
   if (ui.buildStats) ui.buildStats.textContent = stage4dWeaponSummary();
   const current = stage4dCurrentRecords();
   ui.currentBuildList.innerHTML = current.length

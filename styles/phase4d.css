@@ -172,3 +172,9 @@
 .farm-guide-content dl>div{padding:4px 0;border-bottom:1px solid #e6dab6;}
 .farm-guide-content dt{font-weight:700;display:inline;}
 .farm-guide-content dd{display:inline;margin:0 0 0 5px;}
+
+/* Quiet, ink-and-paper stamp ledger beside the existing field guide. */
+.farm-guide-content .home72-badge-list>div {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:5px 12px;padding:7px 0;color:#756449;}
+.home72-badge-list>div.is-earned {color:#3b633f;}
+.home72-badge-list>div dd {margin:0;font-size:12px;overflow-wrap:anywhere;}
+@media(max-width:380px){.farm-guide-content .home72-badge-list>div{grid-template-columns:1fr;gap:2px;}}

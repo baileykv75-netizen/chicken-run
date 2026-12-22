@@ -6,6 +6,7 @@ const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, routeCaptures:{sh
 let phase5RunStats=phase5FreshStats();
 let phase5DebriefEntry=null;
 let phase72LastRescue=null;
+let phase72ReleasedBirds=new Set();
 function phase8RecordHit(amount,pattern,fox){
   phase5RunStats.lastImpact={pattern,route:fox.phase6Route||'野地'};
   phase5RunStats.hits[pattern]=(phase5RunStats.hits[pattern]||0)+1;
@@ -174,6 +175,7 @@ function phase72ConfirmRelease(chick){
   // Keep only the last confirmed release. Status is read at settlement so
   // a bird recaptured later is never presented as having made it home.
   phase72LastRescue={bird:chick,helper:null};
+  phase72ReleasedBirds.add(chick);
   phase72ChickRelief(chick);
   chick.phase72FreedUntil=elapsed+.68;
   if(!soundEnabled||state!=='playing'||document.hidden||elapsed<phase72RescueCallReady||
@@ -489,7 +491,7 @@ phase4iUpdateEgg = function phase5NoLegacyEggs(){};
 const phase5ResetBase = resetGame;
 resetGame = function resetPhase5() {
   stage72CancelHomeCue();
-  phase5RunStats=phase5FreshStats();phase5DebriefEntry=null;phase72LastRescue=null;phase13HerbArrival=null;
+  phase5RunStats=phase5FreshStats();phase5DebriefEntry=null;phase72LastRescue=null;phase72ReleasedBirds.clear();phase13HerbArrival=null;
   phase5.eggs=[];phase5.carried=null;phase5.runs=0;phase5.deliveries=0;phase5.encounter=null;phase5.dropped=null;phase5.trails={};phase5.fordSignalUnlocked=false;phase5.roadblockUsed=false;
   phase6Reset();
   phase5.waveTimer=0;phase5.waveLeft=0;phase5.ambushUntil=0;phase5.gold=0;
