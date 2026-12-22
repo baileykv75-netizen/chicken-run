@@ -255,3 +255,6 @@ run; the final report shows nonzero counts by origin. This is feedback only:
 the original movement, HP, attack/ambush rules, rewards, safe count and route
 choice are unchanged. Tested actual capture, rescue, later-route attribution,
 no double count from an already-held chick, HUD visibility and reset.
+
+### Show the real cost of escort losses
+A terminal capture now shows the stable chick name even when it carried no equipment. The end-of-run recovery line lists the actual number of permanently lost birds when nonzero, independently of equipment loss or the number safely returned; being downed or currently carried does not count as permanently lost. This is a presentation-only change.

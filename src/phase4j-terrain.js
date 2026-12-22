@@ -637,7 +637,8 @@ function phase4jFinishCapture(fox) {
   const lostEquipment=chick.equipment?.length||0;
   if(typeof phase5RunStats!=='undefined'){
     phase5RunStats.gearLost+=lostEquipment;
-    if(lostEquipment)phase4iMessage(phase5EscortName(chick)+'被带出牧场 · 损失装备 '+lostEquipment+' 件');
+    phase4iMessage(phase5EscortName(chick)+phase72ChickNameSuffix(chick)+'失散了'+
+      (lostEquipment?' · 损失装备 '+lostEquipment+' 件':''));
   }
   fox.dead=true;fox.health=0;fox.phase4jEscape=null;
   addParticles(fox.x,fox.y,'💨',4);

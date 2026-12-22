@@ -53,6 +53,7 @@ function phase5Debrief(won){
     player.phase20AnchorRifle?'留影步枪：错角命中 '+(player.phase20AnchorFlanks||0)+' 次':
     player.phase20Recoil?'退蹬霰弹：后撤 '+(player.phase20RecoilUses||0)+' 次':'';
   const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
+    (phase5DebriefEntry.lost?' · 失散 '+phase5DebriefEntry.lost+' 只':'')+
     (phase5DebriefEntry.gearLost?' · 损失装备 '+phase5DebriefEntry.gearLost+' 件':'');
   const tactic=phase5RunStats.brokenPacks||phase5RunStats.ralliedPacks?
     '险滩节奏：打散 '+phase5RunStats.brokenPacks+' 队 · 敌方号令 '+phase5RunStats.ralliedPacks+' 次':'';

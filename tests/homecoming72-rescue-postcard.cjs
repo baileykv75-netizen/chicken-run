@@ -55,9 +55,10 @@ const {pathToFileURL}=require('node:url');
           if(mode==='held'||mode==='lost'){
             const second=grab(1100);
             if(mode==='lost'){
-              // Use the existing lost flag to represent the terminal state;
-              // no extra release event/counter is injected in this test.
-              captive.lost=true;second.carrying=null;captive.carriedBy=null;
+              // Exercise a terminal capture of an unarmed bird (no gear loss).
+              captive.equipment=[];phase4jFinishCapture(second);
+              if(!captive.lost||captive.carriedBy||phase5RunStats.gearLost)throw Error('invalid loss state');
+              if(!phase4i.notice.includes(name+'）失散了'))throw Error('unarmed loss had no true named cue');
             }
           }
           story+=mode==='held'?'后来又被狐狸叼走。':mode==='lost'?'后来还是失散了。':'尚未归巢。';
@@ -68,6 +69,9 @@ const {pathToFileURL}=require('node:url');
       const postcard=page.locator('#phase72RescuePostcard');
       await postcard.waitFor({state:'visible'});
       assert.equal(await postcard.locator('strong').innerText(),expected);
+      const report=await page.locator('#resultText').textContent();
+      if(mode==='lost'){assert.match(report,/失散 1 只/);assert.doesNotMatch(report,/损失装备/);}
+      else assert.doesNotMatch(report,/失散 [0-9]+ 只/);
       assert(await postcard.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
       assert(await page.evaluate(()=>{
         const panel=document.querySelector('#resultPanel').getBoundingClientRect();
@@ -82,6 +86,7 @@ const {pathToFileURL}=require('node:url');
       await page.locator('#startButton').click();
       await page.evaluate(()=>{phase72ChickRelief(chicks[0]);player.health=0;finishGame();});
       assert.equal(await postcard.isVisible(),false);
+      assert.doesNotMatch(await page.locator('#resultText').textContent(),/失散 [0-9]+ 只/);
       assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
       await page.close();console.log(width,mode,expected,'replay & clear passed');
     }

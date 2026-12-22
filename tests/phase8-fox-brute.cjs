@@ -68,7 +68,7 @@ const {resolve}=require('node:path');
    const unit=chicks[0];unit.atCoop=false;unit.equipment=[15,16];
    f.carrying=unit;unit.carriedBy=f;phase4jFinishCapture(f);
    const debrief=phase5Debrief(false);
-   const lostGear=unit.lost&&phase5DebriefEntry.gearLost===2&&debrief.includes('损失装备 2 件');
+   const lostGear=unit.lost&&phase5DebriefEntry.gearLost===2&&debrief.includes('损失装备 2 件')&&debrief.includes('失散 1 只')&&phase4i.notice.includes(phase72ChickName(unit)+'）失散了');
    const encounter=(heavy)=>{
     f=prepare();
     player.x=1600;player.y=1600;
