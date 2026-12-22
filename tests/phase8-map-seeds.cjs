@@ -12,7 +12,7 @@ const {resolve}=require('node:path');
   await page.goto(pathToFileURL(resolve(process.argv[2]||'index.html')).href);
   const result=await page.evaluate(count=>{
    const missing=[],blocked=[],ranges=[],labels={},shapes=new Set();
-   let total=0,paths=0,segments=0,minDistance=Infinity,replacements=0;
+   let total=0,paths=0,segments=0,minDistance=Infinity,replacements=0,openingCover=0;
    for(let i=0;i<count;i++){
     const seed=phase6Input.value='HOMECOMING-QA-'+i.toString(36).toUpperCase();
     resetGame();state='playing';
@@ -33,6 +33,7 @@ const {resolve}=require('node:path');
       const a=track[j-1],b=track[j];segments++;
       if(!phase4jLineClear(a.x,a.y,b.x,b.y,19))blocked.push({seed,route:egg.route,edge:j});
      }
+     if(egg.route==='cover'&&!phase4jReachable(egg.x,egg.y,138))openingCover++;
      if(egg.landmark)labels[egg.landmark]=(labels[egg.landmark]||0)+1;
      for(let j=0;j<k;j++)minDistance=Math.min(minDistance,Math.hypot(egg.x-eggs[j].x,egg.y-eggs[j].y));
     }
@@ -54,7 +55,7 @@ const {resolve}=require('node:path');
       living.push(egg);
     }
    }
-   return {missing,blocked,ranges,labels,total,paths,segments,replacements,minDistance,shapes:shapes.size};
+   return {missing,blocked,ranges,labels,total,paths,segments,replacements,minDistance,openingCover,shapes:shapes.size};
   },Number(process.env.SEEDS||120));
   console.log(JSON.stringify(result,null,2));
   assert.deepEqual(failures,[]);
@@ -69,8 +70,9 @@ const {resolve}=require('node:path');
  // The middle route should actually visit both of its biomes, not just show
  // four labels while revisiting the same cover every game.
  if(samples>=100){
-   assert.ok(result.labels['穿篱径']>=.10*samples);
-   assert.ok(result.labels['浅泥湾']>=.10*samples);
+   assert.ok(result.labels['穿篱径']>=.30*samples);
+   assert.ok(result.labels['浅泥湾']>=.30*samples);
+   assert.ok(result.openingCover>=.98*samples,'opening middle eggs should remain near actual geometry');
  }
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1)});

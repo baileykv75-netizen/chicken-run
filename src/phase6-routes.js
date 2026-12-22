@@ -45,6 +45,10 @@
       ).includes(place.kind));
       const preferred=anchors.length>1?anchors[Math.floor(rng('atlas/'+id)()*anchors.length)]:null;
       const distanceBand=route==='cover'&&preferred?.kind==='hedge'?[.39,.54]:band;
+      // On the opening board the near egg has already reserved a sector; a
+      // soft atlas bonus used to send most forest offers to the mud bank.
+      // Stronger preference only for real nearby cover on that first board.
+      const openingCover=route==='cover'&&trip(round)===0&&preferred?.kind==='hedge';
       let best = null, score = -Infinity;
       // Bounded search, including on pathological maps. If a distance band
       // is blocked, prefer a nearby free point to spawning inside a solid.
@@ -59,7 +63,7 @@
         if (d < 520) continue;
         const fraction = d / maxRange;
         const miss = Math.max(distanceBand[0] - fraction, 0, fraction - distanceBand[1]);
-        if (-miss * 20 + 2 < score) continue;
+        if (-miss * 20 + (openingCover?2.6:2) < score) continue;
         let space = 1, blocked = false;
         for (const other of [...existing, ...eggs]) {
           if (Math.hypot(x - other.x, y - other.y) < spacing) { blocked = true; break; }
@@ -71,7 +75,7 @@
         const covered = route === 'cover' && !clear(x, y, 138);
         const landmark=anchors.find(site=>Math.hypot(x-site.x,y-site.y)<(site.radius||200)+260);
         const quality=-miss*20+Math.min(.45,space)+(covered?.65:0)
-          +(landmark&&miss<.035?(landmark===preferred?.62:.29):0)+next()*.22;
+          +(landmark&&miss<.035?(landmark===preferred?(openingCover&&covered?1.24:.62):.29):0)+next()*.22;
         if (quality > score) {
           score = quality;
           best = {id, x, y, route, label, color, bonus, hint, ...(landmark?{landmark:landmark.label}:{})};
