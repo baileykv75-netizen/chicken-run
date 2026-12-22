@@ -2,7 +2,7 @@
 // Builds on the existing combat/director, without changing weapon growth.
 const PHASE5_GOAL = 10;
 const PHASE8_DROP_PATTERNS=new Set(['重撞','冲锋','扑击']);
-const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, routeCaptures:{short:0,cover:0,risk:0,field:0}, eggDrops:0, revives:0, rescued:0, lost:0, gearLost:0, ralliedPacks:0, brokenPacks:0, relayBreaks:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
+const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, routeCaptures:{short:0,cover:0,risk:0,field:0}, eggDrops:0, revives:0, rescued:0, lost:0, gearLost:0, ralliedPacks:0, brokenPacks:0, fordBountyGold:0, relayBreaks:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
 let phase5RunStats=phase5FreshStats();
 let phase5DebriefEntry=null;
 let phase72LastRescue=null;
@@ -55,8 +55,9 @@ function phase5Debrief(won){
   const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
     (phase5DebriefEntry.lost?' · 失散 '+phase5DebriefEntry.lost+' 只':'')+
     (phase5DebriefEntry.gearLost?' · 损失装备 '+phase5DebriefEntry.gearLost+' 件':'');
+  const ford=phase5RunStats.fordBountyGold>0?'险滩赏金：额外 '+phase5RunStats.fordBountyGold+' 金'+(phase5.fordSignalUnlocked?' · 曾获岔路风旗':''):'';
   const tactic=phase5RunStats.brokenPacks||phase5RunStats.ralliedPacks?
-    '险滩节奏：打散 '+phase5RunStats.brokenPacks+' 队 · 敌方号令 '+phase5RunStats.ralliedPacks+' 次':'';
+    '狐群节奏：打散 '+phase5RunStats.brokenPacks+' 队 · 敌方号令 '+phase5RunStats.ralliedPacks+' 次':'';
   const hit=phase5DebriefEntry.lastImpact?.pattern;
   // A first-trip contact loss calls for a retreat lesson, not a suggestion
   // to choose the same easy route again. Keep specialist/later advice intact.
@@ -77,7 +78,7 @@ function phase5Debrief(won){
       '下局可试林隙，首次送回林隙的蛋会获得一件白装。':
     phase5RunStats.routes.short?'负伤的装备鸡可在鸡棚付费治疗，再带它出战。':
     '下一趟可先走近径，留补给应对后半程。';
-  return [firstCarry?hint:'',stage,route,recovery,captureReceipt,gear,relay,technique,tactic,!firstCarry?hint:''].filter(Boolean).join('\n');
+  return [firstCarry?hint:'',stage,route,recovery,captureReceipt,ford,gear,relay,technique,tactic,!firstCarry?hint:''].filter(Boolean).join('\n');
 }
 // One deliberately composed special per selected pack, never an invisible
 // upgrade triggered merely by having left a browser tab open.
@@ -392,7 +393,7 @@ function phase10RoutePayout(egg) {
     }
   }
   if(egg.route==='risk'&&egg.phase10Bounty===true){
-    phase5.gold+=PHASE10_PACK_BOUNTY;notes.push('破阵 +'+PHASE10_PACK_BOUNTY+' 金');
+    phase5.gold+=PHASE10_PACK_BOUNTY;phase5RunStats.fordBountyGold+=PHASE10_PACK_BOUNTY;notes.push('破阵 +'+PHASE10_PACK_BOUNTY+' 金');
     if(!phase5.fordSignalUnlocked&&phase5AddItem('ford-signal')){
       phase5.fordSignalUnlocked=true;notes.push('背包获得岔路风旗');
     }

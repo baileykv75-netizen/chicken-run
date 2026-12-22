@@ -261,3 +261,6 @@ A terminal capture now shows the stable chick name even when it carried no equip
 
 ### Anchor rifle: honest feedback for every real alternate-origin hit
 A successful ordinary anchor shot previously produced a "wrong-angle" cue while the debrief counted only targets obscured from the player. A complete keyboard hunt run had two genuine anchor hits but displayed zero wrong-angle hits, making the signature ability look unused. The floating cue now distinguishes an open hit from a hit that bypasses cover, and the debrief reports total anchor contacts and the subset bypassing cover. No projectile, reload, range, terrain or damage calculation changes.
+
+### Distinguish a valuable ford return from general pack kills
+A real late ford return awarded the unique route flag, yet the settlement only reported the general pack-break tally. An earlier ford run that received no reward also displayed a general pack-break tally from other trips. Track only the actual bonus gold paid at the successful return, report whether the flag was earned, and label the global pack-break tally accurately. Existing payout, unlock rules, and fox behavior are unchanged.
