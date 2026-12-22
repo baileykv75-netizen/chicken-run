@@ -21,11 +21,34 @@ function phase11TechniqueCards(){
 const phase11DraftBase=buildUpgradeChoices;
 buildUpgradeChoices=function phase11Draft(excluded=new Set()){
   const base=phase11DraftBase(excluded);
-  if(player.level<8||(player.level-8)%3!==0||!player.phase10ColdPledge||player.gunMode||
+  // A deliberate coop claim is for one earned level, not all banked levels.
+  // Keep that same milestone on an actual technique-hand reroll.
+  const claim=stage72CoopClaimLevel();
+  const reroll=state==='upgrading'&&[...excluded].some(id=>id.startsWith('tech-'))&&
+    typeof homecoming72LiveDraftWindow==='function'&&homecoming72LiveDraftWindow()==='coop';
+  const explicit=claim!==null||reroll;
+  const milestone=claim??(reroll?player.level-stage4e2PendingUpgrades:player.level);
+  if(!stage72RefitWindow(milestone)||!player.phase10ColdPledge||player.gunMode||
       player.phase11Technique||(player.cauldronReady&&!player.overlimitChosen))return base;
   const context=stage4bDraftContext();
-  if(context.hurt||context.rescue)return base;
+  if((context.hurt||context.rescue)&&!explicit)return base;
   const optional=base.find(c=>['armor','health','speed'].includes(c.id))||base[0];
+  // In a distressed coop hand let the player either specialize or recover.
+  // Do not spend the only Lv.8/11/14 opportunity on forced generic triage.
+  const finish=cards=>{
+    if(!explicit||!context.hurt&&!context.rescue)return cards;
+    const common=commonUpgrades().filter(stage4bCanImprove);
+    const recovery=[];
+    if(context.hurt)recovery.push(common.find(c=>c.id==='health'));
+    if(context.rescue)recovery.push(base.find(c=>c.id==='brucie'||c.id==='speed')||
+      availableMechanismSkills().find(c=>c.id==='brucie')||common.find(c=>c.id==='speed'));
+    const help=recovery.filter(Boolean);
+    const unique=cards.find(c=>!['tech-riposte','tech-escort'].includes(c.id)&&c.id.startsWith('tech-'));
+    const generic=cards.find(c=>c.id===(context.rescue?'tech-escort':'tech-riposte'));
+    const sorted=[unique,generic,...cards].filter(c=>c?.id.startsWith('tech-'));
+    const distinct=sorted.filter((c,i,arr)=>arr.findIndex(x=>x.id===c.id)===i);
+    return [...distinct.slice(0,3-help.length),...help];
+  };
   const techniques=phase11TechniqueCards();
   if(player.weapon==='sword'&&!excluded.has('tech-guard-sword')){
     techniques.push({id:'tech-guard-sword',name:'守锋截斩',icon:'⌖',rarity:'战技',tag:'停步截招',
@@ -35,7 +58,7 @@ buildUpgradeChoices=function phase11Draft(excluded=new Set()){
           player.phase11Technique='tech-guard-sword';
       }
     });
-    return techniques;
+    return finish(techniques);
   }
   if(player.weapon==='spear'&&!excluded.has('tech-angle-spear')){
     techniques.push({id:'tech-angle-spear',name:'牵线回枪',icon:'⌝',rarity:'战技',tag:'走位改回线',
@@ -45,7 +68,7 @@ buildUpgradeChoices=function phase11Draft(excluded=new Set()){
           player.phase11Technique='tech-angle-spear';
       }
     });
-    return techniques;
+    return finish(techniques);
   }
   if(player.weapon==='hammer'&&!excluded.has('tech-cross-hammer')){
     techniques.push({id:'tech-cross-hammer',name:'侧步横锤',icon:'↔',rarity:'战技',tag:'横移换落点',
@@ -55,9 +78,9 @@ buildUpgradeChoices=function phase11Draft(excluded=new Set()){
           player.phase11Technique='tech-cross-hammer';
       }
     });
-    return techniques;
+    return finish(techniques);
   }
-  return [...techniques,optional].filter(Boolean);
+  return finish([...techniques,optional].filter(Boolean));
 };
 
 function phase20GuardStance(movement,dt){

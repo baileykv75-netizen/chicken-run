@@ -199,3 +199,12 @@ claim now uses the individual earned level, and a scheduled refit may coexist
 with the existing health/rescue options even when the party is distressed.
 Field drafts and ordinary non-explicit emergency choices retain the prior rule.
 This changes offer timing only, not XP, weapon strength, equipment, or squad size.
+
+### Banked cold specialization milestones
+The same earned-level issue could skip the Lv.8/11/14 cold techniques when
+several upgrades are banked before the coop. Explicit coop claims now use the
+particular earned level and preserve it on a technique-hand reroll. An urgent
+coop hand can offer its weapon-specific technique beside the available healing
+and/or rescue choice, rather than making distress suppress the entire gate.
+Ordinary non-explicit triage, healthy technique hands, the existing cauldron
+priority and the weapon mechanics/stats remain unchanged.
