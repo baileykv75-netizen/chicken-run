@@ -36,24 +36,44 @@ const stage4eGrassTile = document.createElement('canvas');
 stage4eGrassTile.width = 96;
 stage4eGrassTile.height = 96;
 const stage4eGrassContext = stage4eGrassTile.getContext('2d');
-stage4eGrassContext.fillStyle = 'rgba(255,255,255,.035)';
-stage4eGrassContext.beginPath();
-stage4eGrassContext.arc(18, 21, 2.2, 0, Math.PI * 2);
-stage4eGrassContext.arc(68, 58, 1.7, 0, Math.PI * 2);
-stage4eGrassContext.fill();
-stage4eGrassContext.strokeStyle = 'rgba(52,112,58,.12)';
-stage4eGrassContext.lineWidth = 2;
-for (const [x, y, angle] of [[14, 67, -.35], [45, 26, .25], [77, 82, -.1], [86, 17, .45]]) {
-  stage4eGrassContext.save();
-  stage4eGrassContext.translate(x, y);
-  stage4eGrassContext.rotate(angle);
-  stage4eGrassContext.beginPath();
-  stage4eGrassContext.moveTo(0, 6);
-  stage4eGrassContext.lineTo(-2, 0);
-  stage4eGrassContext.moveTo(0, 6);
-  stage4eGrassContext.lineTo(3, 1);
-  stage4eGrassContext.stroke();
-  stage4eGrassContext.restore();
+// A single small, seamlessly repeated watercolor-paper tile. All brushwork
+// is baked once, never drawn as per-frame particles or gameplay decorations.
+// Wrap the low-contrast washes across boundaries so no square edges appear.
+{
+  const g=stage4eGrassContext, size=stage4eGrassTile.width;
+  let seed=0x1b932d73;
+  const roll=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  function wrapped(x,y,paint){
+    for(const ox of [-size,0,size])for(const oy of [-size,0,size]){
+      g.save();g.translate(x+ox,y+oy);paint();g.restore();
+    }
+  }
+  for(let i=0;i<11;i++){
+    const x=roll()*size,y=roll()*size,rx=7+roll()*13,ry=4+roll()*7,a=(roll()-.5)*1.7;
+    wrapped(x,y,()=>{
+      g.rotate(a);
+      const ink=g.createRadialGradient(0,0,0,0,0,rx);
+      ink.addColorStop(0,i%3===0?'rgba(239,220,163,.10)':'rgba(75,107,65,.075)');
+      ink.addColorStop(1,'rgba(119,143,82,0)');
+      g.scale(1,ry/rx);g.fillStyle=ink;g.beginPath();g.arc(0,0,rx,0,Math.PI*2);g.fill();
+    });
+  }
+  // Paper fibres and a handful of uneven rooted grass leaves. These are
+  // deliberately much quieter than actual loot, terrain edges or warnings.
+  for(let i=0;i<69;i++){
+    const x=roll()*size,y=roll()*size,w=.6+roll()*1.1,h=.35+roll()*.7;
+    wrapped(x,y,()=>{g.fillStyle=i%3?'rgba(245,236,203,.10)':'rgba(65,93,55,.075)';g.fillRect(0,0,w,h);});
+  }
+  for(const [x,y,angle,h] of [[12,63,-.35,5],[44,24,.4,5.9],[73,81,-.15,4.8],[88,15,.3,5.4],[34,76,.12,3.4],[67,47,-.5,3.8]]){
+    wrapped(x,y,()=>{
+      g.rotate(angle);g.lineCap='round';
+      g.strokeStyle='rgba(59,95,57,.22)';g.lineWidth=1.45;
+      g.beginPath();g.moveTo(0,h);g.quadraticCurveTo(-.4,h*.4,-2.8,0);
+      g.moveTo(0,h);g.quadraticCurveTo(1.4,h*.36,3.4,.6);g.stroke();
+      g.strokeStyle='rgba(222,219,157,.24)';g.lineWidth=.9;
+      g.beginPath();g.moveTo(0,h-.6);g.quadraticCurveTo(.6,h*.35,.4,-1);g.stroke();
+    });
+  }
 }
 const stage4eGrassPattern = context.createPattern(stage4eGrassTile, 'repeat');
 

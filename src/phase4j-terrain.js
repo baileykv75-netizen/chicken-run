@@ -331,10 +331,18 @@ function phase4jMudSurface(){
   const g=layer.getContext('2d');
   const edge=new Path2D();edge.ellipse(64,36,63.5,35.5,0,0,Math.PI*2);
   const wash=g.createLinearGradient(0,0,0,72);
-  wash.addColorStop(0,'#a89a72c9');wash.addColorStop(.42,'#8a7757cd');
-  wash.addColorStop(.73,'#766e55c7');wash.addColorStop(1,'#9b8f67c9');
+  wash.addColorStop(0,'#b1a57bcc');wash.addColorStop(.42,'#887e60da');
+  wash.addColorStop(.73,'#667c70d6');wash.addColorStop(1,'#9b8e66cc');
   g.fillStyle=wash;g.fill(edge);
   g.save();g.clip(edge);
+  // Shallow water pools sit inside the true slowdown ellipse. Wet soil
+  // remains visible around them: no deceptive extension of the collision.
+  for(const [x,y,rx,ry] of [[33,31,29,13],[88,39,30,14],[51,49,26,10]]){
+    g.save();g.translate(x,y);g.scale(1,ry/rx);
+    const pool=g.createRadialGradient(-rx*.26,-rx*.23,2,0,0,rx);
+    pool.addColorStop(0,'#c4c6a260');pool.addColorStop(.58,'#67877b58');pool.addColorStop(1,'#61746600');
+    g.fillStyle=pool;g.beginPath();g.arc(0,0,rx,0,Math.PI*2);g.fill();g.restore();
+  }
   g.strokeStyle='#6258437e';g.lineWidth=3;g.stroke(edge);
   g.beginPath();g.ellipse(64,36,58,30,0,Math.PI*.10,Math.PI*1.11);
   g.strokeStyle='#d8cc9c82';g.lineWidth=1.4;g.stroke();
@@ -345,8 +353,52 @@ function phase4jMudSurface(){
     g.beginPath();g.moveTo(x+3,y+3);g.lineTo(x+w*.72,y+2.9);
     g.strokeStyle='#485f535e';g.stroke();
   }
+  // Varied shore flecks and fine reed stems, all inside the cached patch.
+  for(const [x,y,h] of [[15,28,5],[13,39,4],[20,49,6],[34,60,5],[100,53,5],[114,33,5],[106,22,4],[93,14,4]]){
+    g.strokeStyle='#506b5e9e';g.lineWidth=1.05;
+    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x-1,y-h*.5,x-2,y-h);
+    g.moveTo(x,y);g.quadraticCurveTo(x+1,y-h*.5,x+3,y-h*.77);g.stroke();
+    g.strokeStyle='#c6b98d91';g.beginPath();g.moveTo(x,y);g.lineTo(x+.4,y-h*1.2);g.stroke();
+  }
   g.restore();
   phase4jMudInk=layer;return layer;
+}
+// Bark and cut-end ink is baked once per physical log. The original segment
+// and radius are the only source of its silhouette; none of this is geometry.
+const phase72LogInk=new WeakMap();
+function phase72LogSurface(o){
+  const length=Math.hypot(o.bx-o.ax,o.by-o.ay),r=o.r,pad=r+4;
+  const cached=phase72LogInk.get(o);
+  if(cached&&cached.length===length&&cached.r===r)return cached;
+  const layer=document.createElement('canvas');
+  layer.width=Math.ceil(length+2*pad);layer.height=Math.ceil(2*pad);
+  const g=layer.getContext('2d'),x=pad,y=pad;
+  g.lineCap=g.lineJoin='round';
+  const bark=new Path2D();bark.roundRect(x-r,y-r,length+2*r,2*r,r);
+  g.fillStyle='#604c3e';g.lineWidth=3.4;g.strokeStyle='#705646';g.stroke(bark);
+  const skin=g.createLinearGradient(0,y-r,0,y+r);
+  skin.addColorStop(0,'#ba9972');skin.addColorStop(.4,'#a88765');skin.addColorStop(1,'#80604a');
+  g.fillStyle=skin;g.fill(bark);
+  g.save();g.clip(bark);
+  // Long uneven grain in alternating light and shade. A dark cut-end rim
+  // and rings at the segment tips keep the obstacle recognizable as wood.
+  const vein=(dy,delta,tint,w)=>{
+    g.strokeStyle=tint;g.lineWidth=w;g.beginPath();
+    g.moveTo(x+r*.32,y+dy);g.bezierCurveTo(x+length*.34,y+dy+delta,x+length*.68,y+dy-delta,x+length-r*.28,y+dy*.87);g.stroke();
+  };
+  vein(-r*.52,-r*.20,'#dbc39c91',1.6);
+  vein(-r*.16,r*.24,'#7154419c',1.35);
+  vein(r*.30,-r*.22,'#6b51433d',2.1);
+  vein(r*.58,r*.09,'#c1a28177',1);
+  for(const [cx,side] of [[x,-1],[x+length,1]]){
+    g.fillStyle='#725340';g.beginPath();g.ellipse(cx+side*r*.22,y,r*.67,r*.94,0,0,Math.PI*2);g.fill();
+    g.fillStyle='#c9ae83';g.beginPath();g.ellipse(cx+side*r*.24,y-r*.06,r*.51,r*.76,0,0,Math.PI*2);g.fill();
+    g.strokeStyle='#8b684d';g.lineWidth=1.15;
+    for(const k of [.70,.38]){g.beginPath();g.ellipse(cx+side*r*.24,y-r*.06,r*.51*k,r*.76*k,0,-.55,Math.PI*1.66);g.stroke();}
+    g.strokeStyle='#876b4e9c';g.beginPath();g.moveTo(cx+side*r*.22,y);g.lineTo(cx+side*r*.48,y+r*.45);g.stroke();
+  }
+  g.restore();
+  const entry={layer,length,r,pad};phase72LogInk.set(o,entry);return entry;
 }
 function phase4jDrawTerrain(){
   context.save();
@@ -377,12 +429,9 @@ function phase4jDrawTerrain(){
       context.beginPath();context.moveTo(o.x+r*.45,o.y-r*.48);
       context.lineTo(o.x+r*.29,o.y+r*.03);context.lineTo(o.x+r*.50,o.y+r*.33);context.stroke();
     }else{
-      context.lineCap='round';context.lineWidth=o.r*2+5;context.strokeStyle='#745f4d';
-      context.beginPath();context.moveTo(o.ax,o.ay);context.lineTo(o.bx,o.by);context.stroke();
-      context.lineWidth=o.r*2-2;context.strokeStyle='#ae8d69';
-      context.beginPath();context.moveTo(o.ax,o.ay);context.lineTo(o.bx,o.by);context.stroke();
-      context.lineWidth=2;context.strokeStyle='rgba(242,216,168,.54)';
-      context.beginPath();context.moveTo(o.ax,o.ay-3);context.lineTo(o.bx,o.by-3);context.stroke();
+      const ink=phase72LogSurface(o);
+      context.save();context.translate(o.ax,o.ay);context.rotate(Math.atan2(o.by-o.ay,o.bx-o.ax));
+      context.drawImage(ink.layer,-ink.pad,-ink.pad);context.restore();
     }
   }
   for(const b of phase4j.bushes){
