@@ -390,8 +390,11 @@ function phase20CoopRouteTip(){
     }
     if(deployed<2)return '后段协防 · 冰霜搭连发，分给两只出战小鸡';
   }
-  if(woods&&trail>=2&&phase20TrailLevel('cover')<2)
+  if(woods&&trail>=2&&phase20TrailLevel('cover')<2){
+    const captures=phase5RunStats.routeCaptures.short;
+    if(captures)return '近径追兵已叼鸡 '+captures+' 次 · ②林隙可甩尾';
     return '近径足迹暴露：②林隙可甩尾，回来就能淡化足迹';
+  }
   if(near&&woods&&phase20TrailLevel('cover')>=3&&trail<2&&health<.83)
     return '林隙末队会换侧：①近径足迹轻，送一趟可让林隙降温';
   if(woods&&!phase5RunStats.routes.cover&&health>=.58)

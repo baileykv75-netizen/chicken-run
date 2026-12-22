@@ -237,3 +237,21 @@ the illustration and vertical margins, retaining 44px retry targets and
 scrolling for a long roster/build report. The loss-to-retry fixture checks
 the complete short first-trip report and both controls in the first screen,
 with the seed, challenge mode, saved records and accessible title unchanged.
+
+### Let the player see what a repeated shortcut actually cost
+
+An open-loop hammer/armor pilot on five fixed map seeds compared the nearest
+egg, fixed short/short/woodland rotation, and a health/trail-aware strategy.
+Nearest and adaptive each completed 5/5, but the nearest strategy took 32
+capture incidents versus 17 for adaptive (125 vs 159.4 mean simulated
+seconds; fixed rotation finished 4/5). This is a controlled strategy comparison,
+not a human difficulty or balance rating. Shortcuts can be faster but were
+not uniformly safer; avoid artificially forcing a route rotation.
+Capture incidents from the game's real capture transition now retain the
+pursuing fox's original route (including pursuing foxes left after banking);
+unassigned roaming foxes count as field. When the shortcut trail is hot and
+the woodland offer is fresh, the coop tip names the actual capture cost this
+run; the final report shows nonzero counts by origin. This is feedback only:
+the original movement, HP, attack/ambush rules, rewards, safe count and route
+choice are unchanged. Tested actual capture, rescue, later-route attribution,
+no double count from an already-held chick, HUD visibility and reset.

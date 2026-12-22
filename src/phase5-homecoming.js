@@ -2,7 +2,7 @@
 // Builds on the existing combat/director, without changing weapon growth.
 const PHASE5_GOAL = 10;
 const PHASE8_DROP_PATTERNS=new Set(['重撞','冲锋','扑击']);
-const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, eggDrops:0, revives:0, rescued:0, lost:0, gearLost:0, ralliedPacks:0, brokenPacks:0, relayBreaks:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
+const phase5FreshStats=()=>({ routes:{short:0,cover:0,risk:0}, routeCaptures:{short:0,cover:0,risk:0,field:0}, eggDrops:0, revives:0, rescued:0, lost:0, gearLost:0, ralliedPacks:0, brokenPacks:0, relayBreaks:0, heaviestHit:0, lastImpact:null, foxTells:{charger:0,stalker:0,caller:0}, chickStrikes:{pounce:0,contact:0}, hits:{近身:0,重撞:0,冲锋:0,扑击:0,号令:0} });
 let phase5RunStats=phase5FreshStats();
 let phase5DebriefEntry=null;
 let phase72LastRescue=null;
@@ -31,6 +31,13 @@ function phase5Debrief(won){
   };
   const stage='归巢 '+safe+'/10 · 狐狸击退 '+foxesDefeated+' 只';
   const route='路线完成：近径 '+phase5RunStats.routes.short+' · 林隙 '+phase5RunStats.routes.cover+' · 险滩 '+phase5RunStats.routes.risk;
+  // Attribute a real capture to the fox's original pursuit route, even if
+  // it survives banking or the player has started a different expedition.
+  const captureNames={short:'近径',cover:'林隙',risk:'险滩',field:'野地'};
+  const captures=Object.keys(captureNames).filter(k=>phase5RunStats.routeCaptures[k]>0)
+    .map(k=>captureNames[k]+' '+phase5RunStats.routeCaptures[k]+' 次').join(' · ');
+  const captureReceipt=captures?'追兵叼鸡：'+captures:'';
+
   const contribution=typeof phase10SquadReport==='function'?phase10SquadReport(phase5RoleStats):'';
   let relay='';
   if(typeof phase13TeamRelays!=='undefined'&&phase13TeamRelays){
@@ -69,7 +76,7 @@ function phase5Debrief(won){
       '下局可试林隙，首次送回林隙的蛋会获得一件白装。':
     phase5RunStats.routes.short?'负伤的装备鸡可在鸡棚付费治疗，再带它出战。':
     '下一趟可先走近径，留补给应对后半程。';
-  return [firstCarry?hint:'',stage,route,recovery,gear,relay,technique,tactic,!firstCarry?hint:''].filter(Boolean).join('\n');
+  return [firstCarry?hint:'',stage,route,recovery,captureReceipt,gear,relay,technique,tactic,!firstCarry?hint:''].filter(Boolean).join('\n');
 }
 // One deliberately composed special per selected pack, never an invisible
 // upgrade triggered merely by having left a browser tab open.
@@ -202,6 +209,8 @@ function phase5TryAttackChick(fox, chick) {
   }
   fox.carrying=chick;
   chick.carriedBy=fox;
+  const captureRoute=Object.hasOwn(phase5RunStats.routeCaptures,fox.phase6Route)?fox.phase6Route:'field';
+  phase5RunStats.routeCaptures[captureRoute]++;
   chick.downedFor=0;chick.reviveProgress=0;
   fox.target=null;
   fox.phase4jEscape=null;fox.phase4jEscapeFacing=null;fox.phase4jPickupFor=.65;fox.phase13SnareUntil=0;
