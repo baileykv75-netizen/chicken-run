@@ -185,3 +185,8 @@
 
 - Actual viewport capture during first carry at 568×320 showed the arrival/ambush warning visually sitting over the tactical skill button. A same-rule browser fixture covered first pickup and live iron-mask warning at 480×280, 568×320, 640×360, 844×390, 844×460 and portrait 390×844. Previous short layouts intersected skill/sound or minimap controls.
 - Short landscape now has a left information rail; warnings remain prioritized by the existing game rules. At 300px high or below, the tactic and audio control sit adjacent on the right bottom edge, leaving the full map available. No copy, draw/physics, cooldown or input logic changed. Tested pairwise visible bounds and actual tap invoking the skill after the live lane cue. Screenshots confirmed both warnings and controls can be read, with no claim of native handset ergonomics.
+
+### Replay comparison includes a real unbranched clear
+
+- Found that the per-seed record store already saved the unbranched build, while the expanded comparison omitted it even immediately after that build won. New comparison shows the saved unbranched row or current unbranched result (including explicitly unsaved time) when applicable; it does not add an empty row to normal completed branches. Same-map recommendation logic, stored keys, write limits, victory, stats and all build choices stay unchanged.
+- Browser fixture verifies unbranched win, later cold clear on the same map, and an explicitly blocked faster unbranched save; original saved time stays visible, no fabricated record, current row marked. Same and different map/difficulty comparisons remain independent as in previous tests.

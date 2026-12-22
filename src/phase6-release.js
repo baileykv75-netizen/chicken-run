@@ -139,10 +139,12 @@ function phase15ClearBuildCompare(){
 }
 function phase15ShowBuildCompare(current, unsavedSeconds=0){
   const trials=PHASE20_TRIAL_STYLES[phase6.weapon]||[];
-  const styles=['cold','gun',...trials];
   const records=phase6ReadRecords(phase6StyleStorage());
   const prefix=phase6.seed+':'+phase6.weapon+':';
   const recorded=style=>Number.isFinite(records[prefix+style])&&records[prefix+style]>0;
+  // A successful unbranched run is a legitimate baseline. Display it when
+  // it is this run or has a saved time, but never add another empty row.
+  const styles=[...(current==='base'||recorded('base')?['base']:[]),'cold','gun',...trials];
   const next=phase20NextBuildTrial(current,trials,recorded);
   phase15BuildCompare.open=false;
   phase15BuildSummary.textContent=next?'同图换打法：试试'+PHASE6_BUILD_LABEL[next]:'查看本图各流派纪录';
