@@ -216,3 +216,14 @@ emoji. Weapon images switch with the actual gun conversion without replacing
 the DOM node, the sound control keeps its accessible pressed state, and
 compact-layout weapon visibility remains unchanged. No additional gameplay
 control, asset download, effect, or balance rule is introduced.
+
+### Let the existing automatic raster fallback trim decorative effects too
+The sustained frame-time observer previously lowered pixel density, while
+some decorative burst calls still used the normal amount. Its existing
+automatic raster state now selects the same lightweight debris recipe and
+particle cap used by the visual-quality setting; current overload can also
+trim decorative spokes on effects already in flight. Warning arcs and the
+hatching burst are not reduced, contact silhouettes and lifetimes remain, and
+normal rendering, saved preference, random gameplay, collision/attack logic and
+the difficulty controller are unchanged. This is a bounded rendering-work
+reduction, not a claim of guaranteed frame rate on any physical device.

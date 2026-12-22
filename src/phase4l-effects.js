@@ -143,7 +143,7 @@ function phase4lDrawEffect(e) {
   const fade=(1-t)*e.intensity;
   // Keep silhouette, contact, safe hatch, and danger arcs. Drop only debris
   // under load or in the explicit lightweight mode, without changing lifetime.
-  const lean=e.intensity<1||stage4e1LightRendering||(stage4e1TouchDevice&&phase4lEffects.length>=11);
+  const lean=e.intensity<1||stage4e1LightRendering||stage4e1AutoScale||stage4cLowFxMode||(stage4e1TouchDevice&&phase4lEffects.length>=11);
   if(e.kind==='slash'){
     // pixelfx sword-slash: head sweeps rapidly, rim lingers and cools.
     context.rotate(e.angle);

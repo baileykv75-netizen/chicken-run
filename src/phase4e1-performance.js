@@ -118,7 +118,7 @@ updateHud = function updateStage4e1ThrottledHud(force = false) {
 
 const stage4e1AddParticlesBase = addParticles;
 addParticles = function addStage4e1AdaptiveParticles(x, y, symbol, count = 4) {
-  const heavyLoad = stage4e1LightRendering || stage4cLowFxMode ||
+  const heavyLoad = stage4e1LightRendering || stage4e1AutoScale || stage4cLowFxMode ||
     (stage4e1TouchDevice && (foxes.length >= 18 || spearShots.length >= 4));
 
   if (!heavyLoad) {
