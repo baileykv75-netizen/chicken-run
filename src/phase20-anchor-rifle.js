@@ -70,7 +70,7 @@ function phase20FireFromAnchor(a){
   }finally{stage4cBatchDamage=before;}
   stage4bGunShots.push({x1:a.x,y1:a.y,x2:ex,y2:ey,life:.16,kind:'anchor'});
   phase4lEmit('shot',a.x,a.y,{radius:32,angle:Math.atan2(d.y,d.x),duration:.17,intensity:.8});
-  if(touched)phase5RolePing(a,'弹影 · 错角射击','#cfe4df',null,true);
+  if(touched)phase5RolePing(a,offAngleHits?'弹影 · 绕障命中':'弹影 · 命中','#cfe4df',null,true);
   player.phase20LastAnchorShotAt=elapsed;
   player.phase20AnchorUses=(player.phase20AnchorUses||0)+1;
   player.phase20AnchorContacts=(player.phase20AnchorContacts||0)+touched;

@@ -258,3 +258,6 @@ no double count from an already-held chick, HUD visibility and reset.
 
 ### Show the real cost of escort losses
 A terminal capture now shows the stable chick name even when it carried no equipment. The end-of-run recovery line lists the actual number of permanently lost birds when nonzero, independently of equipment loss or the number safely returned; being downed or currently carried does not count as permanently lost. This is a presentation-only change.
+
+### Anchor rifle: honest feedback for every real alternate-origin hit
+A successful ordinary anchor shot previously produced a "wrong-angle" cue while the debrief counted only targets obscured from the player. A complete keyboard hunt run had two genuine anchor hits but displayed zero wrong-angle hits, making the signature ability look unused. The floating cue now distinguishes an open hit from a hit that bypasses cover, and the debrief reports total anchor contacts and the subset bypassing cover. No projectile, reload, range, terrain or damage calculation changes.

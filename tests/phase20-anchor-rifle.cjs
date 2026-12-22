@@ -51,7 +51,9 @@ const {resolve}=require('node:path');
     phase4lEffects=[];
     const hit=performWeaponAttack(),clear=!player.phase20Anchor,ammo=player.phase10Ammo;
     const trace=charge();
-    const snap={initial,shot1,after,shot2,cover,before,hit,clear,uses:player.phase20AnchorUses,
+    const screenedCue=phase5RolePings.some(e=>e.label.includes('绕障命中'));
+    const screenedReport=phase5Debrief(false);
+    const snap={screenedCue,screenedReport,initial,shot1,after,shot2,cover,before,hit,clear,uses:player.phase20AnchorUses,
       contacts:player.phase20AnchorContacts,flanks:player.phase20AnchorFlanks,ammo,label,
       settledWithoutTrigger,sameSpotUnmarked,damage:[2000-one.health,2000-two.health,2000-blocked.health],
       trace:[trace.x1,trace.y1,trace.x2,trace.kind],
@@ -60,13 +62,24 @@ const {resolve}=require('node:path');
     elapsed+=1;performWeaponAttack();const fallbackAnchor=player.phase20Anchor;
     elapsed=fallbackAnchor.ready+.01;
     const sameSpot=performWeaponAttack()&&charge().kind==='rifle'&&!player.phase20Anchor;
+    // The next genuine empty-magazine anchor is in open terrain, not a fake
+    // counter. Its damage still counts, while hidden-angle hits do not increase.
+    elapsed+=1;performWeaponAttack();const openAnchor=player.phase20Anchor;
+    player.y+=115;foxes=[fox(openAnchor.x+146,openAnchor.y)];
+    elapsed=openAnchor.ready+.02;phase5RolePings.length=0;
+    const openShot=performWeaponAttack(),openCue=phase5RolePings.some(e=>e.label==='弹影 · 命中');
+    const openReport=phase5Debrief(false),openTotals=[player.phase20AnchorUses,player.phase20AnchorContacts,player.phase20AnchorFlanks];
     resetGame();const reset=!phase20AnchorRifle()&&!player.phase20Anchor;
-    return {...snap,sameSpot,reset};
+    return {...snap,sameSpot,reset,openShot,openCue,openReport,openTotals};
   });
   const {damage,trace,label}=play;
   assert.deepEqual([play.initial,play.after,play.ammo,play.uses,play.contacts,play.flanks],[2,1,1,1,2,2]);
   for(const k of ['shot1','shot2','cover','hit','clear','sameSpot','reset','settledWithoutTrigger','sameSpotUnmarked'])assert.ok(play[k],k);
   assert.ok(!play.before&&!play.fake);
+  assert.ok(play.screenedCue&&play.openShot&&play.openCue);
+  assert.match(play.screenedReport,/留影步枪：弹影命中 2 次 · 绕障 2 次/);
+  assert.deepEqual(play.openTotals,[2,3,2]);
+  assert.match(play.openReport,/留影步枪：弹影命中 3 次 · 绕障 2 次/);
   assert.match(label,/留影铳 · 2\/2 ◇/);
   assert.ok(damage[0]>damage[1]&&damage[1]>0&&damage[2]===0);
   assert.ok(trace[0]===1400&&trace[1]===1300&&trace[2]<1680&&trace[3]==='anchor');

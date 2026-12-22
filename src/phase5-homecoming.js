@@ -50,7 +50,7 @@ function phase5Debrief(won){
   const technique=player.phase11Uses&&typeof PHASE11_RIPOSTE!=='undefined'?
     '战技：'+(player.phase11Technique==='tech-cross-hammer'?'侧步横锤':player.phase11Technique==='tech-angle-spear'?'牵线回枪':player.phase11Technique==='tech-guard-sword'?'守锋截斩':player.phase11Technique==='tech-escort'?'替队友断后':PHASE11_RIPOSTE[player.weapon][2])+' '+player.phase11Uses+' 次':
     phase14CoverPistol()?'护航手铳：截招 '+(player.phase14CoverUses||0)+' 次':
-    player.phase20AnchorRifle?'留影步枪：错角命中 '+(player.phase20AnchorFlanks||0)+' 次':
+    player.phase20AnchorRifle?'留影步枪：弹影命中 '+(player.phase20AnchorContacts||0)+' 次 · 绕障 '+(player.phase20AnchorFlanks||0)+' 次':
     player.phase20Recoil?'退蹬霰弹：后撤 '+(player.phase20RecoilUses||0)+' 次':'';
   const recovery='营救 '+phase5DebriefEntry.saves+' 次 · 落蛋 '+phase5RunStats.eggDrops+' 次'+
     (phase5DebriefEntry.lost?' · 失散 '+phase5DebriefEntry.lost+' 只':'')+
