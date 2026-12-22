@@ -170,3 +170,8 @@
 ### 重开与静音不漏上一段音效
 - 已排队、尚未开始的组合音、升级音和警报音不会留到新一局，也不会在快速静音再开启后突然响起。试听事件、混音和已经播放的正常音色不变。
 - 保留正常的完整三音和重开后新触发的声音；用实际重开及静音按钮回归，不以浏览器定时器测试代替真机听感。
+
+### Late coop readiness on small screens
+
+- Observed on the exact prior release at 480×280, 568×320 and 844×390: the late support/firepower plan was below the initial scroll viewport when six chicks were home and one equipped escort remained. Buying replacement Frost also requires the Control category, not the default Firepower category. Missing-role copy now names the matching shop category and a real existing item, and the late plan is shown above both columns rather than after the roster. Early starter layout remains unchanged. No purchases, deployment, durability, attack or pressure rules were altered.
+- The layout fixture opens a seeded late coop, checks the visible plan, then manually buys, equips and deploys separate Frost and Rotary birds with exact real cost. This is a synthetic shop test; the earlier true-clock play test independently delivered ten with a genuine late group stop.

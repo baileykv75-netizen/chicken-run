@@ -506,7 +506,7 @@ function phase13ReserveAction(action,selected){
   phase5Arsenal.selectedId=chick.id;
   return 'reserve:deploy:'+chick.id;
 }
-function phase5ShopRoster(selected,survivors){
+function phase5ShopRoster(selected,survivors,lateTip){
   const deployed=chicks.filter(c=>!c.atCoop&&!c.lost);
   let html='<section class="p5-roster"><div class="p5-roster-grid"><div class="p5-roster-col">'+
     '<div class="p5-section-head"><b>留守 · '+survivors.length+'</b><small>点小鸡整备</small></div><div class="p5-chicks p5-drag-source">';
@@ -519,9 +519,9 @@ function phase5ShopRoster(selected,survivors){
     '<div class="p5-section-head"><b>出战 · '+deployed.length+'</b><small>到棚可治伤或留守</small></div><div class="p5-chicks">';
   for(const chick of deployed)html+=phase5RosterEntry(chick,selected,false);
   if(!deployed.length)html+='<div class="p5-roster-empty">点「出战」<span class="p5-drag-hint">或拖到这里</span></div>';
-  const squadTip=phase72SquadBenchTip(deployed)||
-    '带装备的小鸡回棚后会继续出战。点「留守」就能换装，不会卸掉武器。';
-  html+='</div></div></div><p class="p5-squad-hint">'+squadTip+'</p></section>';
+  html+='</div></div></div>';
+  if(!lateTip)html+='<p class="p5-squad-hint">带装备的小鸡回棚后会继续出战。点「留守」就能换装，不会卸掉武器。</p>';
+  html+='</section>';
   return html;
 }
 function phase5ShopWorkbench(selected,held,available){
@@ -628,7 +628,9 @@ function phase5ShopRender(detailOnly=false,focusAction=null){
     html+=phase5ShopCard(label,'tab:'+key,false,tab===key?'p5-active':'');
   html+='</nav><div class="p5-body" data-page="'+tab+'">';
   if(tab==='equip'){
-    html+=phase13ReserveCard(selected)+'<div class="p5-spread">'+phase5ShopRoster(selected,survivors)+
+    const lateTip=phase72SquadBenchTip(chicks.filter(c=>!c.atCoop&&!c.lost));
+    if(lateTip)html+='<p class="p5-squad-hint p5-squad-late">'+lateTip+'</p>';
+    html+=phase13ReserveCard(selected)+'<div class="p5-spread">'+phase5ShopRoster(selected,survivors,lateTip)+
       '<section class="p5-bench">'+phase5ShopWorkbench(selected,held,available)+'</section></div>';
   }else if(tab==='buy'){
     html+='<div class="p5-section-head"><b>一级武器</b><small>点图看各级效果 · 买入后到背包装备</small></div><div class="p5-categories">';

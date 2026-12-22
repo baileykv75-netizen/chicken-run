@@ -66,7 +66,13 @@ function phase72SquadBenchTip(deployed){
     c.health<c.maxHealth*.4&&phase5WithinRecallRange(c));
   if(hurt)return phase72ChickName(hurt)+'带伤出战。可以先治伤；缺位时也能换一只出战，不必硬撑。';
   if(active===0)return '目前没有带装备的小鸡跟在身边。想练协防，先给两只小鸡配装，再让它们出战。';
-  if(active===1)return '返程少一只可配合的小鸡。等掉队的跟上、救回被叼走的，或在留守栏选一只带装备的替补。';
+  if(active===1){
+    if((offered&2)&&!(offered&1)&&!(offered&4))
+      return '协防少一只控场鸡。等掉队的跟上或救回同伴；若需补位，在「购买装备→控制」选冰霜，交给另一只小鸡。';
+    if((offered&1)&&!(offered&2)&&!(offered&4))
+      return '协防少一只火力鸡。等掉队的跟上或救回同伴；若需补位，在「购买装备→火力」选机铳，交给另一只小鸡。';
+    return '返程少一只可配合的小鸡。等掉队的跟上、救回被叼走的，或在留守栏选一只带装备的替补。';
+  }
   if(offered&4)return '想用引力核心打协防？给另一只小鸡装爆裂榴弹，等追兵聚拢后接上群攻。';
   return '试试双鸡搭配：把控制和火力分给不同小鸡，例如冰霜装一只、连发机铳装另一只。';
 }

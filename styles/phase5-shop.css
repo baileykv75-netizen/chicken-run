@@ -410,3 +410,14 @@
   .p5-kit-options svg {width:23px;height:23px}
   .p5-kit-options small {font-size:10px}
 }
+
+/* The late escort plan belongs above both workbench and roster, even on a
+   short landscape display. Do not expand the first-run equipment layout. */
+.p5-squad-hint.p5-squad-late {
+  margin:0 0 9px;padding:5px 9px;border-radius:8px;
+  background:#e2e6c5;border:1px solid #9eaa76;color:#485b39;
+  font-size:12px;line-height:1.5;
+}
+@media(max-width:700px) {
+  .p5-squad-hint.p5-squad-late {margin:0 0 6px;padding:4px 7px;font-size:11px}
+}
