@@ -190,3 +190,12 @@
 
 - Found that the per-seed record store already saved the unbranched build, while the expanded comparison omitted it even immediately after that build won. New comparison shows the saved unbranched row or current unbranched result (including explicitly unsaved time) when applicable; it does not add an empty row to normal completed branches. Same-map recommendation logic, stored keys, write limits, victory, stats and all build choices stay unchanged.
 - Browser fixture verifies unbranched win, later cold clear on the same map, and an explicitly blocked faster unbranched save; original saved time stays visible, no fabricated record, current row marked. Same and different map/difficulty comparisons remain independent as in previous tests.
+
+### Banked firearm specialization milestones
+The existing Lv.8/11/14 firearm refit gates previously read current player level,
+not the level represented by the queued coop choice. Earning two or three levels
+between returns could therefore skip the intended refit offer. An explicit coop
+claim now uses the individual earned level, and a scheduled refit may coexist
+with the existing health/rescue options even when the party is distressed.
+Field drafts and ordinary non-explicit emergency choices retain the prior rule.
+This changes offer timing only, not XP, weapon strength, equipment, or squad size.

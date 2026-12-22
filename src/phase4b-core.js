@@ -280,6 +280,24 @@ function stage4bSupportPick(pool, context) {
   return randomFrom(pool);
 }
 
+// A banked level has its own milestone. Only an actual, deliberate coop
+// claim gets this treatment; ordinary field and synthetic draft contexts
+// keep the original rules. Rerolls continue to exhaust the initial hand.
+function stage72CoopClaimLevel() {
+  if(typeof stage4e2OpeningUpgrade==='boolean'&&stage4e2OpeningUpgrade&&
+      typeof homecoming72LiveDraftWindow==='function'&&homecoming72LiveDraftWindow()==='coop')
+    return player.level-stage4e2PendingUpgrades;
+  return null;
+}
+function stage72RefitWindow(level=stage72CoopClaimLevel()??player.level) {
+  return level>=8&&(level-8)%3===0;
+}
+function stage72RefitCanOffer(context) {
+  const claim=stage72CoopClaimLevel();
+  return (claim??player.level)>=8&&
+    (!context.hurt&&!context.rescue||claim!==null&&stage72RefitWindow(claim));
+}
+
 function buildUpgradeChoices(excludedIds = new Set()) {
   const context = stage4bDraftContext();
   // These mutually exclusive cards appear together in the planned fork;
@@ -299,7 +317,7 @@ function buildUpgradeChoices(excludedIds = new Set()) {
   // A weapon, a build direction and a practical escape/recovery option. A
   // reroll exhausts unseen cards across all pools before reusing *any* pick.
   const prototype=weapons.find(c=>c.id==='revolver-cover'||c.id==='rifle-anchor'||c.id==='shotgun-recoil');
-  const refitWindow=prototype&&(player.level-8)%3===0&&!used.has(prototype.id);
+  const refitWindow=prototype&&stage72RefitWindow()&&!used.has(prototype.id);
   take(refitWindow?prototype:randomFrom(fresh(weapons).filter(c=>c!==prototype)));
   const options = fresh(mechanisms);
   const dog = options.find(card => card.id === 'brucie');

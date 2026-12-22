@@ -251,9 +251,7 @@ weaponUpgrades = function stage4bGunUpgrades() {
         apply: () => { player.attackRange *= 1.22; },
       },
     ];
-    if(!short&&player.level>=8){
-      const {hurt,rescue}=stage4bDraftContext();
-      if(hurt||rescue)return upgrades;
+    if(!short&&stage72RefitCanOffer(stage4bDraftContext())){
       upgrades.push({
         id:'revolver-cover',icon:'◇',name:'改装：护航手铳',
         description:'每轮最多打 3 只。装填亮 ◇ 后，本匣可截住一次威胁你或装备鸡的近处蓄力；挡不住已冲出的狐狸。本局不可撤销。',
@@ -284,8 +282,7 @@ weaponUpgrades = function stage4bGunUpgrades() {
         apply: () => { player.dashEvery = 3; player.dashDistance *= 1.08; },
       },
     ];
-    const {hurt,rescue}=stage4bDraftContext();
-    if(player.level>=8&&!hurt&&!rescue&&!phase20AnchorRifle())upgrades.push(phase20AnchorCard());
+    if(stage72RefitCanOffer(stage4bDraftContext())&&!phase20AnchorRifle())upgrades.push(phase20AnchorCard());
     return upgrades;
   }
   const options=[
@@ -305,8 +302,7 @@ weaponUpgrades = function stage4bGunUpgrades() {
       apply: () => { player.stunDuration += 0.32; },
     },
   ];
-  const {hurt,rescue}=stage4bDraftContext();
-  if(player.level>=8&&!hurt&&!rescue&&!player.phase20Recoil)options.push(phase20RecoilCard());
+  if(stage72RefitCanOffer(stage4bDraftContext())&&!player.phase20Recoil)options.push(phase20RecoilCard());
   return options;
 };
 
