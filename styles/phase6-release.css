@@ -310,3 +310,22 @@
   #startPanel .weapon-card {min-height:69px}
   #startPanel .instructions {padding-block:3px}
 }
+
+/* Keep the short-landscape information rail separate from the tactile
+   controls. The same live warning used to cover the tactic button. */
+@media (orientation:landscape) and (max-height:460px) and (max-width:844px) and (pointer:coarse) {
+  #phase5Status,#phase6Legend,#waveNotice {
+    left:12px;right:auto!important;text-align:left;
+    max-width:min(210px,38vw);overflow-wrap:anywhere;
+  }
+  #phase5Status {top:110px!important}
+  #phase6Legend,#waveNotice {top:155px}
+}
+@media (orientation:landscape) and (max-height:300px) and (max-width:844px) and (pointer:coarse) {
+  /* The full-sized map is still tappable; place the skill beside, not
+     above, the sound control when the vertical space is exhausted. */
+  .home72-tactic {
+    right:calc(max(14px,env(safe-area-inset-right)) + 58px);
+    bottom:max(14px,env(safe-area-inset-bottom));
+  }
+}
