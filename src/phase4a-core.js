@@ -224,7 +224,7 @@ updateHud = function updateEndlessHud() {
   setHudText(ui.foxesDefeated, foxesDefeated);
   setHudText(ui.level, player.level);
   setHudText(ui.dangerLevel, dangerLevel);
-  setHudText(ui.weaponIcon, WEAPONS[player.weapon].icon);
+  home72HudWeaponIcon();
   setHudText(ui.weaponName, WEAPONS[player.weapon].name);
   ui.xpBar.style.width = `${clamp(player.experience / player.experienceNeeded, 0, 1) * 100}%`;
   setHudText(ui.timer, formatEndlessTime(elapsed));

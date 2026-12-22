@@ -203,8 +203,16 @@ function playTone(frequency = 440, duration = 0.06, volume = 0.035, type = 'sine
   }
 }
 
+function home72SetIcon(host,name) {
+  const glyph=host.firstElementChild?.firstElementChild;
+  const href='#hud-'+name;
+  if(glyph&&glyph.getAttribute('href')!==href)glyph.setAttribute('href',href);
+}
+function home72HudWeaponIcon() {
+  if(player)home72SetIcon(ui.weaponIcon,player.gunMode?player.gunArchetype:player.weapon);
+}
 function updateSoundButton() {
-  ui.soundButton.textContent = soundEnabled ? '🔊' : '🔇';
+  home72SetIcon(ui.soundButton,soundEnabled?'sound':'muted');
   ui.soundButton.setAttribute('aria-pressed',String(soundEnabled));
 }
 
@@ -425,7 +433,7 @@ function updateHud() {
   ui.chicksAlive.textContent = String(alive);
   ui.foxesDefeated.textContent = String(foxesDefeated);
   ui.level.textContent = String(player.level);
-  ui.weaponIcon.textContent = WEAPONS[player.weapon].icon;
+  home72HudWeaponIcon();
   ui.weaponName.textContent = WEAPONS[player.weapon].name;
   ui.xpBar.style.width = `${clamp(player.experience / player.experienceNeeded, 0, 1) * 100}%`;
   const minutes = Math.floor(timeRemaining / 60);

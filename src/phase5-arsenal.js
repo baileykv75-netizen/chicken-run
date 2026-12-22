@@ -19,6 +19,10 @@ phase5ShopShade.hidden=true;
 document.querySelector('#app').append(phase5ShopShade,phase5ShopPanel);
 const phase5CoinPill=document.createElement('div');
 phase5CoinPill.id='phase5CoinPill';phase5CoinPill.className='pill';
+phase5CoinPill.innerHTML='<svg class="home72-hud-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#hud-coin"/></svg><span id="phase5CoinValue">0</span>';
+const phase5CoinValue=phase5CoinPill.querySelector('#phase5CoinValue');
+phase5CoinPill.setAttribute('aria-label','0 金币');
+function home72SetCoins(){const coins=String(phase5.gold);if(phase5CoinValue.textContent!==coins){phase5CoinValue.textContent=coins;phase5CoinPill.setAttribute('aria-label',coins+' 金币');}}
 document.querySelector('#hud .hud-left')?.append(phase5CoinPill);
 
 function phase5EnsureChick(chick) {
@@ -809,7 +813,7 @@ resetGame=function resetPhase5Arsenal(){
   phase5ArsenalResetBase();
   phase5.gold=25;
   for(const chick of chicks)phase5RefreshChickHp(chick);
-  phase5CoinPill.textContent='🪙 '+phase5.gold;
+  home72SetCoins();
 };
 // Treasure chests are discoverable and continuously replenished when opened.
 function phase5SpawnChest(){
@@ -833,8 +837,7 @@ update=function updatePhase5Arsenal(dt){
   phase5RemoveLostGear();
   const visibility=phase5NearCoop()?'block':'none';
   if(phase5ShopButton.style.display!==visibility)phase5ShopButton.style.display=visibility;
-  const coins='🪙 '+phase5.gold;
-  if(phase5CoinPill.textContent!==coins)phase5CoinPill.textContent=coins;
+  home72SetCoins();
   if(!phase5Arsenal.chest)phase5SpawnChest();
   const chest=phase5Arsenal.chest;
   if(chest&&Math.hypot(chest.x-player.x,chest.y-player.y)<37){

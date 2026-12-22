@@ -21,6 +21,22 @@
 <body>
   <main id="app">
     <canvas id="game" aria-label="小鸡快跑游戏画面"></canvas>
+    <svg class="home72-hud-symbols" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;overflow:hidden">
+      <symbol id="hud-sword" viewBox="0 0 24 24"><path d="M5 18 16 4l5-1-2 6L8 20Z" fill="#dbe4dc" stroke="#594938" stroke-width="1.6" stroke-linejoin="round"/><path d="m7 14 5 5M5 18l-3 4" fill="none" stroke="#826144" stroke-width="2.6" stroke-linecap="round"/></symbol>
+      <symbol id="hud-spear" viewBox="0 0 24 24"><path d="M3 21 19 5" stroke="#805b3d" stroke-width="2.7" stroke-linecap="round"/><path d="m15 5 7-3-3 7-3 3-3-3Z" fill="#dbe4dc" stroke="#594938" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+      <symbol id="hud-hammer" viewBox="0 0 24 24"><path d="m5 21 9-11" stroke="#865e3e" stroke-width="3.3" stroke-linecap="round"/><path d="m6 2 15 6-3 7-15-6Z" fill="#959f9b" stroke="#594938" stroke-width="1.6" stroke-linejoin="round"/><path d="m7 4 10 4" stroke="#dbe4dc" stroke-width="1.4" stroke-linecap="round"/></symbol>
+      <symbol id="hud-revolver" viewBox="0 0 24 24"><path d="M4 7h17v5H12l-3 8H5l2-8H4Z" fill="#b7beb5" stroke="#594938" stroke-width="1.5" stroke-linejoin="round"/><path d="m6 13 4 1-2 5H5Z" fill="#a7754a" stroke="#594938" stroke-width="1"/><path d="M7 8h5v4H7Z" fill="#dac798" stroke="#594938" stroke-width="1"/></symbol>
+      <symbol id="hud-rifle" viewBox="0 0 24 24"><path d="M2 12h7l2-3h11v3h-9l-2 5H8v-3H2Z" fill="#a7754a" stroke="#594938" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 8h5m-1 1h8" stroke="#697875" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="hud-shotgun" viewBox="0 0 24 24"><path d="M2 12h6l3-4h11v5h-9l-3 5H6l2-4H2Z" fill="#a7754a" stroke="#594938" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9h9m-9 3h9" stroke="#a5b1aa" stroke-width="1.5" stroke-linecap="round"/><path d="M11 8v5" stroke="#594938" stroke-width="1.2"/></symbol>
+      <symbol id="hud-book" viewBox="0 0 24 24"><path d="M12 6C8 3 5 3 2.8 4.5v14C6 17 9 17 12 20c3-3 6-3 9.2-1.5v-14C19 3 16 3 12 6Z" fill="#f7e2af" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6v14M6 8l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+      <symbol id="hud-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></symbol>
+      <symbol id="hud-sound" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z" fill="#e9c98e" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 9a4 4 0 0 1 0 6m2.5-9a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="hud-muted" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z" fill="#d3c8ab" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m16 9 5 6m0-6-5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="hud-level" viewBox="0 0 24 24"><path d="M12 2 15 9l7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#e2bd6c" stroke="#87603b" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+      <symbol id="hud-cauldron" viewBox="0 0 24 24"><path d="M7 4h10l-1 4c5 4 5 12 0 13H8c-5-1-5-9 0-13Z" fill="#b88b5c" stroke="#594938" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 4h14M6 13h12" stroke="#594938" stroke-width="1.7" stroke-linecap="round"/><path d="M10 16h4" stroke="#f0d69f" stroke-width="1.5" stroke-linecap="round"/></symbol>
+      <symbol id="hud-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3" fill="#e7c16b" stroke="#87603b" stroke-width="1.7"/><circle cx="12" cy="12" r="6.1" fill="#f7d982" stroke="#ad8444" stroke-width="1.1"/><path d="M10 8h4v8h-4z" fill="#b98a47" stroke="#87603b" stroke-width=".8" stroke-linejoin="round"/></symbol>
+    </svg>
+
 
     <section id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-top">
@@ -31,15 +47,15 @@
             <span class="home72-ledger-marks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
           </div>
           <div class="pill fox-count-pill hidden">🦊 <span id="foxesDefeated">0</span></div>
-          <div class="pill level-pill">⭐ Lv.<span id="level">1</span></div>
+          <div class="pill level-pill"><svg class="home72-hud-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#hud-level"/></svg> Lv.<span id="level">1</span></div>
           <div class="pill danger-pill hidden">⚠ <span id="dangerLevel">1</span></div>
-          <div class="pill weapon-pill"><span id="weaponIcon">⚔️</span><span id="weaponName">长剑</span></div>
-          <div id="cauldronPill" class="pill cauldron-pill hidden">🏺 <span id="cauldronEnergy">0/20</span></div>
+          <div class="pill weapon-pill"><span id="weaponIcon"><svg class="home72-hud-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#hud-sword"/></svg></span><span id="weaponName">长剑</span></div>
+          <div id="cauldronPill" class="pill cauldron-pill hidden"><svg class="home72-hud-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#hud-cauldron"/></svg> <span id="cauldronEnergy">0/20</span></div>
         </div>
         <div id="timer" class="timer">00:00</div>
         <div class="hud-actions">
-          <button id="buildButton" class="icon-button" type="button" aria-label="查看当前构筑">📖</button>
-          <button id="pauseButton" class="icon-button" type="button" aria-label="暂停游戏">Ⅱ</button>
+          <button id="buildButton" class="icon-button" type="button" aria-label="查看当前构筑"><svg class="home72-hud-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#hud-book"/></svg></button>
+          <button id="pauseButton" class="icon-button" type="button" aria-label="暂停游戏"><svg class="home72-hud-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#hud-pause"/></svg></button>
         </div>
       </div>
       <div class="xp-track" aria-label="经验值">
@@ -201,7 +217,7 @@
     </div>
 
     <button id="home72Tactic" class="home72-tactic" type="button" hidden><kbd aria-hidden="true">Q</kbd><span><strong>战技</strong><small>就绪</small></span></button>
-    <button id="soundButton" class="sound-button" type="button" aria-label="切换声音" aria-pressed="true">🔊</button>
+    <button id="soundButton" class="sound-button" type="button" aria-label="切换声音" aria-pressed="true"><svg class="home72-hud-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#hud-sound"/></svg></button>
   </main>
 
   <script src="./src/game.js?v=20-live-pointer"></script>

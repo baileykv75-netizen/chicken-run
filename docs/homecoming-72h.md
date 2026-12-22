@@ -208,3 +208,11 @@ coop hand can offer its weapon-specific technique beside the available healing
 and/or rescue choice, rather than making distress suppress the entire gate.
 Ordinary non-explicit triage, healthy technique hands, the existing cauldron
 priority and the weapon mechanics/stats remain unchanged.
+
+### Cohesive in-field HUD glyphs
+The weapon/coin/level/cauldron and mute/build/pause indicators now use compact
+inline drawn glyphs in the farmhouse's warm ink palette instead of varying OS
+emoji. Weapon images switch with the actual gun conversion without replacing
+the DOM node, the sound control keeps its accessible pressed state, and
+compact-layout weapon visibility remains unchanged. No additional gameplay
+control, asset download, effect, or balance rule is introduced.

@@ -329,3 +329,11 @@
     bottom:max(14px,env(safe-area-inset-bottom));
   }
 }
+
+/* Hand-inked HUD glyphs; fixed type-relative width, no OS-specific emoji.
+   Weapon transformations update the use reference only when it changes. */
+.home72-hud-symbols{pointer-events:none}
+.home72-hud-icon{width:1.24em;height:1.24em;display:inline-block;vertical-align:-.24em;flex:none}
+#phase5CoinPill{display:inline-flex;gap:.18em;align-items:center}
+#weaponIcon{display:inline-flex;align-items:center;vertical-align:-.24em;margin-right:.12em}
+#hud .icon-button .home72-hud-icon,#soundButton .home72-hud-icon{width:22px;height:22px;vertical-align:middle}

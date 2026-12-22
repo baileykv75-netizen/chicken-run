@@ -458,15 +458,12 @@ updateHud = function updateStage4bHud() {
   const kit=phase10GunKit();
   const stateText=phase10GunDisplay(kit);
   if (player.gunArchetype === 'revolver') {
-    ui.weaponIcon.textContent = '🔫';
     const ready=phase14CoverIndicator();
     ui.weaponName.textContent = (phase14CoverPistol()?'护航铳':'左轮')+' · '+stateText+(ready?' ◇':'');
   } else if (player.gunArchetype === 'rifle') {
-    ui.weaponIcon.textContent = '🎯';
     const label=phase20AnchorHudLabel()||'步枪 · '+stateText;
     if(ui.weaponName.textContent!==label)ui.weaponName.textContent=label;
   } else {
-    ui.weaponIcon.textContent = '💥';
     const label=(player.phase20Recoil?'退蹬霰弹':'霰弹')+' · '+stateText+(phase20RecoilReady()?' ◇':'');
     if(ui.weaponName.textContent!==label)ui.weaponName.textContent=label;
   }
