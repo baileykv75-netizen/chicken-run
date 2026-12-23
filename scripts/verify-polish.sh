@@ -64,6 +64,7 @@ node tests/homecoming72-compact-first-view.cjs "$scratch/chicken-run-offline.htm
 node tests/homecoming72-compact-coop.cjs "$scratch/chicken-run-offline.html"
 node tests/homecoming72-landscape-rail.cjs "$scratch/chicken-run-offline.html"
 node tests/homecoming72-coop-readiness.cjs "$scratch/chicken-run-offline.html"
+node tests/homecoming72-coop-refit-tip.cjs "$scratch/chicken-run-offline.html"
 node tests/homecoming72-home-audio.cjs "$scratch/chicken-run-offline.html"
 node tests/homecoming72-audio-lifecycle.cjs "$scratch/chicken-run-offline.html"
 node tests/homecoming72-music-bed.cjs "$scratch/chicken-run-offline.html"

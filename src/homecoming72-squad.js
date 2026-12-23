@@ -37,12 +37,41 @@ function phase72SquadRelay(opener,finisher,hit){
   return true;
 }
 
+// Midgame refit advice stays in the coop, using the actual living roster,
+// contribution and spendable gold rather than changing combat or handing out
+// a free kit. Once the late phase starts, coordination hints take precedence.
+function phase72SquadRefitTip(deployed){
+  const ready=deployed.filter(c=>!c.carriedBy&&!c.scouting&&c.health>0&&c.equipment?.length&&
+    phase13CoopCanGather(c)&&phase13EscortCredits.has(c));
+  const hurt=ready.find(c=>c.health<c.maxHealth*.4&&phase5.gold>=phase13CarePrice(c));
+  if(hurt)return phase72ChickName(hurt)+'伤得很重：先点「治伤」，再出战。';
+  // Prefer the bird that has actually taken more damage. Preserve its kit
+  // and tell the player the existing recall/refit/deploy sequence.
+  ready.sort((a,b)=>a.health/a.maxHealth-b.health/b.maxHealth||a.id-b.id);
+  for(const c of ready){
+    const name=phase72ChickName(c),items=phase5ChickItems(c);
+    const armor=PHASE5_GEAR_BY_ID.armor;
+    if(c.trainingLevel===1&&items.length<4&&!items.some(i=>i.id==='armor')){
+      const spare=phase5Arsenal.items.find(i=>i.id==='armor'&&i.ownerId===null&&i.level<=c.trainingLevel);
+      if(spare)return '整备建议 · '+name+'：留守→从背包装铁壁装甲（已有）→出战。';
+      if(phase5.gold>=armor.cost)return '整备建议 · '+name+'：留守→购买并装上铁壁装甲（'+armor.cost+'金，生命上限+30）→出战。';
+    }
+    if(c.trainingLevel===1&&phase5.gold>=35)
+      return '整备建议 · '+name+'：留守→升级小鸡（35金，生命上限+60）→出战。';
+    const slot=items.find(i=>i.level<c.trainingLevel&&i.level<3&&phase5.gold>=(i.level===1?25:55));
+    if(slot)return '整备建议 · '+name+'：留守→强化'+PHASE5_GEAR_BY_ID[slot.id].name+'（'+(slot.level===1?25:55)+'金）→出战。';
+  }
+  return '';
+}
+
 // Show readiness in the coop roster, not as another warning on the field.
 // Count actual gear on living, nearby escorts; a distant or downed bird
 // cannot fill a role just because it is still listed under "deployed".
 function phase72SquadBenchTip(deployed){
   const safe=phase5SafeCount();
-  if(Math.max(safe,phase5.deliveries)<6||safe>=8)return '';
+  const progress=Math.max(safe,phase5.deliveries);
+  if(safe>=8)return '';
+  if(progress<6)return progress>=3?phase72SquadRefitTip(deployed):'';
   let offered=0,active=0;
   const openingKits=['frost','pulse','hookbow','armor'];
   for(const c of deployed){

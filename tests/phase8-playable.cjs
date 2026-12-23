@@ -13,6 +13,10 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   const page=await browser.newPage({viewport:{width:1366,height:800},offline:source.startsWith('file:')});
   const errors=[],network=[];page.on('pageerror',e=>errors.push(String(e)));
   page.on('request',r=>{if(source.startsWith('file:')&&/^https?:/.test(r.url()))network.push(r.url())});
+  await page.addInitScript(()=>{
+    window.trustedCoopClicks=0;
+    window.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest?.('#phase5ShopButton'))trustedCoopClicks++;},true);
+  });
   await page.goto(source);
   await page.fill('#phase6Seed','FARM-PR-02');
   await page.click('[data-weapon="hammer"]');
@@ -58,7 +62,7 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
   assert.equal(summary.status,'playing');assert.equal(summary.deliveries,1);assert.equal(summary.runs,1);
   // Egg banking is detected at the outer yard. A live pursuing fox can
   // knock the player back out before the shop click auto-waits for stability.
-  let ready=null;
+  let ready=null;const priorClicks=await page.evaluate(()=>trustedCoopClicks);
   for(let tries=0;tries<65;tries++){
    ready=await page.evaluate(()=>{
     const home=phase5Coop(),chick=chicks[0];
@@ -73,13 +77,24 @@ const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:
    for(const next of wanted)if(!down.has(next)){await page.keyboard.down(next);down.add(next);}
    if(ready.state==='upgrading')await page.locator('#upgradeChoices button').first().click();
    if(ready.state==='playing'&&ready.d<83&&ready.inYard&&ready.escortReady){
-    await page.locator('#phase5ShopButton:visible').click({timeout:350}).catch(()=>{});
+    // The short locator stability timeout is not a player action. A
+    // slow headless frame can consume all 350 ms while the fixed button
+    // is already visible and unobstructed (reproduced on the parent).
+    // Hit-test its live center, then send a genuine browser mouse click.
+    // The game itself still checks proximity and playing state.
+    const point=await page.evaluate(()=>{
+      const b=phase5ShopButton,r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      if(!r.width||!r.height||!b.contains(document.elementFromPoint(x,y)))return null;
+      return {x,y};
+    });
+    if(point)await page.mouse.click(point.x,point.y);
    }
    if(ready.state==='result')break;
    await new Promise(r=>setTimeout(r,60));
   }
   for(const key of down)await page.keyboard.up(key);
   assert(await page.evaluate(()=>phase5Arsenal.shopOpen),'yard is physically reachable '+JSON.stringify(ready));
+  assert(await page.evaluate(before=>trustedCoopClicks>before,priorClicks),'return shop must be opened by a real trusted click');
   await page.locator('[data-action^="recall:"]:enabled').first().click();
   await page.click('[data-action="close"]');
   assert.equal(await page.evaluate(()=>phase5SafeCount()),2);

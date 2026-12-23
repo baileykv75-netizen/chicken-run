@@ -282,3 +282,7 @@ On wide non-touch screens (at least 1150×650), the existing scene is viewed at 
 
 ### Sword follow-through and spear release
 The guardian's sword now follows the actual attack aim through a short alternating cut, with a compact intercept and wider Q sweep; the thrown spear leaves the held-weapon silhouette while the real projectile is out, returning when that flight finishes. Q thrust has its own extension even during a throw. Only an actual successful attack or tactic stamps the visual pose; failed searches, blocked thrusts, paused/old poses and gun conversions cannot animate a false attack. Existing light/reduced-motion settings retain the original pose. The same cached body and weapon draws, original collision, damage, aim, timers and automatic combat remain intact.
+
+
+### Midgame refit guidance
+Actual browser-controlled hunt runs with a frost/rotary pair exposed the trade-off: an unarmored first-rank pair contributed dozens of legitimate relays, but both original birds were permanently lost; refitting the pair with armor, training level two and upgraded primary gear at their existing prices preserved both and triggered genuine defensive relays. In the coop only, on trips 3–5, use a short contextual tip for a nearby equipped bird that already contributed in combat, with actual affordable care, armor, training or upgrade options. No new command, rewards, stats, free heal, forced purchase, or changes to the late squad coordination advice.
