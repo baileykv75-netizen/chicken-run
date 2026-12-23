@@ -127,6 +127,7 @@ performSwordAttack=function phase20SwordAttack(extra=false){
   const angle=Math.atan2(direction.y,direction.x);
   player.facing=direction;
   player.phase20SwordInterceptAt=elapsed;
+  phase72StampCold('intercept',direction);
   player.phase11ReadyAt=elapsed+5;
   player.phase11Uses=(player.phase11Uses||0)+1;
   if(target.phase8BruteTell){

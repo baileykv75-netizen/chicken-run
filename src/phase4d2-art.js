@@ -349,6 +349,36 @@ function phase72GunVisual(p,low=stage4cLowFxMode||stage4e1LightRendering,reduced
     setback:weight*(p.gunArchetype==='shotgun'?6:p.gunArchetype==='rifle'?4.2:2.8),
     pitch:(d.x<0?1:-1)*weight*(p.gunArchetype==='shotgun'?.17:.11)};
 }
+// Register only genuine successful automatic/tactical attacks. This state is
+// for drawing; collision, damage, cooldown and AI never read it.
+function phase72StampCold(kind,aim,extra=false){
+  if(!player||player.gunMode||state!=='playing')return;
+  const sign=((player.swordRhythm||0)+(extra?1:0))%2?1:-1;
+  player.phase72ColdPose={kind,weapon:player.weapon,at:elapsed,angle:Math.atan2(aim.y,aim.x),x:aim.x,sign};
+}
+const PHASE72_COLD_TAIL={slash:.18,intercept:.14,sweep:.23,throw:.18,thrust:.19};
+function phase72ColdVisual(p,low=stage4e1LightRendering,reduced=!!reduceCameraMotion?.matches){
+  const stamp=p?.phase72ColdPose,tail=PHASE72_COLD_TAIL[stamp?.kind],age=elapsed-stamp?.at;
+  if(!stamp||!tail||low||reduced||state!=='playing'||p.gunMode||p.weapon!==stamp.weapon||!(age>=0&&age<tail))return null;
+  const t=age/tail,swing=Math.sin(Math.PI*t),fade=(1-t)**2;
+  const cut=stamp.kind==='slash'||stamp.kind==='intercept'||stamp.kind==='sweep';
+  const arc=stamp.kind==='sweep'?.92:stamp.kind==='intercept'?.32:.66;
+  return {kind:stamp.kind,angle:stamp.angle,
+    swing:cut?stamp.sign*swing*arc:0,
+    lean:cut?stamp.sign*swing*.12:stamp.x*fade*.16,
+    reach:cut?2.6*fade:(stamp.kind==='thrust'?9:5)*fade,
+    sink:cut?swing*.8:-fade*1.4,
+    squash:cut?swing*.028:-fade*.025,
+    showHeld:stamp.kind!=='throw'};
+}
+// The real projectile is visible while the held spear is away. A tactical
+// thrust can still be shown, irrespective of the automatic throw's return.
+function phase72SpearInHand(p,pose,low=stage4e1LightRendering,reduced=!!reduceCameraMotion?.matches){
+  if(p.weapon!=='spear'||p.gunMode||low||reduced||state!=='playing')return true;
+  if(pose)return pose.showHeld;
+  return !p.spearBusy;
+}
+
 function phase72DrawHeldGun(c,kind){
   const pistol=kind==='revolver',shell=kind==='shotgun',tip=pistol?27:shell?39:43;
   c.lineJoin='round';c.lineCap='round';
@@ -370,14 +400,15 @@ drawPlayer = function drawStage4d2Player() {
   if (!player) return;
   const posture=phase72HammerVisual(player);
   const kick=phase72GunVisual(player);
-  const angle=posture?.angle??kick?.angle??Math.atan2(player.facing.y,player.facing.x);
+  const cold=phase72ColdVisual(player);
+  const angle=posture?.angle??kick?.angle??cold?.angle??Math.atan2(player.facing.y,player.facing.x);
   const blinkAlpha = player.invulnerableFor > 0 && Math.floor(elapsed * 14) % 2 === 0 ? 0.45 : 1;
   const bob = Math.sin(elapsed * (player.moving?.x || player.moving?.y ? 10 : 4)) * (player.moving?.x || player.moving?.y ? 1.8 : 0.7);
 
-  const sink=posture?.sink||0,squash=posture?.squash||0;
-  const stride=phase72StrideFrame('guardian',player,!posture&&!kick,15);
+  const sink=posture?.sink??cold?.sink??0,squash=posture?.squash??cold?.squash??0;
+  const stride=phase72StrideFrame('guardian',player,!posture&&!kick&&!cold,15);
   if (!stage4d2DrawImage(stride,player.x,player.y-2+bob+sink,
-    48*(1+squash*.55),48*(1-squash),posture?.lean||0,false,blinkAlpha)) {
+    48*(1+squash*.55),48*(1-squash),posture?.lean??cold?.lean??0,false,blinkAlpha)) {
     stage4d2DrawPlayerFallback();
     phase13DrawReload();
     phase13DrawSpearStep();
@@ -402,7 +433,8 @@ drawPlayer = function drawStage4d2Player() {
       context.translate(7,0);
       context.rotate(.54+posture.swing*(Math.cos(angle)>=0?1:-1));
     }
-    if (stage4d2Ready(weaponKey)) context.drawImage(stage4d2Raster(stage4d2Sprites[weaponKey]),
+    if(cold){context.translate(cold.reach,0);context.rotate(cold.swing);}
+    if (phase72SpearInHand(player,cold)&&stage4d2Ready(weaponKey)) context.drawImage(stage4d2Raster(stage4d2Sprites[weaponKey]),
       posture?-weaponWidth*10/64:4,posture?-weaponHeight*37/44:-weaponHeight/2,weaponWidth,weaponHeight);
   }
   context.restore();

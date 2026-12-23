@@ -78,6 +78,7 @@ performSpearAttack = function performStage4eSpearVolley() {
 
   player.spearWaitingForReturn = false;
   player.spearBusy = true;
+  phase72StampCold('throw',direction);
   const count = clamp(Math.floor(player.spearCount || 1), 1, 6);
   for (const volley of stage4eSpearVolleyDirections(direction, count)) {
     const angled=spearShots.length===0&&player.phase11Technique==='tech-angle-spear'&&player.phase10ColdPledge&&!player.gunMode;

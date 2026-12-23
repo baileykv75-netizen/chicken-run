@@ -98,6 +98,7 @@ function home72TacticCast(){
       .sort((a,b)=>(a.x-x)**2+(a.y-y)**2-((b.x-x)**2+(b.y-y)**2)).slice(0,4);
     for(const f of targets)home72TacticHit(f,d,{damage:14,push:13,stun:.22});
     player.x=endX;player.y=endY;player.facing=d;
+    phase72StampCold('thrust',d);
     phase4lEmit('spear',x+d.x*travel*.40,y+d.y*travel*.40,{radius:travel*.55,angle,intensity:1.2});
     playTone(347,.095,.034,'triangle');
   }else if(kind==='sword'){
@@ -110,6 +111,7 @@ function home72TacticCast(){
       const dir=normalized(f.x-x,f.y-y);
       home72TacticHit(f,dir,{damage:16,push:36,stun:.35});
     }
+    phase72StampCold('sweep',d);
     phase4lEmit('slash',x+d.x*18,y+d.y*18,{radius:96,angle,intensity:1.18});
     playTone(427,.105,.034,'triangle');
   }else{

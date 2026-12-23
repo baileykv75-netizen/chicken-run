@@ -279,3 +279,6 @@ The guardian, both chicken bodies and all three fox silhouettes have two origina
 
 ### Closer desktop camera, unchanged roaming spawn viewport
 On wide non-touch screens (at least 1150×650), the existing scene is viewed at 1.18× instead of 1×. Actors, terrain and warning shapes scale together; pause offers the original wide view and remembers the choice. Touch and narrow layouts keep their original zoom. A separately followed legacy camera center/zoom is used only for random edge spawn placement, so changing the visual frame does not shrink enemy spawn distance or move a deterministic encounter. View-dependent cues still use the actual rendered camera.
+
+### Sword follow-through and spear release
+The guardian's sword now follows the actual attack aim through a short alternating cut, with a compact intercept and wider Q sweep; the thrown spear leaves the held-weapon silhouette while the real projectile is out, returning when that flight finishes. Q thrust has its own extension even during a throw. Only an actual successful attack or tactic stamps the visual pose; failed searches, blocked thrusts, paused/old poses and gun conversions cannot animate a false attack. Existing light/reduced-motion settings retain the original pose. The same cached body and weapon draws, original collision, damage, aim, timers and automatic combat remain intact.

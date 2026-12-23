@@ -799,6 +799,7 @@ function performSwordAttack(extra = false) {
   const direction = getAttackDirection(target);
   player.facing = direction;
   const arc = player.swordArc || 1.12;
+  if(typeof phase72StampCold==='function')phase72StampCold('slash',direction,extra);
 
   swordSlashes.push({
     x: player.x,
