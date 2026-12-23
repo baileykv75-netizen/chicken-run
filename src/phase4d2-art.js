@@ -11,6 +11,18 @@ const stage4d2SpriteSources = {
   sword: './assets/sprites/sword.svg',
   spear: './assets/sprites/spear.svg',
   hammer: './assets/sprites/hammer.svg',
+  guardianStrideA: './assets/sprites/guardian-stride-a.svg',
+  guardianStrideB: './assets/sprites/guardian-stride-b.svg',
+  chickStrideA: './assets/sprites/chick-stride-a.svg',
+  chickStrideB: './assets/sprites/chick-stride-b.svg',
+  chickAwakenedStrideA: './assets/sprites/chick-awakened-stride-a.svg',
+  chickAwakenedStrideB: './assets/sprites/chick-awakened-stride-b.svg',
+  foxNormalStrideA: './assets/sprites/fox-normal-stride-a.svg',
+  foxNormalStrideB: './assets/sprites/fox-normal-stride-b.svg',
+  foxSwiftStrideA: './assets/sprites/fox-swift-stride-a.svg',
+  foxSwiftStrideB: './assets/sprites/fox-swift-stride-b.svg',
+  foxBruteStrideA: './assets/sprites/fox-brute-stride-a.svg',
+  foxBruteStrideB: './assets/sprites/fox-brute-stride-b.svg',
 };
 
 const stage4d2Sprites = Object.create(null);
@@ -55,6 +67,31 @@ function stage4d2DrawImage(key, x, y, widthValue, heightValue, rotation = 0, fli
   context.drawImage(stage4d2Raster(stage4d2Sprites[key]), -widthValue / 2, -heightValue / 2, widthValue, heightValue);
   context.restore();
   return true;
+}
+
+// Distance-driven footfalls, sampled only for visible draws. The simulation
+// never reads this state; it does not add update work, random draws or layers.
+const phase72StrideMemory=new WeakMap();
+const PHASE72_STILL_FOX=new Set(['windup','stalkTell','callTell','chargeTell','swipeTell','recover']);
+function phase72StrideFrame(key,actor,active,step,low=stage4e1LightRendering,reduced=!!reduceCameraMotion?.matches){
+  if(low||reduced||!active||state!=='playing'){
+    phase72StrideMemory.delete(actor);
+    return key;
+  }
+  let pose=phase72StrideMemory.get(actor);
+  if(!pose){pose={x:actor.x,y:actor.y,at:elapsed,distance:0,frame:key};phase72StrideMemory.set(actor,pose);return key;}
+  if(elapsed===pose.at)return pose.frame;
+  const dx=actor.x-pose.x,dy=actor.y-pose.y,dt=elapsed-pose.at;
+  const d=Math.hypot(dx,dy);
+  pose.x=actor.x;pose.y=actor.y;pose.at=elapsed;
+  // A gap from off-screen culling, pause/reset, or a teleport is not a step.
+  if(dt<=0||dt>.25||d>64||d<.12){
+    pose.distance=0;pose.frame=key;return key;
+  }
+  pose.distance=(pose.distance+d)%(step*2);
+  const next=key+(pose.distance<step?'StrideA':'StrideB');
+  pose.frame=stage4d2Ready(next)?next:key;
+  return pose.frame;
 }
 
 // Four silhouettes are cached once and clipped by the caller's normal chick
@@ -139,13 +176,15 @@ drawChick = function drawStage4d2Chick(chick) {
   const relief=chick.phase72ReliefUntil-elapsed;
   const lift=relief>0&&chick.health>0&&!reduceCameraMotion?.matches&&!stage4cLowFxMode&&!stage4e1LightRendering?
     Math.sin(Math.PI*Math.min(1,relief/.6)):0;
-  if (!stage4d2DrawImage(key,x-kickX*3,y-1+bob-kickY*1.8-lift*6,
-    size*(1+brace*.04-lift*.025),size*(1-brace*.06+lift*.09-(yard?.squash||0)),kickX*-.13,yard?.flip||false)) stage4d2DrawChickFallback(chick);
+  const flip=yard?yard.flip:chick.phase8Vx < -5;
+  const stride=phase72StrideFrame(key,chick,!yard&&chick.health>0&&!brace&&!lift,11);
+  if (!stage4d2DrawImage(stride,x-kickX*3,y-1+bob-kickY*1.8-lift*6,
+    size*(1+brace*.04-lift*.025),size*(1-brace*.06+lift*.09-(yard?.squash||0)),kickX*-.13,flip)) stage4d2DrawChickFallback(chick);
   // Shoulder stamp follows the body, not its hitbox. Number/role text remains
   // in the roster where it can be read without covering a fight.
   if(chick.equipment?.length&&chick.health>0){
     const role=phase8CombatLoadout(chick).visualRole;
-    if(role)context.drawImage(phase72RoleMark(role),x-15-kickX*3,y+1+bob-kickY*1.8-lift*6,12,12);
+    if(role)context.drawImage(phase72RoleMark(role),x+(flip?3:-15)-kickX*3,y+1+bob-kickY*1.8-lift*6,12,12);
   }
   const freed=chick.phase72FreedUntil-elapsed;
   if(freed>0&&chick.health>0&&!yard){
@@ -181,8 +220,11 @@ drawChick = function drawStage4d2Chick(chick) {
 // Reweight the original hit blink into a short visible body reaction. The one
 // cached sprite draw still carries the outline; no extra stroke/tint pass.
 function phase20DrawFoxPose(key,fox,widthValue,heightValue,tilt,left,legacyAlpha){
+  const still=fox.stunnedFor>0||fox.phase8BruteTell||fox.phase4jPickupFor>0||fox.hitFlash>0||
+    PHASE72_STILL_FOX.has(fox.phase4gMode);
+  const stride=phase72StrideFrame(key,fox,!still,fox.type==='brute'?23:18);
   if(!(fox.hitFlash>0&&fox.phase20Pose>0))
-    return stage4d2DrawImage(key,fox.x,fox.y,widthValue,heightValue,tilt,left,fox.hitFlash>0?legacyAlpha:1);
+    return stage4d2DrawImage(stride,fox.x,fox.y,widthValue,heightValue,tilt,left,fox.hitFlash>0?legacyAlpha:1);
   const recoil=Math.min(1,fox.hitFlash/.114)*fox.phase20Pose;
   const dx=(fox.phase20PoseX||0)*recoil,dy=(fox.phase20PoseY||0)*recoil;
   return stage4d2DrawImage(key,fox.x+dx*2.2,fox.y+dy*1.35,
@@ -333,7 +375,8 @@ drawPlayer = function drawStage4d2Player() {
   const bob = Math.sin(elapsed * (player.moving?.x || player.moving?.y ? 10 : 4)) * (player.moving?.x || player.moving?.y ? 1.8 : 0.7);
 
   const sink=posture?.sink||0,squash=posture?.squash||0;
-  if (!stage4d2DrawImage('guardian',player.x,player.y-2+bob+sink,
+  const stride=phase72StrideFrame('guardian',player,!posture&&!kick,15);
+  if (!stage4d2DrawImage(stride,player.x,player.y-2+bob+sink,
     48*(1+squash*.55),48*(1-squash),posture?.lean||0,false,blinkAlpha)) {
     stage4d2DrawPlayerFallback();
     phase13DrawReload();
