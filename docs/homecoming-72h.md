@@ -286,3 +286,7 @@ The guardian's sword now follows the actual attack aim through a short alternati
 
 ### Midgame refit guidance
 Actual browser-controlled hunt runs with a frost/rotary pair exposed the trade-off: an unarmored first-rank pair contributed dozens of legitimate relays, but both original birds were permanently lost; refitting the pair with armor, training level two and upgraded primary gear at their existing prices preserved both and triggered genuine defensive relays. In the coop only, on trips 3–5, use a short contextual tip for a nearby equipped bird that already contributed in combat, with actual affordable care, armor, training or upgrade options. No new command, rewards, stats, free heal, forced purchase, or changes to the late squad coordination advice.
+
+
+### Desktop adaptive filtering
+A repeated same-seed 18-fox landmark fixture isolated high versus medium Canvas image filtering while leaving the current art, camera, raster and simulation unchanged. Medium produced fewer late browser display intervals. On desktop, sustained missed visible frames now lower only the filtering quality after two half-second windows; six smooth windows restore high. Manual light mode and touch retain their existing medium filter; the saved preference, world/camera geometry, raster density at DPR 1 and all fight logic are untouched. The benchmark is a hosted-browser stress sample, not physical-device FPS.
