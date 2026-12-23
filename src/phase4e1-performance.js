@@ -21,6 +21,19 @@ if (stage4e1VisualToggle) {
   });
 }
 
+const phase72ViewToggle=document.querySelector('#phase72WideView');
+if(phase72ViewToggle){
+  phase72ViewToggle.checked=phase72WideView;
+  phase72ViewToggle.addEventListener('change',()=>{
+    phase72WideView=phase72ViewToggle.checked;
+    try{localStorage.setItem(PHASE72_VIEW_STORAGE,phase72WideView?'1':'0');}catch(_){}
+    // Resize updates visual bounds; do not snap or change the logical spawn
+    // viewport. A paused scene is repainted with the selected perspective.
+    resizeCanvas();
+    if(camera.zoom===camera.spawnZoom){camera.x=camera.spawnX;camera.y=camera.spawnY;clampCamera();}
+    lastPaintState=null;
+  });
+}
 function stage4e1ResetFrameWindows() {
   stage4e1FrameTime = stage4e1SlowFrames = stage4e1Samples = 0;
   stage4e1SlowWindows = stage4e1SmoothWindows = 0;

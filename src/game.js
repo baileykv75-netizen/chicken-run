@@ -91,7 +91,10 @@ let soundEnabled = readSoundPreference();
 let selectedWeapon = 'sword';
 
 const world = { width: 2400, height: 1600 };
-const camera = { x: 1200, y: 800, zoom: 1 };
+const camera = { x: 1200, y: 800, zoom: 1, spawnX:1200, spawnY:800, spawnZoom:1 };
+const PHASE72_VIEW_STORAGE='chicken-run-wide-camera-v1';
+let phase72WideView=false;
+try{phase72WideView=localStorage.getItem(PHASE72_VIEW_STORAGE)==='1';}catch(_){}
 
 let player = null;
 let chicks = [];
@@ -234,11 +237,15 @@ function isPortraitTouchLayout() {
   return isTouchDevice() && height > width;
 }
 
+function phase72LargeDesktop(){return !isTouchDevice()&&width>=1150&&height>=650;}
 function updateWorldSize() {
   // Same terrain for a challenge seed on every screen. Resizing changes only the camera.
   world.width = 4200;
   world.height = 3300;
-  camera.zoom = isPortraitTouchLayout() ? 0.7 : isTouchDevice() ? 0.82 : 1;
+  camera.spawnZoom = isPortraitTouchLayout() ? 0.7 : isTouchDevice() ? 0.82 : 1;
+  camera.zoom = phase72LargeDesktop()&&!phase72WideView?1.18:camera.spawnZoom;
+  const view=document.querySelector('#phase72WideViewRow');
+  if(view)view.hidden=!phase72LargeDesktop();
 }
 
 function resizeCanvas() {
@@ -259,6 +266,11 @@ function clampCamera() {
   const halfHeight = height / (2 * camera.zoom);
   camera.x = clamp(camera.x, Math.min(halfWidth, world.width / 2), Math.max(world.width - halfWidth, world.width / 2));
   camera.y = clamp(camera.y, Math.min(halfHeight, world.height / 2), Math.max(world.height - halfHeight, world.height / 2));
+  // Preserve the legacy logical viewport used to place random roamers. A
+  // close-up or a view toggle may not move the pack's spawn coordinates.
+  const sw=width/(2*camera.spawnZoom),sh=height/(2*camera.spawnZoom);
+  camera.spawnX=clamp(camera.spawnX,Math.min(sw,world.width/2),Math.max(world.width-sw,world.width/2));
+  camera.spawnY=clamp(camera.spawnY,Math.min(sh,world.height/2),Math.max(world.height-sh,world.height/2));
 }
 
 function updateCamera(deltaTime, snap = false) {
@@ -266,6 +278,8 @@ function updateCamera(deltaTime, snap = false) {
   const follow = snap ? 1 : 1 - Math.exp(-deltaTime * 6);
   camera.x = lerp(camera.x, player.x, follow);
   camera.y = lerp(camera.y, player.y, follow);
+  camera.spawnX=lerp(camera.spawnX,player.x,follow);
+  camera.spawnY=lerp(camera.spawnY,player.y,follow);
   clampCamera();
 }
 
@@ -449,25 +463,25 @@ function chooseFoxType() {
 }
 
 function spawnPointNearCamera() {
-  const halfWidth = width / (2 * camera.zoom);
-  const halfHeight = height / (2 * camera.zoom);
+  const halfWidth = width / (2 * camera.spawnZoom);
+  const halfHeight = height / (2 * camera.spawnZoom);
   const margin = 100;
   const side = Math.floor(random(0, 4));
   let x;
   let y;
 
   if (side === 0) {
-    x = camera.x - halfWidth - margin;
-    y = random(camera.y - halfHeight, camera.y + halfHeight);
+    x = camera.spawnX - halfWidth - margin;
+    y = random(camera.spawnY - halfHeight, camera.spawnY + halfHeight);
   } else if (side === 1) {
-    x = camera.x + halfWidth + margin;
-    y = random(camera.y - halfHeight, camera.y + halfHeight);
+    x = camera.spawnX + halfWidth + margin;
+    y = random(camera.spawnY - halfHeight, camera.spawnY + halfHeight);
   } else if (side === 2) {
-    x = random(camera.x - halfWidth, camera.x + halfWidth);
-    y = camera.y - halfHeight - margin;
+    x = random(camera.spawnX - halfWidth, camera.spawnX + halfWidth);
+    y = camera.spawnY - halfHeight - margin;
   } else {
-    x = random(camera.x - halfWidth, camera.x + halfWidth);
-    y = camera.y + halfHeight + margin;
+    x = random(camera.spawnX - halfWidth, camera.spawnX + halfWidth);
+    y = camera.spawnY + halfHeight + margin;
   }
 
   return {

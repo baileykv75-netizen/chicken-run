@@ -276,3 +276,6 @@ The existing skill guide now contains 12 local-only stamps: first homecoming, no
 
 ### Footfalls instead of floating sprites
 The guardian, both chicken bodies and all three fox silhouettes have two original hand-drawn alternate leg/boot/paw outlines based on the existing vector art, with identical faces and canvas extents. Visible displacement selects the two footfalls; an idle, teleport, missing frame, hit reaction, charge, stun, hammer windup or light/reduced-motion setting uses the original pose. Chicks face their actual horizontal travel instead of always running toward screen-right. This adds no per-frame draw layer, gameplay random calls, collider or combat change; art buffers are cached independently of actor count. The render-only WeakMap is never used by the simulation.
+
+### Closer desktop camera, unchanged roaming spawn viewport
+On wide non-touch screens (at least 1150×650), the existing scene is viewed at 1.18× instead of 1×. Actors, terrain and warning shapes scale together; pause offers the original wide view and remembers the choice. Touch and narrow layouts keep their original zoom. A separately followed legacy camera center/zoom is used only for random edge spawn placement, so changing the visual frame does not shrink enemy spawn distance or move a deterministic encounter. View-dependent cues still use the actual rendered camera.

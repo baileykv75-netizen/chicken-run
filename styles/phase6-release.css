@@ -380,3 +380,6 @@
   #resultPanel[data-outcome] #resultText {font-size:14px;line-height:1.4;margin:8px 0 6px}
   #resultPanel[data-outcome] #resultBest {font-size:12px;margin:7px 0 0;overflow-wrap:anywhere}
 }
+
+/* The wider-screen choice does not occupy a row on narrow or touch layouts. */
+#phase72WideViewRow[hidden]{display:none!important;}
